@@ -2,6 +2,8 @@ import * as cdk from "aws-cdk-lib";
 import { Construct } from "constructs";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import { Shared } from "./shared";
+import { GenAIConstruct } from "./genai-construct";
+
 import { NagSuppressions } from "cdk-nag";
 
 export class ServerlessStarterPackStack extends cdk.Stack {
@@ -24,33 +26,29 @@ export class ServerlessStarterPackStack extends cdk.Stack {
 
     const shared = new Shared(this, "Shared", lambdaArchitecture);
 
-    // TODO: instantiate genai-construct that uses Lambda layer. Example, from other project:
-    // const genaiLambdas = new Chatbot(this, "GenAI-Backend", {
-    //   s3Bucket: bucket,
-    //   shared: shared,
-    // });
+    new GenAIConstruct(this, "GenAI-Backend", {
+      shared: shared,
+    });
 
-    // TODO: Suppressing CDK-NAG errors. Example:
-    // NagSuppressions.addResourceSuppressionsByPath(
-    //   this,
-    //   [
-    //     `/${this.stackName}/GenAI-Backend/Initialize-Chat/ServiceRole/Resource`,
-    //     `/${this.stackName}/GenAI-Backend/Initialize-Chat/ServiceRole/DefaultPolicy/Resource`,
-    //     `/${this.stackName}/GenAI-Backend/Converse/ServiceRole/Resource`,
-    //     `/${this.stackName}/GenAI-Backend/Converse/ServiceRole/DefaultPolicy/Resource`,
-    //     `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/Resource`,
-    //     `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/DefaultPolicy/Resource`,
-    //   ],
-    //   [
-    //     {
-    //       id: "AwsSolutions-IAM4",
-    //       reason: "IAM role implicitly created by CDK.",
-    //     },
-    //     {
-    //       id: "AwsSolutions-IAM5",
-    //       reason: "IAM role implicitly created by CDK.",
-    //     },
-    //   ]
-    // );
+    // Suppressing CDK-NAG errors:
+    NagSuppressions.addResourceSuppressionsByPath(
+      this,
+      [
+        `/${this.stackName}/GenAI-Backend/Sample-Bedrock-Call/ServiceRole/Resource`,
+        `/${this.stackName}/GenAI-Backend/Sample-Bedrock-Call/ServiceRole/DefaultPolicy/Resource`,
+        `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/Resource`,
+        `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/DefaultPolicy/Resource`,
+      ],
+      [
+        {
+          id: "AwsSolutions-IAM4",
+          reason: "IAM role implicitly created by CDK.",
+        },
+        {
+          id: "AwsSolutions-IAM5",
+          reason: "IAM role implicitly created by CDK.",
+        },
+      ]
+    );
   }
 }
