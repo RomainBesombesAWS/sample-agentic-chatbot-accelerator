@@ -15,7 +15,7 @@ import { SharedAssetBundler } from "./shared-asset-bundler";
 import { Layer } from "../layer";
 
 const pythonRuntime = lambda.Runtime.PYTHON_3_12;
-const powerToolsLayerVersion = "69";
+const powerToolsLayerVersion = "1";
 
 /**
  * Shared utilities for Lambda functions
@@ -46,8 +46,18 @@ export class Shared extends Construct {
 
     const powerToolsArn =
       this.lambdaArchitecture === lambda.Architecture.X86_64
-        ? `arn:${cdk.Aws.PARTITION}:lambda:${cdk.Aws.REGION}:017000801446:layer:AWSLambdaPowertoolsPythonV2:${powerToolsLayerVersion}`
-        : `arn:${cdk.Aws.PARTITION}:lambda:${cdk.Aws.REGION}:017000801446:layer:AWSLambdaPowertoolsPythonV2-Arm64:${powerToolsLayerVersion}`;
+        ? `arn:${cdk.Aws.PARTITION}:lambda:${
+            cdk.Aws.REGION
+          }:017000801446:layer:AWSLambdaPowertoolsPythonV3-${pythonRuntime.name.replace(
+            ".",
+            ""
+          )}-x86:${powerToolsLayerVersion}`
+        : `arn:${cdk.Aws.PARTITION}:lambda:${
+            cdk.Aws.REGION
+          }:017000801446:layer:AWSLambdaPowertoolsPythonV3-${pythonRuntime.name.replace(
+            ".",
+            ""
+          )}-arm64:${powerToolsLayerVersion}`;
 
     const powerToolsLayer = lambda.LayerVersion.fromLayerVersionArn(
       this,
