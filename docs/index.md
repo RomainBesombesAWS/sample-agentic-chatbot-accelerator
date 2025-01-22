@@ -14,4 +14,5 @@ Designed to accelerate technology adoption, this template streamlines the implem
 1. [Architecture](./architecture/architecture.md)
 2. [How to deploy guide](./howto/deploy.md)
 3. [How to adapt guide](./howto/adapt.md)
-4. [Code References](./api/api.md)
+4. [Roadmap](./roadmap/roadmap.md)
+5. [Code References](./api/api.md)

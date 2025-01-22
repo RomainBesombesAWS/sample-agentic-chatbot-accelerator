@@ -1,4 +1,4 @@
-# Welcome to your CDK TypeScript project
+# Generative AI Serverless Starter Pack
 
 This project provides a comprehensive starter kit for developing serverless architectures focused on generative AI applications. It demonstrates the implementation of:
 

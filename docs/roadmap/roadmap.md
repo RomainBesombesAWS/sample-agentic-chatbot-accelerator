@@ -1,0 +1,3 @@
+# Roadmap
+
+- Add streaming capabilities
