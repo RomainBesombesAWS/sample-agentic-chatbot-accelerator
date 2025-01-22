@@ -1,13 +1,8 @@
-"""
-Copyright 2024 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# This is AWS Content subject to the terms of the Customer Agreement
+# ----------------------------------------------------------------------
 
-This is AWS Content subject to the terms of the Customer Agreement
-
-----------------------------------------------------------------------
-
-Description:
-    Definition of custom exceptions.
-"""
 
 import functools
 from typing import List, Mapping, Sequence
@@ -24,6 +19,18 @@ PRICE_PER_1000_TOKEN = {
     "anthropic.claude-3-haiku-20240307-v1:0": {
         "input": 0.00025,
         "output": 0.00125,
+    },
+    "amazon.nova-micro-v1:0": {
+        "input": 0.000035,
+        "output": 0.00014,
+    },
+    "amazon.nova-lite-v1:0": {
+        "input": 0.00006,
+        "output": 0.00024,
+    },
+    "amazon.nova-pro-v1:0": {
+        "input": 0.0008,
+        "output": 0.0032,
     },
 }
 
@@ -55,7 +62,7 @@ def compute_price_decorator(func):
         model_id: str,
         messages: Sequence[Mapping],
         *args,
-        **kwargs
+        **kwargs,
     ):
         response = func(
             bedrock_client,
@@ -64,7 +71,7 @@ def compute_price_decorator(func):
             model_id,
             messages,
             *args,
-            **kwargs
+            **kwargs,
         )
 
         nb_input_tokens = response["usage"]["inputTokens"]

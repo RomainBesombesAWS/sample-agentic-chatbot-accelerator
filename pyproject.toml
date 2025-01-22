@@ -1,0 +1,20 @@
+[project]
+name = "serverless-starter-pack-doc"
+version = "0.1.0"
+description = "We use Python to build the project documentation and development implementations for linter."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "mkdocs>=1.6.1",
+    "mkdocs-material>=9.5.50",
+    "mkdocstrings[python]>=0.27.0",
+]
+
+[dependency-groups]
+dev = [
+    "aws-lambda-powertools>=3.4.1",
+    "black>=24.10.0",
+    "boto3>=1.36.3",
+    "isort>=5.13.2",
+    "pydantic>=2.10.5",
+]

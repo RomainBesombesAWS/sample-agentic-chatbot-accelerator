@@ -1,0 +1,136 @@
+/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+This is AWS Content subject to the terms of the Customer Agreement
+----------------------------------------------------------------------
+*/
+
+import * as path from "path";
+
+import * as cdk from "aws-cdk-lib";
+import * as appsync from "aws-cdk-lib/aws-appsync";
+import * as cognito from "aws-cdk-lib/aws-cognito";
+import * as iam from "aws-cdk-lib/aws-iam";
+import * as sns from "aws-cdk-lib/aws-sns";
+import * as sqs from "aws-cdk-lib/aws-sqs";
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import { RetentionDays } from "aws-cdk-lib/aws-logs";
+import { Construct } from "constructs";
+import { NagSuppressions } from "cdk-nag";
+
+import { SystemConfig } from "../shared/types";
+import { Shared } from "../shared";
+import { ChatbotDynamoDBTables } from "./tables";
+import { WebsocketApiBackend } from "./websocket-api-backend";
+import { HttpApiBackend } from "./http-api-backend";
+
+export interface ChatbotApiProps {
+    readonly shared: Shared;
+    readonly config: SystemConfig;
+    readonly userPool: cognito.UserPool;
+}
+
+/**
+ * ChatbotApi class represents the API infrastructure for a chatbot application.
+ *
+ * This class sets up:
+ * - AppSync GraphQL API with Cognito User Pool and IAM authorization
+ * - DynamoDB tables for chat data storage
+ * - HTTP API backend for synchronous operations
+ * - WebSocket API backend for real-time messaging
+ * - SNS topic for message distribution
+ * - SQS queue for outbound messages
+ * - CloudWatch logging configuration
+ */
+export class ChatbotApi extends Construct {
+    public readonly messagesTopic: sns.Topic;
+    public readonly outBoundQueue: sqs.Queue;
+    public readonly sessionsTable: dynamodb.Table;
+    public readonly byUserIndex: string;
+    public readonly graphqlApi: appsync.GraphqlApi;
+
+    constructor(scope: Construct, id: string, props: ChatbotApiProps) {
+        super(scope, id);
+
+        const loggingRole = new iam.Role(this, "apiLoggingRole", {
+            assumedBy: new iam.ServicePrincipal("appsync.amazonaws.com"),
+            inlinePolicies: {
+                loggingPolicy: new iam.PolicyDocument({
+                    statements: [
+                        new iam.PolicyStatement({
+                            effect: iam.Effect.ALLOW,
+                            actions: ["logs:*"],
+                            resources: ["*"],
+                        }),
+                    ],
+                }),
+            },
+        });
+
+        const chatTables = new ChatbotDynamoDBTables(
+            this,
+            "ChatTables",
+            props.config
+        );
+
+        const api = new appsync.GraphqlApi(this, "ChatbotApi", {
+            name: "ChatbotGraphqlApi",
+            definition: appsync.Definition.fromFile(
+                path.join(__dirname, "schema/schema.graphql")
+            ),
+            authorizationConfig: {
+                defaultAuthorization: {
+                    authorizationType: appsync.AuthorizationType.USER_POOL,
+                    userPoolConfig: {
+                        userPool: props.userPool,
+                    },
+                },
+                additionalAuthorizationModes: [
+                    {
+                        authorizationType: appsync.AuthorizationType.IAM,
+                    },
+                ],
+            },
+            logConfig: {
+                fieldLogLevel: appsync.FieldLogLevel.ALL,
+                retention: RetentionDays.ONE_MONTH,
+                role: loggingRole,
+            },
+            xrayEnabled: true,
+            visibility: appsync.Visibility.GLOBAL, // TODO: update this if Private hosting is enable
+        });
+
+        new HttpApiBackend(this, "SyncApiBackend", {
+            ...props,
+            api: api,
+            sessionsTable: chatTables.sessionsTable,
+            byUserIdIndex: chatTables.byUserIdIndex,
+        });
+
+        const realtimeBackend = new WebsocketApiBackend(
+            this,
+            "RealtimeBackend",
+            {
+                ...props,
+                api: api,
+            }
+        );
+
+        // CDK outputs
+        new cdk.CfnOutput(this, "GraphQLApiUrl", { value: api.graphqlUrl });
+        new cdk.CfnOutput(this, "GraphQLApiId", { value: api.apiId || "" });
+
+        this.messagesTopic = realtimeBackend.messagesTopic;
+        this.outBoundQueue = realtimeBackend.queue;
+        this.graphqlApi = api;
+        this.sessionsTable = chatTables.sessionsTable;
+        this.byUserIndex = chatTables.byUserIdIndex;
+
+        // CDK NAG Suppression
+        NagSuppressions.addResourceSuppressions(loggingRole, [
+            {
+                id: "AwsSolutions-IAM5",
+                reason: "Access to all log groups required for CloudWatch log group creation.",
+            },
+        ]);
+    }
+}

@@ -1,4 +1,4 @@
-/* Copyright 2024 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
@@ -20,33 +20,33 @@ import { Construct } from "constructs";
  * Defines the properties required for a Lambda layer.
  */
 interface LayerProps {
-  /**
-   * The runtime environment for the layer
-   *
-   * Must be a valid Lambda runtime such as 'nodejs12.x'
-   */
-  runtime: lambda.Runtime;
+    /**
+     * The runtime environment for the layer
+     *
+     * Must be a valid Lambda runtime such as 'nodejs12.x'
+     */
+    runtime: lambda.Runtime;
 
-  /**
-   * The architecture of the layer
-   *
-   * Must be a valid Lambda architecture such as 'x86_64'
-   */
-  architecture: lambda.Architecture;
+    /**
+     * The architecture of the layer
+     *
+     * Must be a valid Lambda architecture such as 'x86_64'
+     */
+    architecture: lambda.Architecture;
 
-  /**
-   * The path to the layer code package
-   *
-   * The location of the layer code on disk
-   */
-  path: string;
+    /**
+     * The path to the layer code package
+     *
+     * The location of the layer code on disk
+     */
+    path: string;
 
-  /**
-   * Whether to automatically upgrade the layer on deploy
-   *
-   * Optional boolean, defaults to false if not provided
-   */
-  autoUpgrade?: boolean;
+    /**
+     * Whether to automatically upgrade the layer on deploy
+     *
+     * Optional boolean, defaults to false if not provided
+     */
+    autoUpgrade?: boolean;
 }
 
 /**
@@ -56,44 +56,47 @@ interface LayerProps {
  * in properties for the layer and deploys a version to AWS Lambda.
  */
 export class Layer extends Construct {
-  /**
-   * The deployed Lambda layer version
-   */
-  public layer: lambda.LayerVersion;
+    /**
+     * The deployed Lambda layer version
+     */
+    public layer: lambda.LayerVersion;
 
-  constructor(scope: Construct, id: string, props: LayerProps) {
-    super(scope, id);
+    constructor(scope: Construct, id: string, props: LayerProps) {
+        super(scope, id);
 
-    const { runtime, architecture, path, autoUpgrade } = props;
+        const { runtime, architecture, path, autoUpgrade } = props;
 
-    const args = ["-t /asset-output/python"];
-    if (autoUpgrade) {
-      args.push("--upgrade");
+        const args = ["-t /asset-output/python"];
+        if (autoUpgrade) {
+            args.push("--upgrade");
+        }
+
+        const ecr =
+            runtime.bundlingImage.image + `:latest-${architecture.toString()}`;
+        const layerAsset = new s3assets.Asset(this, "LayerAsset", {
+            path,
+            bundling: {
+                image: new cdk.DockerImage(ecr),
+                platform: architecture.dockerPlatform,
+                command: [
+                    "bash",
+                    "-c",
+                    `pip install -r requirements.txt ${args.join(" ")}`,
+                ],
+                outputType: cdk.BundlingOutput.AUTO_DISCOVER,
+                securityOpt: "no-new-privileges:true",
+                network: "host",
+            },
+        });
+
+        this.layer = new lambda.LayerVersion(this, "Layer", {
+            code: lambda.Code.fromBucket(
+                layerAsset.bucket,
+                layerAsset.s3ObjectKey
+            ),
+            compatibleRuntimes: [runtime],
+            compatibleArchitectures: [architecture],
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+        });
     }
-
-    const ecr =
-      runtime.bundlingImage.image + `:latest-${architecture.toString()}`;
-    const layerAsset = new s3assets.Asset(this, "LayerAsset", {
-      path,
-      bundling: {
-        image: new cdk.DockerImage(ecr),
-        platform: architecture.dockerPlatform,
-        command: [
-          "bash",
-          "-c",
-          `pip install -r requirements.txt ${args.join(" ")}`,
-        ],
-        outputType: cdk.BundlingOutput.AUTO_DISCOVER,
-        securityOpt: "no-new-privileges:true",
-        network: "host",
-      },
-    });
-
-    this.layer = new lambda.LayerVersion(this, "Layer", {
-      code: lambda.Code.fromBucket(layerAsset.bucket, layerAsset.s3ObjectKey),
-      compatibleRuntimes: [runtime],
-      compatibleArchitectures: [architecture],
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    });
-  }
 }

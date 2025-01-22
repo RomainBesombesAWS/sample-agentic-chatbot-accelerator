@@ -1,0 +1,41 @@
+# ---------------------------------------------------------------------------- #
+# Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# This is AWS Content subject to the terms of the Customer Agreement
+# ---------------------------------------------------------------------------- #
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Dict
+
+from aws_lambda_powertools import Logger, Tracer
+from aws_lambda_powertools.event_handler import AppSyncResolver
+from aws_lambda_powertools.logging import correlation_paths
+from routes.sessions import router as sessions_router
+
+if TYPE_CHECKING:
+    from aws_lambda_powertools.utilities.typing import LambdaContext
+
+# -------- Lambda PT Logger and Tracing -------- #
+tracer = Tracer()
+logger = Logger(service="graphQL-staticAPI")
+# ---------------------------------------------- #
+
+
+# ---------------- API Routes ---------------- #
+app = AppSyncResolver()
+app.include_router(sessions_router)
+# -------------------------------------------- #
+
+
+@logger.inject_lambda_context(
+    log_event=False, correlation_id_path=correlation_paths.APPSYNC_RESOLVER
+)
+@tracer.capture_method
+def handler(event: Dict, context: LambdaContext):
+    logger.info(
+        "Incoming request for {}".format(event["info"]["fieldName"]),
+        arguments=event["arguments"],
+        identify=event["identity"],
+    )
+    # TODO add error handling
+    return app.resolve(event, context)

@@ -1,4 +1,4 @@
-/* Copyright 2024 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
@@ -14,67 +14,67 @@ import { Construct } from "constructs";
 import { SharedAssetBundler } from "./shared-asset-bundler";
 import { Layer } from "../layer";
 
-const pythonRuntime = lambda.Runtime.PYTHON_3_12;
-const powerToolsLayerVersion = "1";
+const pythonRuntime = lambda.Runtime.PYTHON_3_13;
+const powerToolsLayerVersion = "5";
 
 /**
  * Shared utilities for Lambda functions
  */
 export class Shared extends Construct {
-  readonly defaultEnvironmentVariables: Record<string, string>;
-  readonly pythonRuntime: lambda.Runtime = pythonRuntime;
-  readonly lambdaArchitecture: lambda.Architecture;
-  readonly boto3Layer: lambda.ILayerVersion;
-  readonly powerToolsLayer: lambda.ILayerVersion;
-  readonly sharedCode: SharedAssetBundler;
+    readonly defaultEnvironmentVariables: Record<string, string>;
+    readonly pythonRuntime: lambda.Runtime = pythonRuntime;
+    readonly lambdaArchitecture: lambda.Architecture;
+    readonly boto3Layer: lambda.ILayerVersion;
+    readonly powerToolsLayer: lambda.ILayerVersion;
+    readonly sharedCode: SharedAssetBundler;
 
-  constructor(
-    scope: Construct,
-    id: string,
-    lambdaArchitectureId: lambda.Architecture
-  ) {
-    super(scope, id);
+    constructor(
+        scope: Construct,
+        id: string,
+        lambdaArchitectureId: lambda.Architecture
+    ) {
+        super(scope, id);
 
-    this.lambdaArchitecture = lambdaArchitectureId;
+        this.lambdaArchitecture = lambdaArchitectureId;
 
-    this.defaultEnvironmentVariables = {
-      POWERTOOLS_DEV: "false",
-      LOG_LEVEL: "INFO",
-      POWERTOOLS_LOGGER_LOG_EVENT: "true",
-      POWERTOOLS_SERVICE_NAME: "whatsapp-ordering",
-    };
+        this.defaultEnvironmentVariables = {
+            POWERTOOLS_DEV: "false",
+            LOG_LEVEL: "INFO",
+            POWERTOOLS_LOGGER_LOG_EVENT: "true",
+            POWERTOOLS_SERVICE_NAME: "whatsapp-ordering",
+        };
 
-    const powerToolsArn =
-      this.lambdaArchitecture === lambda.Architecture.X86_64
-        ? `arn:${cdk.Aws.PARTITION}:lambda:${
-            cdk.Aws.REGION
-          }:017000801446:layer:AWSLambdaPowertoolsPythonV3-${pythonRuntime.name.replace(
-            ".",
-            ""
-          )}-x86:${powerToolsLayerVersion}`
-        : `arn:${cdk.Aws.PARTITION}:lambda:${
-            cdk.Aws.REGION
-          }:017000801446:layer:AWSLambdaPowertoolsPythonV3-${pythonRuntime.name.replace(
-            ".",
-            ""
-          )}-arm64:${powerToolsLayerVersion}`;
+        const powerToolsArn =
+            this.lambdaArchitecture === lambda.Architecture.X86_64
+                ? `arn:${cdk.Aws.PARTITION}:lambda:${
+                      cdk.Aws.REGION
+                  }:017000801446:layer:AWSLambdaPowertoolsPythonV3-${pythonRuntime.name.replace(
+                      ".",
+                      ""
+                  )}-x86_64:${powerToolsLayerVersion}`
+                : `arn:${cdk.Aws.PARTITION}:lambda:${
+                      cdk.Aws.REGION
+                  }:017000801446:layer:AWSLambdaPowertoolsPythonV3-${pythonRuntime.name.replace(
+                      ".",
+                      ""
+                  )}-arm64:${powerToolsLayerVersion}`;
 
-    const powerToolsLayer = lambda.LayerVersion.fromLayerVersionArn(
-      this,
-      "PowertoolsLayer",
-      powerToolsArn
-    );
+        const powerToolsLayer = lambda.LayerVersion.fromLayerVersionArn(
+            this,
+            "PowertoolsLayer",
+            powerToolsArn
+        );
 
-    const boto3Layer = new Layer(this, "Boto3Latest", {
-      runtime: pythonRuntime,
-      architecture: this.lambdaArchitecture,
-      path: path.join(__dirname, "./layers/boto3-latest"),
-    });
+        const boto3Layer = new Layer(this, "Boto3Latest", {
+            runtime: pythonRuntime,
+            architecture: this.lambdaArchitecture,
+            path: path.join(__dirname, "./layers/boto3-latest"),
+        });
 
-    this.sharedCode = new SharedAssetBundler(this, "genai-core", [
-      path.join(__dirname, "layers", "python-sdk", "genai_core"),
-    ]);
-    this.powerToolsLayer = powerToolsLayer;
-    this.boto3Layer = boto3Layer.layer;
-  } // End of construct
+        this.sharedCode = new SharedAssetBundler(this, "genai-core", [
+            path.join(__dirname, "layers", "python-sdk", "genai_core"),
+        ]);
+        this.powerToolsLayer = powerToolsLayer;
+        this.boto3Layer = boto3Layer.layer;
+    } // End of construct
 }

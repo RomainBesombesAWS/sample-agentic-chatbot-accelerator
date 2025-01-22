@@ -1,20 +1,17 @@
-"""
-Copyright 2024 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-
-This is AWS Content subject to the terms of the Customer Agreement
-
-----------------------------------------------------------------------
-
-Description:
-    Definition of functions that we use to download/upload information from/to S3 URIs
-"""
+# Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# This is AWS Content subject to the terms of the Customer Agreement
+# ----------------------------------------------------------------------
+from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
 
-from botocore.client import BaseClient
 from botocore.exceptions import ClientError
+
+if TYPE_CHECKING:
+    from botocore.client import BaseClient
 
 
 @dataclass
@@ -37,15 +34,17 @@ def load_json(s3_uri: str, s3_client: BaseClient, return_as_str: bool = False) -
 
     Args:
         s3_uri (str): The S3 URI of the JSON file to load (e.g., 's3://bucket-name/path/to/file.json').
-        s3_client (BaseClient): A Boto3 S3 client object.
+        s3_client (BaseClient): A Boto3 S3 client object. If None, uses default client.
         return_as_str (bool, optional): If True, the function returns the JSON data as a string.
             Otherwise, it returns a Python dictionary. Defaults to False.
 
     Returns:
-        Union[str, Dict]: The JSON data as a string or a Python dictionary.
+        Union[str, Dict]: The JSON data as a string if return_as_str is True,
+            otherwise returns a Python dictionary.
 
     Raises:
-        ValueError: If the file type is not JSON.
+        ValueError: If the file type is not JSON or if the specified key is not found.
+        ClientError: If there is an error accessing the S3 bucket.
     """
     s3_obj = _process_uri(s3_uri)
     s3_client = s3_client if s3_client else DEFAULT_CLIENT  # type: ignore
@@ -62,7 +61,7 @@ def load_json(s3_uri: str, s3_client: BaseClient, return_as_str: bool = False) -
 
 
 def upload_json(
-    s3_client, data: Mapping, destination_bucket: str, obj_key: str
+    s3_client: BaseClient, data: Mapping, destination_bucket: str, obj_key: str
 ) -> None:
     """Uploads a Python dictionary as a JSON file to an Amazon S3 bucket.
 
@@ -81,7 +80,7 @@ def upload_json(
 
 
 # ****************************************** Private API ***************************************** #
-def _process_uri(s3_uri) -> S3Object:
+def _process_uri(s3_uri: str) -> S3Object:
     """Generates an S3Object from an S3 URI"""
     parts = s3_uri.split("/")
     bucket, obj_key = parts[2], "/".join(parts[3:])
@@ -91,7 +90,7 @@ def _process_uri(s3_uri) -> S3Object:
     return S3Object(bucket_name=bucket, obj_key=obj_key, obj_type=obj_type)
 
 
-def _safe_get_object(s3_obj: S3Object, s3_client) -> dict:
+def _safe_get_object(s3_obj: S3Object, s3_client: BaseClient) -> dict:
     try:
         response = s3_client.get_object(Bucket=s3_obj.bucket_name, Key=s3_obj.obj_key)
     except ClientError as err:

@@ -1,0 +1,56 @@
+type Channel @aws_iam @aws_cognito_user_pools {
+    data: String
+    sessionId: String
+    userId: String
+}
+
+type SessionHistoryItem @aws_cognito_user_pools {
+    type: String!
+    content: String!
+    rationales: String
+    references: String
+}
+
+type Session @aws_cognito_user_pools {
+    id: String!
+    title: String
+    startTime: AWSDateTime!
+    history: [SessionHistoryItem]
+}
+
+type Model @aws_cognito_user_pools {
+    name: String!
+    provider: String!
+    inputModalities: [String!]!
+    outputModalities: [String!]!
+}
+
+type DeleteSessionResult @aws_cognito_user_pools {
+    id: String
+    deleted: Boolean!
+}
+
+type Mutation {
+    sendQuery(data: String): String @aws_cognito_user_pools
+    deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
+    deleteSession(id: String!): DeleteSessionResult @aws_cognito_user_pools
+    publishResponse(sessionId: String, userId: String, data: String): Channel
+        @aws_iam
+}
+
+type Subscription {
+    receiveMessages(sessionId: String): Channel
+        @aws_subscribe(mutations: ["publishResponse"])
+        @aws_cognito_user_pools
+}
+
+type Query {
+    listSessions: [Session!]! @aws_cognito_user_pools
+    getSession(id: String!): Session @aws_cognito_user_pools
+}
+
+schema {
+    query: Query
+    mutation: Mutation
+    subscription: Subscription
+}

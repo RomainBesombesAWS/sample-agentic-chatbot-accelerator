@@ -1,0 +1,182 @@
+/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+This is AWS Content subject to the terms of the Customer Agreement
+----------------------------------------------------------------------
+
+*/
+import { generateClient } from "aws-amplify/api";
+import { useContext, useState, useEffect } from "react";
+import { v4 as uuidv4 } from "uuid";
+import {
+    Alert,
+    Button,
+    SpaceBetween,
+    StatusIndicator,
+} from "@cloudscape-design/components";
+
+import { AppContext } from "../../common/app-context";
+import { CHATBOT_NAME } from "../../common/constants";
+import {
+    ChatBotConfiguration,
+    ChatBotHistoryItem,
+    ChatBotMessageType,
+} from "./types";
+import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
+import ChatMessage from "./chat-message";
+import styles from "../../styles/chat.module.scss";
+import { getSession } from "../../graphql/queries";
+import { StorageHelper } from "../../common/helpers/storage-helper";
+
+function sortSteps(stepsAsString: string): string {
+    const steps = JSON.parse(stepsAsString);
+    const out = Object.fromEntries(
+        Object.entries(steps).sort((a, b) => {
+            const numA = parseInt(a[0].split("-")[1]);
+            const numB = parseInt(b[0].split("-")[1]);
+            return numA - numB;
+        })
+    );
+    return JSON.stringify(out);
+}
+
+/**
+ * Chat Component
+ *
+ * This component renders a chat interface with message history and input panel.
+ * It manages the chat session, message history, and configuration.
+ *
+ * @param {Object} props - Component props
+ * @param {string} [props.sessionId] - Optional session ID for loading an existing chat session
+ */
+export default function Chat(props: { sessionId?: string }) {
+    const appContext = useContext(AppContext);
+    const [running, setRunning] = useState<boolean>(false);
+    const [session, setSession] = useState<{ id: string; loading: boolean }>({
+        id: props.sessionId ?? uuidv4(),
+        loading: typeof props.sessionId !== "undefined",
+    });
+    const [initError, setInitError] = useState<string | undefined>(undefined);
+    const [configuration, setConfiguration] = useState<ChatBotConfiguration>({
+        maxTokens: parseInt(StorageHelper.getMaxTokens()),
+        temperature: parseFloat(StorageHelper.getTemperature()),
+        modelId: StorageHelper.getSelectedLLM(),
+    });
+    const [messageHistory, setMessageHistory] = useState<ChatBotHistoryItem[]>(
+        []
+    );
+
+    useEffect(() => {
+        if (!appContext) return;
+
+        setMessageHistory([]);
+
+        (async () => {
+            if (!props.sessionId) {
+                setSession({ id: uuidv4(), loading: false });
+                return;
+            }
+
+            setSession({ id: props.sessionId, loading: true });
+            const apiClient = generateClient();
+
+            try {
+                const result = await apiClient.graphql({
+                    query: getSession,
+                    variables: { id: props.sessionId },
+                });
+                if (result.data?.getSession?.history) {
+                    // load history
+                    console.log(result.data.getSession);
+                    ChatScrollState.skipNextHistoryUpdate = true;
+                    ChatScrollState.skipNextScrollEvent = true;
+                    console.log("History", result.data.getSession.history);
+                    setMessageHistory(
+                        result
+                            .data!.getSession!.history.filter((x) => x !== null)
+                            .map((x) => ({
+                                type: x!.type as ChatBotMessageType,
+                                content: x!.content,
+                                rationales: x!.rationales
+                                    ? sortSteps(x!.rationales)
+                                    : undefined,
+                                references: x!.references
+                                    ? x!.references
+                                    : undefined,
+                            }))
+                    );
+                    window.scrollTo({
+                        top: 0,
+                        behavior: "instant",
+                    });
+                }
+            } catch (error) {
+                console.log(error);
+            }
+
+            setSession({ id: props.sessionId, loading: false });
+            setRunning(false);
+        })();
+    }, [appContext, props.sessionId]); // will activate only if app context or sessionId change
+
+    const handleNewChat = () => {
+        // Generate a new UUID for the session
+        const newSessionId = uuidv4();
+        // Reset the message history
+        setMessageHistory([]);
+        // Update the session state
+        setSession({ id: newSessionId, loading: false });
+        // Reset any errors
+        setInitError(undefined);
+    };
+
+    return (
+        <div className={styles.chat_container}>
+            {initError && (
+                <Alert
+                    statusIconAriaLabel="Error"
+                    type="error"
+                    header="Unable to initialize the chatbot"
+                >
+                    {initError}
+                </Alert>
+            )}
+            <SpaceBetween direction="vertical" size="m">
+                {messageHistory.map((message, idx) => (
+                    <ChatMessage key={idx} message={message} />
+                ))}
+            </SpaceBetween>
+            <div className={styles.welcome_text}>
+                {messageHistory.length == 0 && !session?.loading && (
+                    <center>{CHATBOT_NAME}</center>
+                )}
+                {session?.loading && (
+                    <StatusIndicator type="loading">
+                        Loading session
+                    </StatusIndicator>
+                )}
+            </div>
+            <div className={styles.input_container}>
+                <ChatInputPanel
+                    session={session}
+                    running={running}
+                    setRunning={setRunning}
+                    messageHistory={messageHistory}
+                    setMessageHistory={(history) => setMessageHistory(history)}
+                    setInitErrorMessage={(error) => setInitError(error)}
+                    configuration={configuration}
+                    setConfiguration={setConfiguration}
+                />
+                <SpaceBetween direction="vertical" size="s" alignItems="start">
+                    <Button
+                        // iconName="refresh"
+                        // variant="icon"
+                        onClick={handleNewChat}
+                        // iconAlign="right"
+                    >
+                        New Thread
+                    </Button>
+                </SpaceBetween>
+            </div>
+        </div>
+    );
+}

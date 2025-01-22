@@ -1,0 +1,39 @@
+/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+This is AWS Content subject to the terms of the Customer Agreement
+----------------------------------------------------------------------
+
+*/
+import { BrowserRouter, Route, Routes} from "react-router-dom";
+import GlobalHeader from "./components/global-header";
+import "./styles/app.scss";
+import Playground from "./pages/chatbot/playground";
+import NotFound from "./pages/not-found";
+
+import SessionPage from "./pages/chatbot/sessions";
+
+function App() {
+    // const appContext = useContext(AppContext);
+    const Router = BrowserRouter;
+
+    return (
+        <div style={{ height: "100%" }}>
+            <Router>
+                <GlobalHeader />
+                <div style={{ height: "56px", backgroundColor: "#000716" }}>
+                    &nbsp;
+                </div>
+                <div>
+                    <Routes>
+                        <Route index path="/" element={<Playground />} />
+                        <Route path="/:sessionId" element={<Playground />} />
+                        <Route path="/sessions" element={<SessionPage />} />
+                        <Route path="*" element={<NotFound />} />
+                    </Routes>
+                </div>
+            </Router>
+        </div>
+    );
+}
+
+export default App;

@@ -1,0 +1,140 @@
+/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+This is AWS Content subject to the terms of the Customer Agreement
+----------------------------------------------------------------------
+*/
+
+import * as cdk from "aws-cdk-lib";
+import * as appsync from "aws-cdk-lib/aws-appsync";
+import * as cognito from "aws-cdk-lib/aws-cognito";
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as iam from "aws-cdk-lib/aws-iam";
+import * as lambda from "aws-cdk-lib/aws-lambda";
+import * as logs from "aws-cdk-lib/aws-logs";
+import { Construct } from "constructs";
+import { readFileSync } from "fs";
+import { parse } from "graphql";
+import * as path from "path";
+import { NagSuppressions } from "cdk-nag";
+
+import { Shared } from "../shared";
+import { SystemConfig } from "../shared/types";
+import { generatePrefix } from "../shared/utils";
+
+export interface HttpApiBackendProps {
+    readonly shared: Shared;
+    readonly config: SystemConfig;
+    readonly userPool: cognito.UserPool;
+    readonly sessionsTable: dynamodb.Table;
+    readonly byUserIdIndex: string;
+    readonly api: appsync.GraphqlApi;
+}
+
+/**
+ * HttpApiBackend class creates and manages the HTTP API infrastructure using AWS AppSync and Lambda.
+
+ * This class sets up a Lambda function that serves as direct resolver for AppSync operations that use the Http protocol
+
+ * @property appSyncLambdaResolver - The Lambda function that handles API requests
+ */
+export class HttpApiBackend extends Construct {
+    readonly appSyncLambdaResolver: lambda.Function;
+
+    constructor(scope: Construct, id: string, props: HttpApiBackendProps) {
+        super(scope, id);
+
+        const prefix = generatePrefix(this, props.config.prefix);
+
+        const lambdaResolver = new lambda.Function(this, "HttpApiHandler", {
+            functionName: `${prefix}-httpApiHandler`,
+            code: props.shared.sharedCode.bundleWithLambdaAsset(
+                path.join(__dirname, "./functions/http-api-handler")
+            ),
+            handler: "index.handler",
+            architecture: props.shared.lambdaArchitecture,
+            layers: [props.shared.powerToolsLayer],
+            logRetention: logs.RetentionDays.ONE_WEEK,
+            memorySize: 512,
+            environment: {
+                ...props.shared.defaultEnvironmentVariables,
+                SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
+                SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
+            },
+            runtime: props.shared.pythonRuntime,
+            timeout: cdk.Duration.minutes(2),
+            tracing: lambda.Tracing.ACTIVE,
+        });
+
+        props.sessionsTable.grantReadWriteData(lambdaResolver);
+        lambdaResolver.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ["bedrock:ListFoundationModels"],
+                resources: ["*"],
+            })
+        );
+
+        const schema = parse(
+            readFileSync("lib/api/schema/schema.graphql", "utf8")
+        );
+
+        const functionDataSource = props.api.addLambdaDataSource(
+            "proxyResolverFunction",
+            lambdaResolver
+        );
+
+        function addResolvers(operationType: string) {
+            /* eslint-disable  @typescript-eslint/no-explicit-any */
+            const fieldNames = (
+                schema.definitions
+                    .filter((x) => x.kind == "ObjectTypeDefinition")
+                    .filter((y: any) => y.name.value == operationType)[0] as any
+            ).fields.map((z: any) => z.name.value);
+            /* eslint-enable  @typescript-eslint/no-explicit-any */
+
+            for (const fieldName of fieldNames) {
+                // These resolvers are added by the Realtime API
+                if (
+                    fieldName == "sendQuery" ||
+                    fieldName == "publishResponse"
+                ) {
+                    continue;
+                }
+                props.api.createResolver(`${fieldName}-resolver`, {
+                    typeName: operationType,
+                    fieldName: fieldName,
+                    dataSource: functionDataSource,
+                });
+            }
+        }
+
+        addResolvers("Query");
+        addResolvers("Mutation");
+
+        this.appSyncLambdaResolver = lambdaResolver;
+
+        NagSuppressions.addResourceSuppressions(
+            functionDataSource,
+            [
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true
+        );
+        NagSuppressions.addResourceSuppressions(
+            lambdaResolver,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true
+        );
+    }
+}

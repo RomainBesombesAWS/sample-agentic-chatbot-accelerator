@@ -1,0 +1,54 @@
+/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+This is AWS Content subject to the terms of the Customer Agreement
+*/
+
+import * as cdk from "aws-cdk-lib";
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import { Construct } from "constructs";
+import { generatePrefix } from "../../shared/utils";
+import { SystemConfig } from "../../shared/types";
+
+/**
+ * Represents DynamoDB tables used by the chatbot application
+ *
+ * Creates and configures a DynamoDB table for storing chat sessions with the following:
+ *  - Partition key: SessionId (String)
+ *  - Sort key: UserId (String)
+ */
+export class ChatbotDynamoDBTables extends Construct {
+    public readonly sessionsTable: dynamodb.Table;
+    public readonly byUserIdIndex: string = "byUserId";
+
+    constructor(scope: Construct, id: string, config: SystemConfig) {
+        super(scope, id);
+
+        const prefix = generatePrefix(this, config.prefix);
+
+        const sessionsTable = new dynamodb.Table(this, "DevSessionsTable", {
+            tableName: `${prefix}-sessionsTable`,
+            partitionKey: {
+                name: "SessionId",
+                type: dynamodb.AttributeType.STRING,
+            },
+            sortKey: {
+                name: "UserId",
+                type: dynamodb.AttributeType.STRING,
+            },
+            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+            encryption: dynamodb.TableEncryption.AWS_MANAGED,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            pointInTimeRecovery: true,
+        });
+
+        sessionsTable.addGlobalSecondaryIndex({
+            indexName: this.byUserIdIndex,
+            partitionKey: {
+                name: "UserId",
+                type: dynamodb.AttributeType.STRING,
+            },
+        });
+
+        this.sessionsTable = sessionsTable;
+    }
+}

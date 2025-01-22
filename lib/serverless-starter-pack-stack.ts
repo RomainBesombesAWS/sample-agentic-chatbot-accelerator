@@ -1,54 +1,115 @@
 import * as cdk from "aws-cdk-lib";
-import { Construct } from "constructs";
+import { Construct, IConstruct } from "constructs";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import { Shared } from "./shared";
-import { GenAIConstruct } from "./genai-construct";
-
 import { NagSuppressions } from "cdk-nag";
+import { GenAIInterface } from "./genai-interface";
+import { Direction, SystemConfig } from "./shared/types";
+import { Authentication } from "./authentication";
+import { ChatbotApi } from "./api";
+import * as sns from "aws-cdk-lib/aws-sns";
+import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
+import { UserInterface } from "./user-interface";
+import { generatePrefix } from "./shared/utils";
+
+export interface SSPProps extends cdk.StackProps {
+    readonly config: SystemConfig;
+}
 
 export class ServerlessStarterPackStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props?: cdk.StackProps) {
-    super(scope, id, props);
+    constructor(scope: Construct, id: string, props: SSPProps) {
+        super(scope, id, props);
 
-    // Parameters
-    const architectureParam = new cdk.CfnParameter(this, "LambdaArchitecture", {
-      type: "String",
-      default: "x86_64",
-      allowedValues: ["x86_64", "arm64"],
-      description: "The Lambda function architecture (x86_64 or arm64)",
-    });
+        // Parameters
+        const architectureParam = new cdk.CfnParameter(
+            this,
+            "LambdaArchitecture",
+            {
+                type: "String",
+                default: "x86_64",
+                allowedValues: ["x86_64", "arm64"],
+                description:
+                    "The Lambda function architecture (x86_64 or arm64)",
+            }
+        );
 
-    const lambdaArchitecture =
-      architectureParam.valueAsString === "arm64"
-        ? lambda.Architecture.ARM_64
-        : lambda.Architecture.X86_64;
-    process.env.DOCKER_DEFAULT_PLATFORM = lambdaArchitecture.dockerPlatform;
+        const lambdaArchitecture =
+            architectureParam.valueAsString === "arm64"
+                ? lambda.Architecture.ARM_64
+                : lambda.Architecture.X86_64;
+        process.env.DOCKER_DEFAULT_PLATFORM = lambdaArchitecture.dockerPlatform;
 
-    const shared = new Shared(this, "Shared", lambdaArchitecture);
+        const prefix = generatePrefix(this, props.config.prefix);
 
-    new GenAIConstruct(this, "GenAI-Backend", {
-      shared: shared,
-    });
+        const shared = new Shared(this, "Shared", lambdaArchitecture);
 
-    // Suppressing CDK-NAG errors:
-    NagSuppressions.addResourceSuppressionsByPath(
-      this,
-      [
-        `/${this.stackName}/GenAI-Backend/Sample-Bedrock-Call/ServiceRole/Resource`,
-        `/${this.stackName}/GenAI-Backend/Sample-Bedrock-Call/ServiceRole/DefaultPolicy/Resource`,
-        `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/Resource`,
-        `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/DefaultPolicy/Resource`,
-      ],
-      [
-        {
-          id: "AwsSolutions-IAM4",
-          reason: "IAM role implicitly created by CDK.",
-        },
-        {
-          id: "AwsSolutions-IAM5",
-          reason: "IAM role implicitly created by CDK.",
-        },
-      ]
-    );
-  }
+        const auth = new Authentication(this, "Authentication", props.config);
+
+        const api = new ChatbotApi(this, "ChatbotApi", {
+            shared,
+            config: props.config,
+            userPool: auth.userPool,
+        });
+
+        const genaiInterface = new GenAIInterface(this, "GenAIInterface", {
+            shared: shared,
+            config: props.config,
+            sessionsTable: api.sessionsTable,
+            byUserIdIndex: api.byUserIndex,
+            messagesTopic: api.messagesTopic,
+        });
+        api.messagesTopic.addSubscription(
+            new subscriptions.SqsSubscription(genaiInterface.ingestionQueue, {
+                filterPolicyWithMessageBody: {
+                    direction: sns.FilterOrPolicy.filter(
+                        sns.SubscriptionFilter.stringFilter({
+                            allowlist: [Direction.In],
+                        })
+                    ),
+                },
+            })
+        );
+
+        new UserInterface(this, "UserInterface", {
+            config: props.config,
+            userPoolId: auth.userPool.userPoolId,
+            userPoolClientId: auth.userPoolClient.userPoolClientId,
+            identityPool: auth.identityPool,
+            api: api,
+        });
+
+        // Suppressing CDK-NAG errors:
+        NagSuppressions.addResourceSuppressionsByPath(
+            this,
+            [
+                `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/Resource`,
+                `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/DefaultPolicy/Resource`,
+                `/${this.stackName}/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/ServiceRole/Resource`,
+                `/${this.stackName}/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/ServiceRole/DefaultPolicy/Resource`,
+                // `/${this.stackName}/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/Resource]`,
+            ],
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ]
+        );
+        NagSuppressions.addResourceSuppressionsByPath(
+            this,
+            [
+                `/${this.stackName}/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/Resource`,
+            ],
+            [
+                {
+                    id: "AwsSolutions-L1",
+                    reason: "Resource automatically created by CDK.",
+                },
+            ]
+        );
+    }
 }

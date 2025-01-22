@@ -13,10 +13,15 @@ plugins:
 
 nav:
   - Home: index.md
-  - Overview: overview/overview.md
+  - Architecture: architecture/architecture.md
+  - How to deploy: howto/deploy.md
+  - How to adapt: howto/adapt.md
   - Code References:
     - Overview: api/api.md
     - Bedrock: api/bedrock/bedrock.md
+    - API Helper: api/api_helper/helper.md
+    - Data Layer: api/data/data.md
+    - Custom Errors: api/errors/errors.md
 
 copyright: "AWS Generative AI Innovation Center <span style=\"margin-left: 280px;\"></span> POC Engagement Summary <span style=\"margin-left: 350px;\"></span> [Amazon Confidential]"
 
