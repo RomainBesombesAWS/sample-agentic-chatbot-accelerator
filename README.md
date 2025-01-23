@@ -1,13 +1,6 @@
-# Generative AI Serverless Starter Pack
+# Logos
 
-This project provides a comprehensive starter kit for developing serverless architectures focused on generative AI applications. It demonstrates the implementation of:
-
-- Infrastructure as Code using TypeScript CDK
-- Backend services utilizing SNS, SQS, and Python Lambda functions
-- GraphQL API integration
-- React-based frontend development
-
-Designed to accelerate technology adoption, this template streamlines the implementation of modern cloud-native solutions. Whether you're working on customer engagements or developing reusable assets, this project offers a solid foundation to build upon. If this aligns with your needs, feel free to fork the repository, give it a star, and begin your development journey.
+The Logos Project is a web application deployment solution that utilizes Infrastructure as Code (CDK) to enable customers to create sophisticated Retrieval-Augmented Generation (RAG) applications. Built on Amazon Bedrock Knowledge Bases, this solution streamlines the development of AI-powered information retrieval systems.
 
 ## Documentation Setup
 
@@ -33,11 +26,9 @@ The following commands are essential for development and deployment:
 
 A complete guide on how to deploy the stack can be found in the project documentation.
 
-## Acknowledgements
+## Note
 
-This project draws significant inspiration from the [aws-genai-llm-chatbot](https://github.com/aws-samples/aws-genai-llm-chatbot/tree/main) project, particularly in its user interface design. We extend our sincere gratitude to its authors and maintainers for their excellent work.
-
-If you find this project valuable, please consider showing your appreciation by starring both this repository and the original aws-genai-llm-chatbot project.
+If you want to reuse the same technical stack of this project for other assets, refer to our serverless starter pack template at [serverless starter pack](https://gitlab.aws.dev/genaiic-reusable-assets/demo-artifacts/serverless-starter-pack).
 
 ## Team
 
