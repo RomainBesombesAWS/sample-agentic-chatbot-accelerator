@@ -15,7 +15,6 @@ nav:
   - Home: index.md
   - Architecture: architecture/architecture.md
   - How to deploy: howto/deploy.md
-  - How to adapt: howto/adapt.md
   - Roadmap: roadmap/roadmap.md
   - Code References:
     - Overview: api/api.md
