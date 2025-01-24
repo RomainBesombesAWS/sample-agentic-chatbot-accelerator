@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 import boto3
 import botocore
 from botocore.exceptions import ClientError
+from exceptions import ReadFromDynamoError, WriteToDynamoError
 from genai_core.bedrock.types import ChatbotMessage, Role
 
 if TYPE_CHECKING:
@@ -50,7 +51,7 @@ class DocumentStore:
         exec_id: str,
         bucket_name: str,
         object_name: str,
-        status: str = "DOCUMENT_DETECTED",  # TODO replace with enum
+        status: str,
     ) -> bool:
         """Creates a new document record in DynamoDB.
 
@@ -59,14 +60,13 @@ class DocumentStore:
             exec_id (str): Execution ID associated with the document processing
             bucket_name (str): Name of S3 bucket containing the document
             object_name (str): S3 object key/path of the document
-            status (str, optional): Processing status of document. Defaults to "DOCUMENT_DETECTED"
+            status (str, optional): Processing status of document.
 
         Returns:
             bool: True if new record was created, False if document already exists
 
         Raises:
-            botocore.exceptions.ClientError: If DynamoDB operation fails for reasons other than
-                conditional check
+            WriteToDynamoError: If DynamoDB operation fails for reasons other than the conditional check
         """
         new_record_added = False
         try:
@@ -87,7 +87,7 @@ class DocumentStore:
             if err.response["Error"]["Code"] == "ConditionalCheckFailedException":
                 self._logger.info(f"The document {document_id} already exists.")
             else:
-                raise
+                raise WriteToDynamoError(self._table.table_name) from err
 
         return new_record_added
 
@@ -103,12 +103,15 @@ class DocumentStore:
             None: Returns None but updates the specified field in DynamoDB
 
         Raises:
-            botocore.exceptions.ClientError: If DynamoDB operation fails
+            WriteToDynamoError: If DynamoDB operation fails
         """
-        return self._table.update_item(
-            Key={"documentId": document_id},
-            AttributeUpdates={field_name: {"Value": field_value, "Action": "PUT"}},
-        )
+        try:
+            self._table.update_item(
+                Key={"documentId": document_id},
+                AttributeUpdates={field_name: {"Value": field_value, "Action": "PUT"}},
+            )
+        except botocore.exceptions.ClientError as err:
+            raise WriteToDynamoError(self._table.table_name) from err
 
     def update_doc_status(self, document_id, status: str) -> None:
         """Updates the processing status of a document.
@@ -121,9 +124,12 @@ class DocumentStore:
             None: Returns None but updates the document status in DynamoDB
 
         Raises:
-            botocore.exceptions.ClientError: If DynamoDB operation fails
+            WriteToDynamoError: If DynamoDB operation fails
         """
-        self.update_field(document_id, "documentStatus", status)
+        try:
+            self.update_field(document_id, "documentStatus", status)
+        except botocore.exceptions.ClientError as err:
+            raise WriteToDynamoError(self._table.table_name) from err
 
     def get_document(self, document_id: str) -> Optional[Dict]:
         """Retrieves a document record from DynamoDB by its ID.
@@ -135,9 +141,13 @@ class DocumentStore:
             Optional[Dict]: Document record as a dictionary if found, None if not found
 
         Raises:
-            botocore.exceptions.ClientError: If DynamoDB operation fails
+            ReadFromDynamoError: If DynamoDB operation fails
         """
-        response = self._table.get_item(Key={"documentId": document_id})
+        try:
+            response = self._table.get_item(Key={"documentId": document_id})
+        except botocore.exceptions.ClientError as err:
+            raise ReadFromDynamoError(self._table.table_name) from err
+
         return response.get("Item")
 
 
