@@ -1,16 +1,144 @@
+# ----------------------------------------------------------------------- #
 # Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #
 # This is AWS Content subject to the terms of the Customer Agreement
-# ----------------------------------------------------------------------
+#
+# ----------------------------------------------------------------------- #
+
+from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 import boto3
+import botocore
 from botocore.exceptions import ClientError
 from genai_core.bedrock.types import ChatbotMessage, Role
 
+if TYPE_CHECKING:
+    from aws_lambda_powertools import Logger
+
 DYNAMO_RESOURCE = boto3.resource("dynamodb")
+
+
+class DocumentStore:
+    """Manages document metadata storage and retrieval in DynamoDB.
+
+    This class provides a data access layer for storing and managing document processing metadata in DynamoDB.
+    It handles CRUD (Create, Read, Update, Delete) operations for document records, tracking attributes like:
+    - Document ID and execution ID
+    - S3 location (bucket and object key)
+    - Processing status
+    - Creation timestamp
+    - Custom metadata fields
+
+    The class uses boto3 to interact with DynamoDB and includes error handling for common DynamoDB operations.
+
+    Attributes:
+        _table: DynamoDB table resource for storing document metadata
+        _logger: Logger instance for recording operations and errors
+
+    """
+
+    def __init__(self, table_name: str, logger: Logger):
+        self._table = DYNAMO_RESOURCE.Table(table_name)
+        self._logger = logger
+
+    def create_document(
+        self,
+        document_id: str,
+        exec_id: str,
+        bucket_name: str,
+        object_name: str,
+        status: str = "DOCUMENT_DETECTED",  # TODO replace with enum
+    ) -> bool:
+        """Creates a new document record in DynamoDB.
+
+        Args:
+            document_id (str): Unique identifier for the document
+            exec_id (str): Execution ID associated with the document processing
+            bucket_name (str): Name of S3 bucket containing the document
+            object_name (str): S3 object key/path of the document
+            status (str, optional): Processing status of document. Defaults to "DOCUMENT_DETECTED"
+
+        Returns:
+            bool: True if new record was created, False if document already exists
+
+        Raises:
+            botocore.exceptions.ClientError: If DynamoDB operation fails for reasons other than
+                conditional check
+        """
+        new_record_added = False
+        try:
+            self._table.update_item(
+                Key={"documentId": document_id},
+                UpdateExpression="SET executionId = :executionIdValue, bucketName = :bucketNameValue, objectName = :objectNameValue, documentStatus = :documentStatusValue, documentCreatedOn = :documentCreatedOnValue",
+                ExpressionAttributeValues={
+                    ":executionIdValue": exec_id,
+                    ":bucketNameValue": bucket_name,
+                    ":objectNameValue": object_name,
+                    ":documentStatusValue": status,
+                    ":documentCreatedOnValue": str(datetime.now(timezone.utc)),
+                },
+            )
+            self._logger.info(f"The document {document_id} was added to the table.")
+            new_record_added = True
+        except botocore.exceptions.ClientError as err:
+            if err.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                self._logger.info(f"The document {document_id} already exists.")
+            else:
+                raise
+
+        return new_record_added
+
+    def update_field(self, document_id: str, field_name: str, field_value: str) -> None:
+        """Updates a single field in a document record.
+
+        Args:
+            document_id (str): Unique identifier of the document to update
+            field_name (str): Name of the field/attribute to update
+            field_value (str): New value to set for the field
+
+        Returns:
+            None: Returns None but updates the specified field in DynamoDB
+
+        Raises:
+            botocore.exceptions.ClientError: If DynamoDB operation fails
+        """
+        return self._table.update_item(
+            Key={"documentId": document_id},
+            AttributeUpdates={field_name: {"Value": field_value, "Action": "PUT"}},
+        )
+
+    def update_doc_status(self, document_id, status: str) -> None:
+        """Updates the processing status of a document.
+
+        Args:
+            document_id (str): Unique identifier of the document to update
+            status (str): New status value to set for the document
+
+        Returns:
+            None: Returns None but updates the document status in DynamoDB
+
+        Raises:
+            botocore.exceptions.ClientError: If DynamoDB operation fails
+        """
+        self.update_field(document_id, "documentStatus", status)
+
+    def get_document(self, document_id: str) -> Optional[Dict]:
+        """Retrieves a document record from DynamoDB by its ID.
+
+        Args:
+            document_id (str): Unique identifier of the document to retrieve
+
+        Returns:
+            Optional[Dict]: Document record as a dictionary if found, None if not found
+
+        Raises:
+            botocore.exceptions.ClientError: If DynamoDB operation fails
+        """
+        response = self._table.get_item(Key={"documentId": document_id})
+        return response.get("Item")
 
 
 class ChatHistoryHandler:
