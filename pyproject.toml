@@ -1,5 +1,5 @@
 [project]
-name = "serverless-starter-pack-doc"
+name = "logos-doc"
 version = "0.1.0"
 description = "We use Python to build the project documentation and development implementations for linter."
 readme = "README.md"

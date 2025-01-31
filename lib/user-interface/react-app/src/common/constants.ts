@@ -1,1 +1,1 @@
-export const CHATBOT_NAME = "Serverless Starter Pack";
+export const CHATBOT_NAME = "Logos";

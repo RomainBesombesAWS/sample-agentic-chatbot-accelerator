@@ -16,7 +16,7 @@ export interface SSPProps extends cdk.StackProps {
     readonly config: SystemConfig;
 }
 
-export class ServerlessStarterPackStack extends cdk.Stack {
+export class LogosStack extends cdk.Stack {
     constructor(scope: Construct, id: string, props: SSPProps) {
         super(scope, id, props);
 

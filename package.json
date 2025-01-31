@@ -1,8 +1,8 @@
 {
-    "name": "serverless-starter-pack",
+    "name": "logos",
     "version": "0.1.0",
     "bin": {
-        "serverless-starter-pack": "bin/serverless-starter-pack.js"
+        "logos": "bin/logos.js"
     },
     "scripts": {
         "build": "npx @aws-amplify/cli codegen && npx tsc",

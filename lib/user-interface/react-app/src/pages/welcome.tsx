@@ -38,7 +38,7 @@ export default function Welcome() {
                         <Header
                             variant="h1"
                             data-locator="welcome-header"
-                            description="Serverless Starter Pack"
+                            description="Logos"
                             actions={
                                 <RouterButton
                                     iconAlign="right"

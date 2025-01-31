@@ -560,7 +560,7 @@ wheels = [
 ]
 
 [[package]]
-name = "serverless-starter-pack-doc"
+name = "logos-doc"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

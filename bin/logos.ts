@@ -6,14 +6,14 @@
 
 import "source-map-support/register";
 import * as cdk from "aws-cdk-lib";
-import { ServerlessStarterPackStack } from "../lib/serverless-starter-pack-stack";
+import { LogosStack } from "../lib/logos-stack";
 import { AwsSolutionsChecks } from "cdk-nag";
 import { getConfig } from "./config";
 
 const app = new cdk.App();
 const config = getConfig();
 
-new ServerlessStarterPackStack(app, "ServerlessStarterPackStack", {
+new LogosStack(app, "LogosStack", {
     config: config,
 });
 cdk.Aspects.of(app).add(new AwsSolutionsChecks());
