@@ -23,7 +23,7 @@ from genai_core.processing.utils import generate_doc_hash
 
 # ------------------------- Environment Variables ------------------------ #
 PREFIX = os.environ.get("PREFIX", "todo")
-TABLE_NAME = os.environ.get("PREFIX", "todo")
+TABLE_NAME = os.environ.get("TABLE_NAME", "todo")
 INDEX_COL = os.environ.get("INDEX_COL", "todo")
 # ------------------------------------------------------------------------ #
 
@@ -124,9 +124,10 @@ def handler(event: InputModel, _):
     object_name = extract_object_name(event.key, PREFIX)
     logger.info(f"Object name is {object_name}")
 
-    doc_manager = DocumentStore(os.environ["TABLE_NAME"], logger=logger)
+    logger.info(f"Connecting document store to table {TABLE_NAME}")
+    doc_store = DocumentStore(TABLE_NAME, logger=logger)
     try:
-        new_record = doc_manager.create_document(
+        new_record = doc_store.create_document(
             document_id=document_id,
             exec_id=event.executionId,
             bucket_name=event.bucket,
@@ -134,22 +135,22 @@ def handler(event: InputModel, _):
             status=ProcessingStates.SUBMITTED.value,
         )
         if new_record:
-            doc_manager.update_field(
+            doc_store.update_field(
                 document_id=document_id,
                 field_name="documentType",
                 field_value=document_type,
             )
-            doc_manager.update_field(
+            doc_store.update_field(
                 document_id=document_id,
                 field_name="extension",
                 field_value=extension,
             )
             logger.info(f"Added new record to the table {TABLE_NAME}")
 
-        doc = doc_manager.get_document(document_id)
+        doc = doc_store.get_document(document_id)
 
         if "textExtractionStatus" not in doc:
-            doc_manager.update_field(
+            doc_store.update_field(
                 document_id,
                 "textExtractionStatus",
                 TextExtractionStates.NOT_STARTED.value,

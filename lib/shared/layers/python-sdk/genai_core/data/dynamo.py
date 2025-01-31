@@ -275,11 +275,6 @@ class ChatHistoryHandler:
             else:
                 self._logger.exception(error)
 
-        if response and "Item" in response:
-            items = response["Item"]["History"]
-        else:
-            items = []
-
         return response["Item"]["History"] if response and "Item" in response else None
 
     @staticmethod

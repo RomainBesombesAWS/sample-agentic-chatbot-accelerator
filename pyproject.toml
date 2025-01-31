@@ -15,6 +15,7 @@ dev = [
     "aws-lambda-powertools>=3.4.1",
     "black>=24.10.0",
     "boto3>=1.36.3",
+    "ipykernel>=6.29.5",
     "isort>=5.13.2",
     "pydantic>=2.10.5",
 ]

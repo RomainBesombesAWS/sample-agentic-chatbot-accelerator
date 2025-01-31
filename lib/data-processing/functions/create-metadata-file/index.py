@@ -1,0 +1,136 @@
+# ----------------------------------------------------------------------- #
+# Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# This is AWS Content subject to the terms of the Customer Agreement
+#
+# ----------------------------------------------------------------------- #
+import json
+import os
+from pathlib import Path
+from typing import Mapping
+
+import boto3
+from aws_lambda_powertools import Logger, Tracer
+from aws_lambda_powertools.utilities.parser import BaseModel, event_parser
+from botocore.exceptions import ClientError
+from genai_core.data.dynamo import DocumentStore
+from genai_core.exceptions import LogosException
+
+# ------------------------- Environment Variables ------------------------ #
+TABLE_NAME = os.environ.get("TABLE_NAME", "todo")
+DATA_SOURCE_PREFIX = os.environ.get("DATA_SOURCE_PREFIX", "todo")
+# ------------------------------------------------------------------------ #
+
+# ------------------------- Lambda Powertools ------------------------ #
+logger = Logger(service="Logos-dataProcessing-createMetadataFile")
+tracer = Tracer(service="Logos-dataProcessing-createMetadataFile")
+# -------------------------------------------------------------------- #
+
+# --------------------------- AWS CLIENTS ---------------------------- #
+S3_RESOURCE = boto3.resource("s3")
+# -------------------------------------------------------------------- #
+
+
+class InputModel(BaseModel):
+    """Input model for the Lambda function that creates a metadata file in S3.
+
+    Attributes:
+        bucket (str): S3 bucket where the document is stored
+        key (str): S3 key of the document
+        documentId (str): Unique identifier for the document
+        extension (str): File extension of the document
+    """
+
+    bucket: str
+    key: str
+    documentId: str
+    extension: str
+
+
+class OutputModel(BaseModel):
+    """Output model for the Lambda function that creates a metadata file in S3.
+
+    Attributes:
+        documentId (str): Unique identifier for the document
+        bucket (str): S3 bucket where metadata file is stored
+        metadataKey (str): S3 key of the metadata file
+    """
+
+    documentId: str
+    bucket: str
+    metadataKey: str
+
+
+@event_parser(model=InputModel)
+@tracer.capture_lambda_handler
+def handler(event: InputModel, _) -> Mapping:
+    """Lambda function handler that creates a metadata file associated with a document belonging to an S3 Knowledge Base data source.
+
+    Args:
+        event (InputModel): See `InputModel`
+        _ : Context object (unused)
+
+    Returns:
+        Mapping: Response containing status code and output model (see `OutputModel`) as body if successful, and error message otherwise
+
+    Raises:
+        LogosException: If there is an error retrieving document from DynamoDB
+        ClientError: If there is an error uploading metadata file to S3
+    """
+    logger.info(
+        f"Initializing creation of the metadata associated with the document {event.documentId}"
+    )
+
+    logger.info(f"Connecting document store to table {TABLE_NAME}")
+    try:
+        doc_store = DocumentStore(table_name=TABLE_NAME)
+        record = doc_store.get_document(event.documentId)
+    except LogosException as err:
+        logger.exception(err)
+        return {
+            "statusCode": 400,
+            "body": str(err),
+        }
+    doc_metadata = record.get("metadata", {})
+    if not doc_metadata:
+        logger.info(
+            f"The document {event.documentId} has not any metadata associated with it"
+        )
+    else:
+        logger.info(
+            f"Metadata associated with {event.documentId}: {json.dumps(doc_metadata, default=str)}"
+        )
+
+    indexed_key = f"{DATA_SOURCE_PREFIX}/{event.documentId}{event.extension}"
+    logger.info(f"Indexed key {indexed_key}")
+    metadata_file_content = {
+        "metadataAttributes": {
+            "fileName": Path(event.Key).name,
+            "sourceBucket": event.Bucket,
+            "sourceKey": event.Key,
+            "indexedBucket": event.Bucket,
+            "indexedKey": indexed_key,
+            **doc_metadata,
+        }
+    }
+    metadata_key = f"{indexed_key}.metadata.json"
+    s3_object = S3_RESOURCE.Object(event.bucket, metadata_key)
+    try:
+        s3_object.put(
+            Body=(bytes(json.dumps(metadata_file_content).encode("UTF-8"))),
+            ContentType="application/json",
+        )
+    except ClientError as err:
+        logger.exception(err)
+        return {
+            "statusCode": 400,
+            "body": str(err),
+        }
+
+    response_body = OutputModel(
+        documentId=event.documentId, bucket=event.bucket, metadataKey=metadata_key
+    )
+    return {
+        "statusCode": 200,
+        "body": response_body.model_dump(),
+    }
