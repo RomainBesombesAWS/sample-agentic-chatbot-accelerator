@@ -33,10 +33,12 @@ class ProcessingStates(Enum):
         SUBMITTED: Initial state when job is submitted
         SUCCEEDED: Job completed successfully
         TRANSCRIPT_NOT_FOUND: Transcript could not be found
+        TRANSCRIBE_IN_PROGRESS: Amazon Transcribe job for audio to text in progress
     """
 
     SUBMITTED = "SUBMITTED"
     SUCCEEDED = "SUCCEEDED"
+    TRANSCRIBE_IN_PROGRESS = "TRANSCRIBE_IN_PROGRESS"
     TRANSCRIPT_NOT_FOUND = "TRANSCRIPT_NOT_FOUND"
 
 

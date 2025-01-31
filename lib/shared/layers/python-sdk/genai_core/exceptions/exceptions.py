@@ -55,3 +55,10 @@ class ReadFromDynamoError(LogosException):
 
     def __str__(self):
         return f"[{self.get_error_code()}]: Unable to read from table {self.table_name}"
+
+
+class StartTranscribeJob(LogosException):
+    __error_code__ = 4
+
+    def __str__(self):
+        return f"[{self.get_error_code()}]: Unable to start Amazon Transcribe job"

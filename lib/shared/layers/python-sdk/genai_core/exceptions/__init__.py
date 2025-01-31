@@ -5,6 +5,7 @@
 from .exceptions import (
     LogosException,
     ReadFromDynamoError,
+    StartTranscribeJob,
     UserNotFoundException,
     WriteToDynamoError,
 )
@@ -14,4 +15,5 @@ __all__ = [
     "UserNotFoundException",
     "ReadFromDynamoError",
     "WriteToDynamoError",
+    "StartTranscribeJob",
 ]
