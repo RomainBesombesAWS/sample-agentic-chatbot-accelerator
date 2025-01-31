@@ -72,8 +72,8 @@ class DocumentStore:
         new_record_added = False
         try:
             self._table.update_item(
-                Key={"documentId": document_id},
-                UpdateExpression="SET executionId = :executionIdValue, bucketName = :bucketNameValue, objectName = :objectNameValue, documentStatus = :documentStatusValue, documentCreatedOn = :documentCreatedOnValue",
+                Key={"DocumentId": document_id},
+                UpdateExpression="SET ExecutionId = :executionIdValue, BucketName = :bucketNameValue, ObjectName = :objectNameValue, DocumentStatus = :documentStatusValue, DocumentCreatedOn = :documentCreatedOnValue",
                 ExpressionAttributeValues={
                     ":executionIdValue": exec_id,
                     ":bucketNameValue": bucket_name,
@@ -108,7 +108,7 @@ class DocumentStore:
         """
         try:
             self._table.update_item(
-                Key={"documentId": document_id},
+                Key={"DocumentId": document_id},
                 AttributeUpdates={field_name: {"Value": field_value, "Action": "PUT"}},
             )
         except botocore.exceptions.ClientError as err:
@@ -128,7 +128,7 @@ class DocumentStore:
             WriteToDynamoError: If DynamoDB operation fails
         """
         try:
-            self.update_field(document_id, "documentStatus", status)
+            self.update_field(document_id, "DocumentStatus", status)
         except botocore.exceptions.ClientError as err:
             raise WriteToDynamoError(self._table.table_name) from err
 
@@ -145,7 +145,7 @@ class DocumentStore:
             ReadFromDynamoError: If DynamoDB operation fails
         """
         try:
-            response = self._table.get_item(Key={"documentId": document_id})
+            response = self._table.get_item(Key={"DocumentId": document_id})
         except botocore.exceptions.ClientError as err:
             raise ReadFromDynamoError(self._table.table_name) from err
 

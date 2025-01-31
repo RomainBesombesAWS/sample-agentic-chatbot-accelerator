@@ -136,20 +136,20 @@ def handler(event: InputModel, _):
         if new_record:
             doc_store.update_field(
                 document_id=document_id,
-                field_name="documentType",
+                field_name="DocumentType",
                 field_value=document_type,
             )
             doc_store.update_field(
                 document_id=document_id,
-                field_name="extension",
+                field_name="Extension",
                 field_value=extension,
             )
             logger.info(f"Added new record to the table {TABLE_NAME}")
 
-        # if "textExtractionStatus" not in doc:
+        # if "TextExtractionStatus" not in doc:
         #     doc_store.update_field(
         #         document_id,
-        #         "textExtractionStatus",
+        #         "TextExtractionStatus",
         #         DocumentProcessingState.NOT_STARTED.value,
         #     )
         #     logger.info(

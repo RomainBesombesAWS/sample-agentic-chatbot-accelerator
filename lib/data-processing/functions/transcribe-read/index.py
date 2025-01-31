@@ -193,7 +193,7 @@ def save_results(doc_store: DocumentStore, result: TranscribeJobResult) -> None:
         logger.info(f"Transcription results saved under {OUT_PREFIX} prefix")
         doc_store.update_field(
             result.document_id,
-            field_name="textExtractionStatus",
+            field_name="TextExtractionStatus",
             field_value=TextExtractionState.SUCCEEDED.value,
         )
     except ClientError as err:
@@ -233,13 +233,17 @@ def record_handler(record: SQSRecord) -> None:
             doc_store.update_doc_status(
                 result.document_id, DocumentProcessingState.FAILED
             )
-            doc_store.update_field(result.document_id, "textExtractionStatus", "FAILED")
+            doc_store.update_field(
+                result.document_id,
+                "TextExtractionStatus",
+                TextExtractionState.FAILED.value,
+            )
     else:
         logger.error("Transcribe job failed")
         doc_store.update_doc_status(result.document_id, DocumentProcessingState.FAILED)
         doc_store.update_field(
             result.document_id,
-            "textExtractionStatus",
+            "TextExtractionStatus",
             TextExtractionState.FAILED.value,
         )
 

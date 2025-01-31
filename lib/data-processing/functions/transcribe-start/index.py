@@ -130,7 +130,7 @@ def process_request(doc_store: DocumentStore, document_id: str) -> None:
     """
     doc_store.update_field(
         document_id,
-        "textExtractionStatus",
+        "TextExtractionStatus",
         TextExtractionState.SUBMITTED.value,
     )
     preprocessing_metadata = doc_store.get_document(document_id)
@@ -140,12 +140,11 @@ def process_request(doc_store: DocumentStore, document_id: str) -> None:
     logger.info("Job started")
     logger.info("Updating preprocessing metadata")
     doc_store.update_field(
-        document_id, field_name="transcribeJobName", field_value=job_id
+        document_id, field_name="TranscribeJobName", field_value=job_id
     )
-    doc_store.update_doc_status(document_id, status=DocumentProcessingState.IN_PROGRESS)
     doc_store.update_field(
         document_id,
-        "textExtractionStatus",
+        "TextExtractionStatus",
         TextExtractionState.IN_PROGRESS.value,
     )
     logger.info("Preprocessing metadata updated")
