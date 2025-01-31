@@ -1,0 +1,364 @@
+{
+    "QueryLanguage": "JSONata",
+    "Comment": "Logos data processing pipeline",
+    "StartAt": "Process Messages",
+    "States": {
+        "Process Messages": {
+            "Type": "Map",
+            "Next": "Finish",
+            "ItemProcessor": {
+                "StartAt": "Create Record",
+                "States": {
+                    "Create Record": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::lambda:invoke",
+                        "Assign": {
+                            "documentId": "{% $states.result.Payload.body.documentId %}",
+                            "documentType": "{% $states.result.Payload.body.documentType %}",
+                            "documentExtension": "{% $states.result.Payload.body.documentExtension %}",
+                            "prefixExtractedText": "{prefixExtractedText}",
+                            "prefixDataSource": "{prefixDataSource}"
+                        },
+                        "Arguments": {
+                            "FunctionName": "${lambdaCreateRecord}",
+                            "Payload": {
+                                "bucket": "{% $Bucket %}",
+                                "key": "{% $Key %}",
+                                "execution_id": "{% $states.context.Execution.Name %}"
+                            }
+                        },
+                        "Retry": [
+                            {
+                                "ErrorEquals": [
+                                    "Lambda.ServiceException",
+                                    "Lambda.AWSLambdaException",
+                                    "Lambda.SdkClientException",
+                                    "Lambda.TooManyRequestsException"
+                                ],
+                                "IntervalSeconds": 1,
+                                "MaxAttempts": 3,
+                                "BackoffRate": 2
+                            }
+                        ],
+                        "Next": "Get Metadata"
+                    },
+                    "Get Metadata": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:getItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            }
+                        },
+                        "Assign": {
+                            "documentMetadata": "{% $states.result.Item %}"
+                        },
+                        "Next": "Text Extracted?"
+                    },
+                    "Text Extracted?": {
+                        "Type": "Choice",
+                        "Choices": [
+                            {
+                                "Condition": "{% $documentMetadata.DocumentStatus = 'SUCCEEDED' %}",
+                                "Next": "Copy Text to KB"
+                            },
+                            {
+                                "Condition": "{% $documentMetadata.DocumentStatus = 'IN_PROGRESS' %}",
+                                "Next": "Wait"
+                            }
+                        ],
+                        "Default": "Update Status - Extracting"
+                    },
+                    "Update Status - Extracting": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            },
+                            "UpdateExpression": "SET DocumentStatus = :newDocStatus",
+                            "ExpressionAttributeValues": {
+                                ":newDocStatus": {
+                                    "S": "IN_PROGRESS"
+                                }
+                            }
+                        },
+                        "Next": "Document Type?"
+                    },
+                    "Document Type?": {
+                        "Type": "Choice",
+                        "Choices": [
+                            {
+                                "Condition": "{% $documentType = 'VIDEO' %}",
+                                "Next": "SQS Transcribe Start"
+                            },
+                            {
+                                "Condition": "{% $documentType = 'PDF' %}",
+                                "Next": "Copy File to KB"
+                            },
+                            {
+                                "Condition": "{% $documentType = 'TEXT' %}",
+                                "Next": "Copy File to KB"
+                            },
+                            {
+                                "Condition": "{% $documentType = 'HTML' %}",
+                                "Next": "Copy File to KB"
+                            },
+                            {
+                                "Condition": "{% $documentType = 'CSV' %}",
+                                "Next": "Copy File to KB"
+                            },
+                            {
+                                "Condition": "{% $documentType = 'MARKDOWN' %}",
+                                "Next": "Copy File to KB"
+                            },
+                            {
+                                "Condition": "{% $documentType = 'KB_OFFICE' %}",
+                                "Next": "Copy File to KB"
+                            }
+                        ],
+                        "Default": "Update Status - Extension not supported"
+                    },
+                    "SQS Transcribe Start": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::sqs:sendMessage",
+                        "Arguments": {
+                            "MessageBody": {
+                                "DocumentId": "{% $documentId %}"
+                            },
+                            "QueueUrl": "{queueStartTranscribeJob}"
+                        },
+                        "Next": "Get Extraction Status",
+                        "Assign": {
+                            "messageId": "{% $states.result.MessageId %}"
+                        }
+                    },
+                    "Get Extraction Status": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:getItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            }
+                        },
+                        "Assign": {
+                            "documentMetadata": "{% $states.result.Item %}"
+                        },
+                        "Next": "Text Extraction Done?"
+                    },
+                    "Text Extraction Done?": {
+                        "Type": "Choice",
+                        "Choices": [
+                            {
+                                "Condition": "{% $documentMetadata.TextExtractionStatus = 'SUCCEEDED' %}",
+                                "Next": "Copy Text to KB"
+                            },
+                            {
+                                "Condition": "{% $documentMetadata.TextExtractionStatus = 'FAILED' %}",
+                                "Next": "Success"
+                            }
+                        ],
+                        "Default": "Wait Extraction"
+                    },
+                    "Wait Extraction": {
+                        "Type": "Wait",
+                        "Seconds": 30,
+                        "Next": "Get Extraction Status"
+                    },
+                    "Update Status - Extension not supported": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            },
+                            "UpdateExpression": "SET DocumentStatus = :newDocStatus",
+                            "ExpressionAttributeValues": {
+                                ":newDocStatus": {
+                                    "S": "FILE_EXTENSION_NOT_SUPPORTED"
+                                }
+                            }
+                        },
+                        "Next": "Success"
+                    },
+                    "Update Status: Filename not supported": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            },
+                            "UpdateExpression": "SET DocumentStatus = :newDocStatus",
+                            "ExpressionAttributeValues": {
+                                ":newDocStatus": {
+                                    "S": "FAILED"
+                                }
+                            }
+                        },
+                        "Next": "Success"
+                    },
+                    "Copy Text to KB": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::aws-sdk:s3:copyObject",
+                        "Arguments": {
+                            "Bucket": "{% $Bucket %}",
+                            "CopySource": "{% $join([$Bucket, $prefixExtractedText, 'txt', $documentId, $documentId], '/') & '.txt' %}",
+                            "Key": "{% $join([$prefixDataSource, $documentId], '/') & '.txt' %}"
+                        },
+                        "Next": "Create Metadata File - Text Extension",
+                        "Retry": [
+                            {
+                                "ErrorEquals": ["States.ALL"],
+                                "BackoffRate": 2,
+                                "IntervalSeconds": 1,
+                                "JitterStrategy": "FULL",
+                                "MaxAttempts": 100
+                            }
+                        ]
+                    },
+                    "Copy File to KB": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::aws-sdk:s3:copyObject",
+                        "Arguments": {
+                            "Bucket": "{% $Bucket %}",
+                            "CopySource": "{% $join([$Bucket, $Key], '/') %}",
+                            "Key": "{% $join([$prefixDataSource, $documentId], '/') & $documentExtension %}"
+                        },
+                        "Catch": [
+                            {
+                                "ErrorEquals": ["States.ALL"],
+                                "Next": "Update Status: Filename not supported"
+                            }
+                        ],
+                        "Next": "Update Text Extraction Status"
+                    },
+                    "Update Text Extraction Status": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            },
+                            "UpdateExpression": "SET TextExtractionStatus = :newDocStatus",
+                            "ExpressionAttributeValues": {
+                                ":newDocStatus": {
+                                    "S": "NOT_REQUIRED"
+                                }
+                            }
+                        },
+                        "Next": "Create Metadata File"
+                    },
+                    "Create Metadata File": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::lambda:invoke",
+                        "Arguments": {
+                            "FunctionName": "{lambdaCreateMetadataFile}",
+                            "Payload": {
+                                "bucket": "{% $Bucket %}",
+                                "key": "{% $Key %}",
+                                "documentId": "{% $documentId %}",
+                                "extension": "{% $documentExtension %}"
+                            }
+                        },
+                        "Retry": [
+                            {
+                                "ErrorEquals": [
+                                    "Lambda.ServiceException",
+                                    "Lambda.AWSLambdaException",
+                                    "Lambda.SdkClientException",
+                                    "Lambda.TooManyRequestsException"
+                                ],
+                                "IntervalSeconds": 1,
+                                "MaxAttempts": 3,
+                                "BackoffRate": 2
+                            }
+                        ],
+                        "Next": "Update Status: Succeeded"
+                    },
+                    "Create Metadata File - Text Extension": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::lambda:invoke",
+                        "Arguments": {
+                            "FunctionName": "{lambdaCreateMetadataFile}",
+                            "Payload": {
+                                "bucket": "{% $Bucket %}",
+                                "key": "{% $Key %}",
+                                "documentId": "{% $documentId %}",
+                                "extension": ".txt"
+                            }
+                        },
+                        "Retry": [
+                            {
+                                "ErrorEquals": [
+                                    "Lambda.ServiceException",
+                                    "Lambda.AWSLambdaException",
+                                    "Lambda.SdkClientException",
+                                    "Lambda.TooManyRequestsException"
+                                ],
+                                "IntervalSeconds": 1,
+                                "MaxAttempts": 3,
+                                "BackoffRate": 2
+                            }
+                        ],
+                        "Next": "Update Status: Succeeded"
+                    },
+                    "Update Status: Succeeded": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            },
+                            "UpdateExpression": "SET DocumentStatus = :newDocStatus",
+                            "ExpressionAttributeValues": {
+                                ":newDocStatus": {
+                                    "S": "SUCCEEDED"
+                                }
+                            }
+                        },
+                        "Next": "Success"
+                    },
+                    "Wait": {
+                        "Type": "Wait",
+                        "Seconds": 60,
+                        "Next": "Get Metadata"
+                    },
+                    "Success": {
+                        "Type": "Succeed"
+                    }
+                },
+                "ProcessorConfig": {
+                    "Mode": "INLINE"
+                }
+            },
+            "ItemSelector": {
+                "Bucket": "{% $states.context.Map.Item.Value.Bucket %}",
+                "Key": "{% $states.context.Map.Item.Value.Key %}"
+            }
+        },
+        "Finish": {
+            "Type": "Succeed"
+        }
+    }
+}
