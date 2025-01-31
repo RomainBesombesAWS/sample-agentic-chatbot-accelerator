@@ -18,6 +18,7 @@ from genai_core.bedrock.types import ChatbotMessage, Role
 
 if TYPE_CHECKING:
     from aws_lambda_powertools import Logger
+    from genai_core.processing.types import DocumentProcessingState
 
 DYNAMO_RESOURCE = boto3.resource("dynamodb")
 
@@ -51,7 +52,7 @@ class DocumentStore:
         exec_id: str,
         bucket_name: str,
         object_name: str,
-        status: str,
+        status: DocumentProcessingState,
     ) -> bool:
         """Creates a new document record in DynamoDB.
 
@@ -60,7 +61,7 @@ class DocumentStore:
             exec_id (str): Execution ID associated with the document processing
             bucket_name (str): Name of S3 bucket containing the document
             object_name (str): S3 object key/path of the document
-            status (str, optional): Processing status of document.
+            status (DocumentProcessingState): Processing status of document.
 
         Returns:
             bool: True if new record was created, False if document already exists
@@ -77,7 +78,7 @@ class DocumentStore:
                     ":executionIdValue": exec_id,
                     ":bucketNameValue": bucket_name,
                     ":objectNameValue": object_name,
-                    ":documentStatusValue": status,
+                    ":documentStatusValue": status.value,
                     ":documentCreatedOnValue": str(datetime.now(timezone.utc)),
                 },
             )
@@ -113,7 +114,7 @@ class DocumentStore:
         except botocore.exceptions.ClientError as err:
             raise WriteToDynamoError(self._table.table_name) from err
 
-    def update_doc_status(self, document_id, status: str) -> None:
+    def update_doc_status(self, document_id, status: DocumentProcessingState) -> None:
         """Updates the processing status of a document.
 
         Args:

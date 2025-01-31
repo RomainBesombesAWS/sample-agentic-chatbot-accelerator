@@ -20,8 +20,8 @@ from aws_lambda_powertools.utilities.parser import BaseModel, parse
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import ClientError
 from genai_core.data.dynamo import DocumentStore
-from genai_core.exceptions import StartTranscribeJob
-from genai_core.processing.types import ProcessingStates
+from genai_core.exceptions import StartTranscribeJobError
+from genai_core.processing.types import DocumentProcessingState, TextExtractionState
 
 # ------------------------- Lambda Powertools ------------------------ #
 logger = Logger(service="Logos-dataProcessing-startTranscribe")
@@ -111,7 +111,7 @@ def start_job(bucket_name: str, object_key: str, document_id: str) -> str:
         response = TRANSCRIBE_CLIENT.start_transcription_job(**job_args)
     # amazonq-ignore-next-line
     except ClientError as err:
-        raise StartTranscribeJob from err
+        raise StartTranscribeJobError from err
 
     job_id = response["TranscriptionJob"]["TranscriptionJobName"]
     logger.info(f"Transcribe job id: {job_id}")
@@ -128,6 +128,11 @@ def process_request(doc_store: DocumentStore, document_id: str) -> None:
         document_id (str): Unique identifier of the document to process
 
     """
+    doc_store.update_field(
+        document_id,
+        "textExtractionStatus",
+        TextExtractionState.SUBMITTED.value,
+    )
     preprocessing_metadata = doc_store.get_document(document_id)
     input_key = f"{IN_PREFIX}/{preprocessing_metadata['objectName']}"
     job_id = start_job(preprocessing_metadata["bucketName"], input_key, document_id)
@@ -137,7 +142,12 @@ def process_request(doc_store: DocumentStore, document_id: str) -> None:
     doc_store.update_field(
         document_id, field_name="transcribeJobName", field_value=job_id
     )
-    doc_store.update_doc_status(document_id, status=ProcessingStates)
+    doc_store.update_doc_status(document_id, status=DocumentProcessingState.IN_PROGRESS)
+    doc_store.update_field(
+        document_id,
+        "textExtractionStatus",
+        TextExtractionState.IN_PROGRESS.value,
+    )
     logger.info("Preprocessing metadata updated")
 
 

@@ -16,8 +16,7 @@ from genai_core.exceptions import LogosException
 from genai_core.processing.types import (
     BEDROCK_KB_SUPPORTED_OFFICE_EXTENSIONS,
     VIDEO_EXTENSIONS,
-    ProcessingStates,
-    TextExtractionStates,
+    DocumentProcessingState,
 )
 from genai_core.processing.utils import generate_doc_hash
 
@@ -132,7 +131,7 @@ def handler(event: InputModel, _):
             exec_id=event.executionId,
             bucket_name=event.bucket,
             object_name=object_name,
-            status=ProcessingStates.SUBMITTED.value,
+            status=DocumentProcessingState.NOT_STARTED,
         )
         if new_record:
             doc_store.update_field(
@@ -147,17 +146,15 @@ def handler(event: InputModel, _):
             )
             logger.info(f"Added new record to the table {TABLE_NAME}")
 
-        doc = doc_store.get_document(document_id)
-
-        if "textExtractionStatus" not in doc:
-            doc_store.update_field(
-                document_id,
-                "textExtractionStatus",
-                TextExtractionStates.NOT_STARTED.value,
-            )
-            logger.info(
-                f"Updated execution stage of {document_id} to {TextExtractionStates.NOT_STARTED.value}"
-            )
+        # if "textExtractionStatus" not in doc:
+        #     doc_store.update_field(
+        #         document_id,
+        #         "textExtractionStatus",
+        #         DocumentProcessingState.NOT_STARTED.value,
+        #     )
+        #     logger.info(
+        #         f"Updated execution stage of {document_id} to {DocumentProcessingState.NOT_STARTED.value}"
+        #     )
     except LogosException as err:
         logger.exception(err)
         return {"statusCode": 400, "body": str(err)}
