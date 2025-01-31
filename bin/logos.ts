@@ -13,7 +13,12 @@ import { getConfig } from "./config";
 const app = new cdk.App();
 const config = getConfig();
 
-new LogosStack(app, "LogosStack", {
+const stack = new LogosStack(app, "LogosStack", {
     config: config,
 });
+cdk.Tags.of(stack).add("Stack", "Logos");
+cdk.Tags.of(stack).add("Team", "GenAIIC");
+if (config.prefix) {
+    cdk.Tags.of(stack).add("Environment", config.prefix);
+}
 cdk.Aspects.of(app).add(new AwsSolutionsChecks());
