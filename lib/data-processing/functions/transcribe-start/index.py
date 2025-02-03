@@ -111,6 +111,7 @@ def start_job(bucket_name: str, object_key: str, document_id: str) -> str:
         response = TRANSCRIBE_CLIENT.start_transcription_job(**job_args)
     # amazonq-ignore-next-line
     except ClientError as err:
+        logger.exception(err)
         raise StartTranscribeJobError from err
 
     job_id = response["TranscriptionJob"]["TranscriptionJobName"]
@@ -134,8 +135,8 @@ def process_request(doc_store: DocumentStore, document_id: str) -> None:
         TextExtractionState.SUBMITTED.value,
     )
     preprocessing_metadata = doc_store.get_document(document_id)
-    input_key = f"{IN_PREFIX}/{preprocessing_metadata['objectName']}"
-    job_id = start_job(preprocessing_metadata["bucketName"], input_key, document_id)
+    input_key = f"{IN_PREFIX}/{preprocessing_metadata['ObjectName']}"
+    job_id = start_job(preprocessing_metadata["BucketName"], input_key, document_id)
 
     logger.info("Job started")
     logger.info("Updating preprocessing metadata")
@@ -164,7 +165,7 @@ def record_handler(record: SQSRecord) -> None:
     payload = parse(record.json_body, InputModel)
     logger.info(payload)
     document_store = DocumentStore(TABLE_NAME, logger)
-    process_request(document_store, payload.DocumentId)
+    process_request(document_store, payload.documentId)
 
 
 @logger.inject_lambda_context

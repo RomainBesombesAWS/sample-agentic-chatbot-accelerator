@@ -16,15 +16,17 @@
                             "documentId": "{% $states.result.Payload.body.documentId %}",
                             "documentType": "{% $states.result.Payload.body.documentType %}",
                             "documentExtension": "{% $states.result.Payload.body.documentExtension %}",
-                            "prefixExtractedText": "{prefixExtractedText}",
-                            "prefixDataSource": "{prefixDataSource}"
+                            "prefixExtractedText": "${prefixExtractedText}",
+                            "prefixDataSource": "${prefixDataSource}",
+                            "bucket": "{% $states.input.Bucket %}",
+                            "key": "{% $states.input.Key %}"
                         },
                         "Arguments": {
                             "FunctionName": "${lambdaCreateRecord}",
                             "Payload": {
-                                "bucket": "{% $Bucket %}",
-                                "key": "{% $Key %}",
-                                "execution_id": "{% $states.context.Execution.Name %}"
+                                "bucket": "{% $states.input.Bucket %}",
+                                "key": "{% $states.input.Key %}",
+                                "executionId": "{% $states.context.Execution.Name %}"
                             }
                         },
                         "Retry": [
@@ -62,11 +64,11 @@
                         "Type": "Choice",
                         "Choices": [
                             {
-                                "Condition": "{% $documentMetadata.DocumentStatus = 'SUCCEEDED' %}",
+                                "Condition": "{% $documentMetadata.DocumentStatus.S = 'SUCCEEDED' %}",
                                 "Next": "Copy Text to KB"
                             },
                             {
-                                "Condition": "{% $documentMetadata.DocumentStatus = 'IN_PROGRESS' %}",
+                                "Condition": "{% $documentMetadata.DocumentStatus.S = 'IN_PROGRESS' %}",
                                 "Next": "Wait"
                             }
                         ],
@@ -130,9 +132,9 @@
                         "Resource": "arn:aws:states:::sqs:sendMessage",
                         "Arguments": {
                             "MessageBody": {
-                                "DocumentId": "{% $documentId %}"
+                                "documentId": "{% $documentId %}"
                             },
-                            "QueueUrl": "{queueStartTranscribeJob}"
+                            "QueueUrl": "${queueStartTranscribeJob}"
                         },
                         "Next": "Get Extraction Status",
                         "Assign": {
@@ -159,11 +161,11 @@
                         "Type": "Choice",
                         "Choices": [
                             {
-                                "Condition": "{% $documentMetadata.TextExtractionStatus = 'SUCCEEDED' %}",
+                                "Condition": "{% $documentMetadata.TextExtractionStatus.S = 'SUCCEEDED' %}",
                                 "Next": "Copy Text to KB"
                             },
                             {
-                                "Condition": "{% $documentMetadata.TextExtractionStatus = 'FAILED' %}",
+                                "Condition": "{% $documentMetadata.TextExtractionStatus.S = 'FAILED' %}",
                                 "Next": "Success"
                             }
                         ],
@@ -216,8 +218,8 @@
                         "Type": "Task",
                         "Resource": "arn:aws:states:::aws-sdk:s3:copyObject",
                         "Arguments": {
-                            "Bucket": "{% $Bucket %}",
-                            "CopySource": "{% $join([$Bucket, $prefixExtractedText, 'txt', $documentId, $documentId], '/') & '.txt' %}",
+                            "Bucket": "{% $bucket %}",
+                            "CopySource": "{% $join([$bucket, $prefixExtractedText, 'txt', $documentId, $documentId], '/') & '.txt' %}",
                             "Key": "{% $join([$prefixDataSource, $documentId], '/') & '.txt' %}"
                         },
                         "Next": "Create Metadata File - Text Extension",
@@ -235,8 +237,8 @@
                         "Type": "Task",
                         "Resource": "arn:aws:states:::aws-sdk:s3:copyObject",
                         "Arguments": {
-                            "Bucket": "{% $Bucket %}",
-                            "CopySource": "{% $join([$Bucket, $Key], '/') %}",
+                            "Bucket": "{% $bucket %}",
+                            "CopySource": "{% $join([$bucket, $key], '/') %}",
                             "Key": "{% $join([$prefixDataSource, $documentId], '/') & $documentExtension %}"
                         },
                         "Catch": [
@@ -270,10 +272,10 @@
                         "Type": "Task",
                         "Resource": "arn:aws:states:::lambda:invoke",
                         "Arguments": {
-                            "FunctionName": "{lambdaCreateMetadataFile}",
+                            "FunctionName": "${lambdaCreateMetadataFile}",
                             "Payload": {
-                                "bucket": "{% $Bucket %}",
-                                "key": "{% $Key %}",
+                                "bucket": "{% $bucket %}",
+                                "key": "{% $key %}",
                                 "documentId": "{% $documentId %}",
                                 "extension": "{% $documentExtension %}"
                             }
@@ -297,10 +299,10 @@
                         "Type": "Task",
                         "Resource": "arn:aws:states:::lambda:invoke",
                         "Arguments": {
-                            "FunctionName": "{lambdaCreateMetadataFile}",
+                            "FunctionName": "${lambdaCreateMetadataFile}",
                             "Payload": {
-                                "bucket": "{% $Bucket %}",
-                                "key": "{% $Key %}",
+                                "bucket": "{% $bucket %}",
+                                "key": "{% $key %}",
                                 "documentId": "{% $documentId %}",
                                 "extension": ".txt"
                             }

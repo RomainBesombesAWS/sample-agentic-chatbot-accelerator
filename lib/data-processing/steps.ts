@@ -18,8 +18,17 @@ import { Construct } from "constructs";
 import { generatePrefix, createLambda, createQueue } from "../shared/utils";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
+import { NagSuppressions } from "cdk-nag";
 
 
+/**
+ * Properties for the SfnSteps construct
+ * @interface SfnStepsProps
+ * @property {Shared} shared - Shared resources and configurations
+ * @property {SystemConfig} config - CDK configuration parameters and settings
+ * @property {s3.Bucket} dataBucket - S3 bucket for storing data files
+ * @property {dynamodb.Table} documentTable - DynamoDB table for document metadata
+ */
 interface SfnStepsProps {
     shared: Shared;
     config: SystemConfig;
@@ -27,6 +36,19 @@ interface SfnStepsProps {
     documentTable: dynamodb.Table;
 }
 
+/**
+ * SfnSteps class represents a construct for managing AWS Step Functions workflow steps
+ * and associated resources for data processing and transcription.
+ *
+ * @class SfnSteps
+ * @extends {Construct}
+ *
+ * @property {sqs.Queue} startPipeQueue - Queue to trigger the start of the pipeline
+ * @property {lambda.Function} funcAddRecord - Lambda function to add records to DynamoDB
+ * @property {lambda.Function} funcCreateMetadataFile - Lambda function to create metadata files
+ * @property {sqs.Queue} queueTranscribeStart - Queue to trigger transcription jobs
+ * @property {sqs.Queue} queueTranscribeRead - Queue to process completed transcription jobs
+ */
 export class SfnSteps extends Construct {
     public readonly startPipeQueue: sqs.Queue;
     public readonly funcAddRecord: lambda.Function;
@@ -43,13 +65,14 @@ export class SfnSteps extends Construct {
             name: `${prefix}-dataProcessing-addRecord`,
             asset: "add-record",
             handler: "index.handler",
-            timeout: 60,
+            timeout: 1,
             memorySize: 128,
             shared: props.shared,
             envs: {
                 "PREFIX": props.config.dataProcessing.inputPrefix,
                 "TABLE_NAME": props.documentTable.tableName
             },
+            dir: __dirname,
             createQueue: true,
         });
         props.documentTable.grantReadWriteData(this.funcAddRecord);
@@ -59,13 +82,14 @@ export class SfnSteps extends Construct {
             name: `${prefix}-dataProcessing-createMetadataFile`,
             asset: "create-metadata-file",
             handler: "index.handler",
-            timeout: 60,
+            timeout: 1,
             memorySize: 128,
             shared: props.shared,
             envs: {
                 "TABLE_NAME": props.documentTable.tableName,
                 "DATA_SOURCE_PREFIX": props.config.dataProcessing.dataSourcePrefix,
             },
+            dir: __dirname,
             createQueue: true,
         });
         props.documentTable.grantReadData(this.funcCreateMetadataFile);
@@ -86,6 +110,8 @@ export class SfnSteps extends Construct {
                 name: `${prefix}-transcribeRead`
             }
         );
+        const stack = cdk.Stack.of(this);
+        const stackName = stack.stackName.toLowerCase()
         new events.Rule(this, "transcribe-rule", {
             ruleName: `${prefix}-transcribe-event-rule`,
             targets: [new targets.SqsQueue(this.queueTranscribeRead)],
@@ -96,31 +122,30 @@ export class SfnSteps extends Construct {
                     TranscriptionJobStatus: ["COMPLETED", "FAILED"],
                     TranscriptionJobName: [
                         {
-                            prefix: prefix,
+                            prefix: stackName,
                         },
                     ],
                 },
             },
         });
 
-        const stack = cdk.Stack.of(this);
-        const stackName = stack.stackName.toLowerCase()
         const funcStartTranscribe = createLambda(this, {
             name: `${prefix}-dataProcessing-startTranscribe`,
             asset: "transcribe-start",
             handler: "index.handler",
-            timeout: 60,
+            timeout: 1,
             memorySize: 128,
             shared: props.shared,
+            dir: __dirname,
             envs: {
                 "STACK_NAME": stackName,
                 "IN_PREFIX": props.config.dataProcessing.inputPrefix,
-                "OUTPUT_PREFIX": props.config.dataProcessing.extractedTextPrefix,
+                "OUT_PREFIX": props.config.dataProcessing.extractedTextPrefix,
                 "LANGUAGE_CODE": props.config.dataProcessing.languageCode,
                 "TABLE_NAME": props.documentTable.tableName,
             }
         });
-        props.dataBucket.grantWrite(funcStartTranscribe);
+        props.dataBucket.grantReadWrite(funcStartTranscribe);
         props.documentTable.grantReadWriteData(funcStartTranscribe);
 
         funcStartTranscribe.addToRolePolicy(
@@ -149,12 +174,13 @@ export class SfnSteps extends Construct {
             name: `${prefix}-dataProcessing-readTranscribe`,
             asset: "transcribe-read",
             handler: "index.handler",
-            timeout: 60,
+            timeout: 1,
             memorySize: 256,
             shared: props.shared,
+            dir: __dirname,
             envs: {
                 "STACK_NAME": stackName,
-                "OUTPUT_PREFIX": props.config.dataProcessing.extractedTextPrefix,
+                "OUT_PREFIX": props.config.dataProcessing.extractedTextPrefix,
                 "TABLE_NAME": props.documentTable.tableName,
             }
         });
@@ -175,6 +201,63 @@ export class SfnSteps extends Construct {
                 maxConcurrency: 10,
                 reportBatchItemFailures: true,
             })
+        );
+
+        NagSuppressions.addResourceSuppressions(
+            this.funcAddRecord,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true
+        );
+        NagSuppressions.addResourceSuppressions(
+            this.funcCreateMetadataFile,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true
+        );
+        NagSuppressions.addResourceSuppressions(
+            funcStartTranscribe,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true
+        );
+        NagSuppressions.addResourceSuppressions(
+            funcReadTranscribe,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true
         );
     }
 }

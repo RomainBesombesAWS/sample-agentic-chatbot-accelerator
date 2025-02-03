@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 import boto3
 import botocore
 from botocore.exceptions import ClientError
-from exceptions import ReadFromDynamoError, WriteToDynamoError
 from genai_core.bedrock.types import ChatbotMessage, Role
+from genai_core.exceptions import ReadFromDynamoError, WriteToDynamoError
 
 if TYPE_CHECKING:
     from aws_lambda_powertools import Logger
@@ -74,6 +74,7 @@ class DocumentStore:
             self._table.update_item(
                 Key={"DocumentId": document_id},
                 UpdateExpression="SET ExecutionId = :executionIdValue, BucketName = :bucketNameValue, ObjectName = :objectNameValue, DocumentStatus = :documentStatusValue, DocumentCreatedOn = :documentCreatedOnValue",
+                ConditionExpression="attribute_not_exists(DocumentId)",
                 ExpressionAttributeValues={
                     ":executionIdValue": exec_id,
                     ":bucketNameValue": bucket_name,

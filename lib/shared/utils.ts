@@ -66,7 +66,7 @@ export function generatePrefix(construct: Construct, prefix: string): string {
  * @property {string} name - The name of the Lambda function
  * @property {string} asset - The path to the Lambda function code asset
  * @property {string} handler - The handler function name
- * @property {number} timeout - The function timeout in seconds
+ * @property {number} timeout - The function timeout in minutes
  * @property {number} memorySize - The function memory size in MB
  * @property {SfnStepsProps} constructProps - Shared construct properties
  * @property {Record<string,string>} envs - Environment variables for the function
@@ -80,6 +80,7 @@ interface LambdaProps {
     readonly memorySize: number;
     readonly shared: Shared;
     readonly envs: Record<string, string>;
+    readonly dir: string,
     readonly createQueue?: boolean;
 }
 
@@ -99,7 +100,7 @@ export function createLambda(construct: Construct, props: LambdaProps) {
         functionName: props.name,
         handler: props.handler,
         code: props.shared.sharedCode.bundleWithLambdaAsset(
-            path.join(__dirname, `./functions/${props.asset}`)
+            path.join(props.dir, `./functions/${props.asset}`)
         ),
         runtime: props.shared.pythonRuntime,
         architecture: props.shared.lambdaArchitecture,
@@ -108,6 +109,7 @@ export function createLambda(construct: Construct, props: LambdaProps) {
         logRetention: logs.RetentionDays.ONE_WEEK,
         layers: [
             props.shared.powerToolsLayer,
+            props.shared.boto3Layer,
         ],
         environment: props.envs,
         tracing: lambda.Tracing.ACTIVE,

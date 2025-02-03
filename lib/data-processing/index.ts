@@ -7,6 +7,7 @@ import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as logs from "aws-cdk-lib/aws-logs";
+import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
 import * as path from "path";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3n from "aws-cdk-lib/aws-s3-notifications";
@@ -15,7 +16,10 @@ import * as sfn from "aws-cdk-lib/aws-stepfunctions";
 import { Construct } from "constructs";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
-import { generatePrefix } from "../shared/utils";
+import { generatePrefix, createLambda, createQueue } from "../shared/utils";
+import { SfnSteps } from "./steps";
+import { NagSuppressions } from "cdk-nag";
+
 
 /**
  * Properties for the DataProcessing construct
@@ -28,6 +32,17 @@ interface DataProcessingProps {
     config: SystemConfig;
 }
 
+/**
+ * DataProcessing class that sets up infrastructure for processing data to make them ingestible to a knowledge base
+ *
+ * @export
+ * @class DataProcessing
+ * @extends {Construct}
+ *
+ * @property {dynamodb.Table} documentTable - DynamoDB table for storing document processing state
+ * @property {s3.Bucket} dataBucket - S3 bucket for storing input and processed data
+ * @property {sfn.StateMachine} stateMachine - Step Functions state machine for orchestrating the workflow
+ */
 export class DataProcessing extends Construct {
     public readonly documentTable: dynamodb.Table;
     public readonly dataBucket: s3.Bucket;
@@ -47,24 +62,99 @@ export class DataProcessing extends Construct {
         this.documentTable = this.createDocumentTable(prefix, removalCondition);
 
         // step construct
-
+        const steps = new SfnSteps(this, "stepFunctionSteps", {
+            shared: props.shared,
+            config: props.config,
+            dataBucket: this.dataBucket,
+            documentTable: this.documentTable,
+        });
         this.stateMachine = this.createStateMachine(
             prefix,
             "processData",
-            { todo: "todo" },
-            "todo"
+            {
+                lambdaCreateRecord: steps.funcAddRecord.functionArn,
+                tableDocumentProcessingState: this.documentTable.tableArn,
+                lambdaCreateMetadataFile: steps.funcCreateMetadataFile.functionArn,
+                queueStartTranscribeJob: steps.queueTranscribeStart.queueUrl,
+                prefixDataSource: props.config.dataProcessing.dataSourcePrefix,
+                prefixExtractedText: props.config.dataProcessing.extractedTextPrefix,
+
+            },
+            "data-processing"
+        );
+
+        const funcStartPipeline = createLambda(this, {
+            name: `${prefix}-dataProcessing-startPipeline`,
+            asset: "pipeline-start",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                "STATE_MACHINE_ARN": this.stateMachine.stateMachineArn,
+            }
+        });
+        const queueStartPipeline = createQueue(this, {
+            name: `${prefix}-startPipeline`,
+            maxReceiverCount: 3,
+            visibilityTimeout: 3,
+        });
+
+        funcStartPipeline.addEventSource(
+            new eventsources.SqsEventSource(queueStartPipeline, {
+                batchSize: 20,
+                maxBatchingWindow: cdk.Duration.minutes(1),
+            })
         );
 
 
         // Permissions
         this.dataBucket.grantReadWrite(this.stateMachine);
+        this.documentTable.grantReadWriteData(this.stateMachine);
+        steps.queueTranscribeStart.grantSendMessages(this.stateMachine);
+        steps.funcCreateMetadataFile.grantInvoke(this.stateMachine);
+        steps.funcAddRecord.grantInvoke(this.stateMachine);
+        funcStartPipeline.addToRolePolicy(new iam.PolicyStatement({
+            actions: ['states:StartExecution'],
+            resources: [this.stateMachine.stateMachineArn]
+        }));
 
         // Events
         this.dataBucket.addEventNotification(
             s3.EventType.OBJECT_CREATED,
-            new s3n.SqsDestination(),   // todo add the good queue here
-            { prefix: "TODO"}
+            new s3n.SqsDestination(queueStartPipeline),
+            { prefix: `${props.config.dataProcessing.inputPrefix}/` }
         )
+
+        NagSuppressions.addResourceSuppressions(
+            funcStartPipeline,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true
+        );
+        NagSuppressions.addResourceSuppressions(
+            this.stateMachine,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true
+        );
     }
 
     /**
@@ -154,7 +244,7 @@ export class DataProcessing extends Construct {
             tableName: `${prefix}-document-state`,
             billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
             partitionKey: {
-                name: "documentId",
+                name: "DocumentId",
                 type: dynamodb.AttributeType.STRING,
             },
             removalPolicy: removalCondition,

@@ -16,7 +16,11 @@ export function getConfig(): SystemConfig {
         prefix: "dev",
         enableGeoRestrictions: false,
         allowedGeoRegions: [],
-        dataProcessing: { inputPrefix: "inputs", dataSourcePrefix: "knowledge-base-data-source", extractedTextPrefix: "processing/text", languageCode: "en" }
+        dataProcessing: {
+            inputPrefix: "inputs",
+            dataSourcePrefix: "knowledge-base-data-source", extractedTextPrefix: "processing/text",
+            languageCode: "en-US",
+        }
     };
 }
 

@@ -83,7 +83,7 @@ def handler(event: InputModel, _) -> Mapping:
 
     logger.info(f"Connecting document store to table {TABLE_NAME}")
     try:
-        doc_store = DocumentStore(table_name=TABLE_NAME)
+        doc_store = DocumentStore(table_name=TABLE_NAME, logger=logger)
         record = doc_store.get_document(event.documentId)
     except LogosException as err:
         logger.exception(err)
@@ -91,7 +91,7 @@ def handler(event: InputModel, _) -> Mapping:
             "statusCode": 400,
             "body": str(err),
         }
-    doc_metadata = record.get("metadata", {})
+    doc_metadata = record.get("Metadata", {})
     if not doc_metadata:
         logger.info(
             f"The document {event.documentId} has not any metadata associated with it"
@@ -105,10 +105,10 @@ def handler(event: InputModel, _) -> Mapping:
     logger.info(f"Indexed key {indexed_key}")
     metadata_file_content = {
         "metadataAttributes": {
-            "fileName": Path(event.Key).name,
-            "sourceBucket": event.Bucket,
-            "sourceKey": event.Key,
-            "indexedBucket": event.Bucket,
+            "fileName": Path(event.key).name,
+            "sourceBucket": event.bucket,
+            "sourceKey": event.key,
+            "indexedBucket": event.bucket,
             "indexedKey": indexed_key,
             **doc_metadata,
         }

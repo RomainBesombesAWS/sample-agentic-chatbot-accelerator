@@ -168,7 +168,7 @@ def save_results(doc_store: DocumentStore, result: TranscribeJobResult) -> None:
 
     try:
         document_metadata = doc_store.get_document(result.document_id)
-        bucket_name = document_metadata["bucketName"]
+        bucket_name = document_metadata["BucketName"]
 
         S3_CLIENT.copy_object(
             Bucket=bucket_name,
