@@ -26,4 +26,11 @@ export interface SystemConfig {
     enableGeoRestrictions: boolean;
 
     allowedGeoRegions: string[];
+
+    dataProcessing: {
+        inputPrefix: string;
+        dataSourcePrefix: string;
+        extractedTextPrefix: string;
+        languageCode: string;
+    }
 }

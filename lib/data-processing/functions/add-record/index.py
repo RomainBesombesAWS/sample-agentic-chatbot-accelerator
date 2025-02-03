@@ -23,7 +23,6 @@ from genai_core.processing.utils import generate_doc_hash
 # ------------------------- Environment Variables ------------------------ #
 PREFIX = os.environ.get("PREFIX", "todo")
 TABLE_NAME = os.environ.get("TABLE_NAME", "todo")
-INDEX_COL = os.environ.get("INDEX_COL", "todo")
 # ------------------------------------------------------------------------ #
 
 # ------------------------- Global Variables ------------------------ #

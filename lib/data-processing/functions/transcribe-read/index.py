@@ -33,9 +33,7 @@ processor = BatchProcessor(event_type=EventType.SQS)
 
 # ------------------------- Environment Variables ------------------------ #
 STACK_NAME = os.environ.get("STACK_NAME", "logos")
-IN_PREFIX = os.environ.get("IN_PREFIX", "todo")
 OUT_PREFIX = os.environ.get("OUT_PREFIX", "todo")
-LANGUAGE_CODE = os.environ.get("LANGUAGE_CODE", "auto")
 TABLE_NAME = os.environ.get("TABLE_NAME", "todo")
 # ------------------------------------------------------------------------ #
 

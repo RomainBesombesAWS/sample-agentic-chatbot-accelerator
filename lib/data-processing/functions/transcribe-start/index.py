@@ -21,7 +21,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import ClientError
 from genai_core.data.dynamo import DocumentStore
 from genai_core.exceptions import StartTranscribeJobError
-from genai_core.processing.types import DocumentProcessingState, TextExtractionState
+from genai_core.processing.types import TextExtractionState
 
 # ------------------------- Lambda Powertools ------------------------ #
 logger = Logger(service="Logos-dataProcessing-startTranscribe")
@@ -165,11 +165,6 @@ def record_handler(record: SQSRecord) -> None:
     logger.info(payload)
     document_store = DocumentStore(TABLE_NAME, logger)
     process_request(document_store, payload.DocumentId)
-    # TODO remind to parametrize the SQS to delay intra-batch execution. Example:
-    #   lambda.addEventSource(new SqsEventSource(queue, {
-    #       batchSize: 1,
-    #       maxBatchingWindow: Duration.seconds(1)
-    #   }));
 
 
 @logger.inject_lambda_context

@@ -13,9 +13,10 @@ export function getConfig(): SystemConfig {
         ) as SystemConfig;
     }
     return {
-        prefix: "",
+        prefix: "dev",
         enableGeoRestrictions: false,
         allowedGeoRegions: [],
+        dataProcessing: { inputPrefix: "inputs", dataSourcePrefix: "knowledge-base-data-source", extractedTextPrefix: "processing/text", languageCode: "en" }
     };
 }
 
