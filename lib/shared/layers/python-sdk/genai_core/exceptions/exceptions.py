@@ -3,6 +3,7 @@
 # This is AWS Content subject to the terms of the Customer Agreement
 # ------------------------------------------------------------------------ #
 from dataclasses import dataclass
+from typing import Sequence
 
 
 class LogosException(Exception):
@@ -34,7 +35,7 @@ class UserNotFoundException(LogosException):
     __error_code__ = 1
 
     def __str__(self):
-        return f"[{self.get_error_code()}]: User not found"
+        return f"[{self.get_error_code()}] User not found"
 
 
 @dataclass
@@ -44,7 +45,7 @@ class WriteToDynamoError(LogosException):
     table_name: str
 
     def __str__(self):
-        return f"[{self.get_error_code()}]: Unable to write to table {self.table_name}"
+        return f"[{self.get_error_code()}] Unable to write to table {self.table_name}"
 
 
 @dataclass
@@ -54,18 +55,28 @@ class ReadFromDynamoError(LogosException):
     table_name: str
 
     def __str__(self):
-        return f"[{self.get_error_code()}]: Unable to read from table {self.table_name}"
+        return f"[{self.get_error_code()}] Unable to read from table {self.table_name}"
 
 
 class StartTranscribeJobError(LogosException):
     __error_code__ = 4
 
     def __str__(self):
-        return f"[{self.get_error_code()}]: Unable to start Amazon Transcribe job"
+        return f"[{self.get_error_code()}] Unable to start Amazon Transcribe job"
 
 
 class TranscribeJobFailed(LogosException):
-    __error_code__ = 4
+    __error_code__ = 5
 
     def __str__(self):
-        return f"[{self.get_error_code()}]: Unable to start Amazon Transcribe job"
+        return f"[{self.get_error_code()}] Unable to complete Amazon Transcribe job"
+
+
+@dataclass
+class BadClient(LogosException):
+    __error_code__ = 6
+
+    methods: Sequence[str]
+
+    def __str__(self):
+        return f"[{self.get_error_code()}] The AWS client is missing the following methods: {','.join(self.methods)}"

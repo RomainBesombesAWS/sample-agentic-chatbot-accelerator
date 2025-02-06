@@ -3,6 +3,7 @@
 # This is AWS Content subject to the terms of the Customer Agreement
 # ------------------------------------------------------------------------ #
 from .exceptions import (
+    BadClient,
     LogosException,
     ReadFromDynamoError,
     StartTranscribeJobError,
@@ -12,6 +13,7 @@ from .exceptions import (
 )
 
 __all__ = [
+    "BadClient",
     "LogosException",
     "UserNotFoundException",
     "ReadFromDynamoError",

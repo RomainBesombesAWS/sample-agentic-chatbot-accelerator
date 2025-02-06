@@ -1,0 +1,113 @@
+# -----------------------------------------------------------------------
+# Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# This is AWS Content subject to the terms of the Customer Agreement
+# -----------------------------------------------------------------------
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Union
+
+if TYPE_CHECKING:
+    from botocore.client import BaseClient
+    from aws_lambda_powertools import Logger
+    from logging import Logger as StdLogger
+
+from genai_core.exceptions import BadClient
+
+from .types import KnowledgeBaseInferenceConfiguration
+
+
+class BedrockKnowledgeBaseCaller:
+    """A class for making calls to Amazon Bedrock Knowledge Base.
+
+    This class handles interactions with the Bedrock Knowledge Base service, providing methods
+    to retrieve and generate responses based on queries against a knowledge base.
+
+    Attributes:
+        __req_method__ (tuple): Required methods that must exist on the client.
+
+    Args:
+        client (BaseClient): Boto3 client for making API calls to Bedrock.
+        config (KnowledgeBaseInferenceConfiguration): Configuration for knowledge base inference.
+        logger (Union[StdLogger, Logger]): Logger instance for tracking operations.
+    """
+
+    __req_method__ = (
+        "retrieve_and_generate",
+        "retrieve_and_generate_stream",
+    )
+
+    def __init__(
+        self,
+        client: BaseClient,
+        config: KnowledgeBaseInferenceConfiguration,
+        logger: Union[StdLogger, Logger],
+    ):
+        self._client = client
+        self._check_client()
+
+        self._config = config
+        self._logger = logger
+        self._session_id = None
+
+    def retrieve_and_generate(self, query: str):
+        """Retrieves information from the knowledge base and generates a response.
+
+        Makes a call to the Bedrock Knowledge Base service to retrieve relevant information
+        based on the input query and generate a response.
+
+        Args:
+            query (str): The text query to send to the knowledge base.
+
+        Returns:
+            dict: Raw response from the Bedrock Knowledge Base service.
+                  TODO: Response parsing to be implemented.
+
+        Note:
+            If a session ID exists, it will be included in the request to maintain
+            conversation context across multiple queries.
+        """
+        input_args = {
+            "input": {"text": query},
+            "retrieveAndGenerateConfiguration": {
+                "knowledgeBaseConfiguration": self._config.model_dump(mode="json"),
+                "type": "KNOWLEDGE_BASE",  # ! We ignore for the time being the "EXTERNAL_SOURCES" option
+            },
+        }
+        if self._session_id:
+            input_args["sessionId"] = self._session_id
+        response = self._client.retrieve_and_generate(**input_args)
+
+        return (
+            response  # TODO parse the response, which requires to define types for this
+        )
+
+    def start_new_session(self) -> None:
+        """Resets the current session by clearing the session ID.
+
+        This method clears the session ID to start a fresh conversation context.
+        Any subsequent calls to retrieve_and_generate() will not include the previous
+        session information.
+
+        """
+        self._session_id = None
+        self._logger.info("Session reset")
+
+    ######################################################## Private ########################################################
+    def _check_client(self):
+        """Validates that required methods exist on the client.
+
+        Raises `BadClient` if any required methods are missing.
+        """
+
+        def is_valid_method(method_name: str) -> bool:
+            return hasattr(self._client, method_name) and callable(
+                getattr(self._client, method_name)
+            )
+
+        invalid_methods = [
+            method for method in self.__req_method__ if not is_valid_method(method)
+        ]
+
+        if invalid_methods:
+            raise BadClient(invalid_methods)
