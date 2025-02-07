@@ -3,7 +3,7 @@
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 */
-import { SystemConfig } from "../lib/shared/types";
+import { SystemConfig, ChunkingStrategyType } from "../lib/shared/types";
 import { existsSync, readFileSync } from "fs";
 
 export function getConfig(): SystemConfig {
@@ -20,6 +20,18 @@ export function getConfig(): SystemConfig {
             inputPrefix: "inputs",
             dataSourcePrefix: "knowledge-base-data-source", extractedTextPrefix: "processing/text",
             languageCode: "en-US",
+        },
+        chunkingStrategy: {
+            type: ChunkingStrategyType.HIERARCHICAL,
+            hierarchicalChunkingProps: {
+                overlapTokens: 60,
+                maxParentTokenSize: 1500,
+                maxChildTokenSize: 300,
+            }
+        },
+        embeddingModel: {
+            modelId: "amazon.titan-embed-text-v2:0",
+            vectorDimension: 1024,
         }
     };
 }

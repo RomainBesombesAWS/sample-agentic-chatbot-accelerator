@@ -15,10 +15,84 @@ export enum Direction {
 }
 
 /**
+ * Enum representing different strategies for chunking text data.
+ * FIXED_SIZE - Splits text into chunks of fixed token size with optional overlap
+ * HIERARCHICAL - Creates a hierarchical structure of chunks with parent-child relationships
+ * SEMANTIC - Chunks text based on semantic meaning and natural breakpoints
+ * NONE - No chunking applied, processes text as-is
+ */
+export enum ChunkingStrategyType {
+    FIXED_SIZE = "FIXED_SIZE",
+    HIERARCHICAL = 'HIERARCHICAL',
+    SEMANTIC = 'SEMANTIC',
+    NONE = 'NONE',
+}
+
+/**
+ * Interface defining properties for fixed-size text chunking strategy
+ * @property maxTokens - Maximum number of tokens per chunk
+ * @property overlapPercentage - Percentage of tokens to overlap between consecutive chunks
+ *
+ * @note Maximum numbed of tokens for Titan and Cohere models are 8192 and 512 respectively
+ */
+interface FixedChunkingProps {
+    maxTokens: number;
+    overlapPercentage: number;
+}
+
+/**
+ * Interface defining properties for hierarchical text chunking strategy
+ * @property overlapTokens - Number of tokens to overlap between parent and child chunks
+ * @property maxParentTokenSize - Maximum number of tokens allowed in parent chunks
+ * @property maxChildTokenSize - Maximum number of tokens allowed in child chunks
+ *
+ * @note Maximum numbed of tokens for Titan and Cohere models are 8192 and 512 respectively
+*/
+interface HierarchicalChunkingProps {
+    overlapTokens: number;
+    maxParentTokenSize: number;
+    maxChildTokenSize: number;
+}
+
+/**
+ * Interface defining properties for semantic text chunking strategy
+ * @property bufferSize - Size of the buffer window used for analyzing semantic breakpoints
+ * @property breakpointPercentileThreshold - Percentile threshold for determining semantic breakpoints
+ * @property maxTokens - Maximum number of tokens allowed per semantic chunk
+ *
+ * @note Maximum numbed of tokens for Titan and Cohere models are 8192 and 512 respectively
+ */
+interface SemanticChunkingProps {
+    bufferSize: number;
+    breakpointPercentileThreshold: number;
+    maxTokens: number;
+}
+
+/**
+ * Interface defining the configuration properties for different text chunking strategies
+ * @property type - The type of chunking strategy to use (Fixed, Hierarchical, Semantic, or None)
+ * @property fixedChunkingProps - Optional configuration for fixed-size chunking strategy
+ * @property hierarchicalChunkingProps - Optional configuration for hierarchical chunking strategy
+ * @property semanticChunkingProps - Optional configuration for semantic chunking strategy
+ */
+interface ChunkingStrategyProps {
+    type: ChunkingStrategyType;
+    fixedChunkingProps?: FixedChunkingProps;
+    hierarchicalChunkingProps?: HierarchicalChunkingProps;
+    semanticChunkingProps?: SemanticChunkingProps;
+}
+
+/**
  * Configuration interface for the CDK deployment
  * @property prefix - Prefix string used for CDK deployment resources
  * @property enableGeoRestrictions - Flag to enable/disable geographic restrictions in Cloudfront
  * @property allowedGeoRegions - List of allowed geographic regions when restrictions are enabled
+ * @property dataProcessing - Configuration for data processing
+ * @property dataProcessing.inputPrefix - Prefix for input data location
+ * @property dataProcessing.dataSourcePrefix - Prefix for data source location
+ * @property dataProcessing.extractedTextPrefix - Prefix for extracted text location
+ * @property dataProcessing.languageCode - Language code for text processing
+ * @property chunkingStrategy - Configuration for text chunking strategy
  */
 export interface SystemConfig {
     prefix: string;
@@ -32,5 +106,12 @@ export interface SystemConfig {
         dataSourcePrefix: string;
         extractedTextPrefix: string;
         languageCode: string;
+    }
+
+    chunkingStrategy: ChunkingStrategyProps;
+
+    embeddingModel: {
+        modelId: string;
+        vectorDimension: number;
     }
 }
