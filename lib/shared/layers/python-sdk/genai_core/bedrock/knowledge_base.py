@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 from genai_core.exceptions import BadClient
 
-from .types import KnowledgeBaseInferenceConfiguration
+from .types import KnowledgeBaseGenerateResponse, KnowledgeBaseInferenceConfiguration
 
 
 class BedrockKnowledgeBaseCaller:
@@ -50,7 +50,7 @@ class BedrockKnowledgeBaseCaller:
         self._logger = logger
         self._session_id = None
 
-    def retrieve_and_generate(self, query: str):
+    def retrieve_and_generate(self, query: str) -> KnowledgeBaseGenerateResponse:
         """Retrieves information from the knowledge base and generates a response.
 
         Makes a call to the Bedrock Knowledge Base service to retrieve relevant information
@@ -78,9 +78,7 @@ class BedrockKnowledgeBaseCaller:
             input_args["sessionId"] = self._session_id
         response = self._client.retrieve_and_generate(**input_args)
 
-        return (
-            response  # TODO parse the response, which requires to define types for this
-        )
+        return KnowledgeBaseGenerateResponse(**response)
 
     def start_new_session(self) -> None:
         """Resets the current session by clearing the session ID.

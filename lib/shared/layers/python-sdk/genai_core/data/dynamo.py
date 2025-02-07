@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 import boto3
 import botocore
 from botocore.exceptions import ClientError
-from genai_core.bedrock.types import ChatbotMessage, Role
+from genai_core.bedrock.types import ChatbotMessage, ERole
 from genai_core.exceptions import ReadFromDynamoError, WriteToDynamoError
 
 if TYPE_CHECKING:
@@ -284,7 +284,7 @@ class ChatHistoryHandler:
         return [
             ChatbotMessage.init_from_string(
                 message=item.get("data", {}).get("content", "???"),
-                role=Role(item.get("type", "assistant")),
+                role=ERole(item.get("type", "assistant")),
             )
             for item in items
         ]
