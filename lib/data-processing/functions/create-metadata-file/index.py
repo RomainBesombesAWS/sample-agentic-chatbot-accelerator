@@ -106,10 +106,6 @@ def handler(event: InputModel, _) -> Mapping:
     metadata_file_content = {
         "metadataAttributes": {
             "fileName": Path(event.key).name,
-            "sourceBucket": event.bucket,
-            "sourceKey": event.key,
-            "indexedBucket": event.bucket,
-            "indexedKey": indexed_key,
             **doc_metadata,
         }
     }
