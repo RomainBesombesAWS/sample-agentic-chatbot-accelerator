@@ -57,7 +57,7 @@ export class GenAIInterface extends Construct {
         const lambdaTimeout = 3;
         const sampleFunction = createLambda(this, {
             name: `${prefix}-bedrockKnowledgeBase-caller`,
-            asset: "sample",
+            asset: "rag",
             handler: "index.handler",
             timeout: lambdaTimeout,
             memorySize: 512,
