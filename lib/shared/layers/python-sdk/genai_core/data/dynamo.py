@@ -184,7 +184,19 @@ class ChatHistoryHandler:
                 or None if no history exists for the session.
         """
         items = self._get_items()
-        return self._items_to_messages(items) if items else None
+        if items and "History" in items:
+            return self._items_to_messages(items["History"])
+
+        self._logger.info("Session has not conversation history yet.")
+        return None
+
+    def load_knowledge_base_session(self) -> str:
+        items = self._get_items()
+        if items and "KnowledgeBaseSessionId" in items:
+            return items["KnowledgeBaseSessionId"]
+
+        self._logger.info("Session has not conversation history yet.")
+        return None
 
     def load_references_from_history(self) -> Optional[Dict]:
         """Extracts and combines all references from AI messages in the chat history.
@@ -209,6 +221,7 @@ class ChatHistoryHandler:
         self,
         message: ChatbotMessage,
         render: bool,
+        knowledge_base_id: Optional[str] = None,
         references: Optional[List[Dict]] = None,
         rationales: Optional[List[str]] = None,
         inferenceConfig: Optional[Dict] = None,
@@ -257,6 +270,7 @@ class ChatHistoryHandler:
                     "UserId": self._user_id,
                     "History": to_add,
                     "StartTime": datetime.now(timezone.utc).isoformat(),
+                    "KnowledgeBaseSessionId": knowledge_base_id,
                 }
             )
             self._logger.info(
@@ -277,7 +291,7 @@ class ChatHistoryHandler:
             else:
                 self._logger.exception(error)
 
-        return response["Item"]["History"] if response and "Item" in response else None
+        return response["Item"] if response and "Item" in response else None
 
     @staticmethod
     def _items_to_messages(items: List) -> List[ChatbotMessage]:

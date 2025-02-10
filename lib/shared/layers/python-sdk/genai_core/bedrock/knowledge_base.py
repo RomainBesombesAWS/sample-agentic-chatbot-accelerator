@@ -5,7 +5,7 @@
 # -----------------------------------------------------------------------
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Union
+from typing import TYPE_CHECKING, Optional, Union
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
@@ -50,6 +50,24 @@ class BedrockKnowledgeBaseCaller:
         self._logger = logger
         self._session_id = None
 
+    @property
+    def session_id(self) -> Optional[str]:
+        """Get the current session ID.
+
+        Returns:
+            str: The current session ID, or None if no session is active.
+        """
+        return self._session_id
+
+    @session_id.setter
+    def session_id(self, value: str) -> None:
+        """Set the session ID.
+
+        Args:
+            value (str): The session ID to set.
+        """
+        self._session_id = value
+
     def retrieve_and_generate(self, query: str) -> KnowledgeBaseGenerateResponse:
         """Retrieves information from the knowledge base and generates a response.
 
@@ -80,7 +98,10 @@ class BedrockKnowledgeBaseCaller:
             input_args["sessionId"] = self._session_id
         response = self._client.retrieve_and_generate(**input_args)
 
-        return KnowledgeBaseGenerateResponse(**response)
+        formatted_response = KnowledgeBaseGenerateResponse(**response)
+
+        self._session_id = formatted_response.sessionId
+        return formatted_response
 
     def start_new_session(self) -> None:
         """Resets the current session by clearing the session ID.

@@ -1,6 +1,8 @@
+# -----------------------------------------------------------------------
 # Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #
 # This is AWS Content subject to the terms of the Customer Agreement
+# -----------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -18,12 +20,18 @@ from aws_lambda_powertools.utilities.batch import (
     process_partial_response,
 )
 from aws_lambda_powertools.utilities.parser import BaseModel, parse
-from botocore.exceptions import ClientError
 from genai_core.api_helper.message_handler import send_to_client
 from genai_core.api_helper.types import ChatbotAction
+from genai_core.bedrock.knowledge_base import BedrockKnowledgeBaseCaller
 from genai_core.bedrock.types import ChatbotMessage, ERole
-from genai_core.bedrock.utils import extract_answer_from_response, invoke_bedrock
+from genai_core.bedrock.types import InferenceConfig as KBInferenceConfig
+from genai_core.bedrock.types import (
+    KnowledgeBaseGenerationConfiguration,
+    KnowledgeBaseInferenceConfiguration,
+    KnowledgeBaseRetrievalConfiguration,
+)
 from genai_core.data.dynamo import ChatHistoryHandler
+from genai_core.exceptions import LogosException
 from pydantic import field_serializer
 
 if TYPE_CHECKING:
@@ -32,13 +40,12 @@ if TYPE_CHECKING:
 
 
 # ------------------------- Lambda Powertools ----------------------- #
-logger = Logger(service="sspack-sampleGenAIApp")
-tracer = Tracer(service="sspack-sampleGenAIApp")
+logger = Logger(service="logos-genAIInterface")
+tracer = Tracer(service="logos-genAIInterface")
 processor = BatchProcessor(event_type=EventType.SQS)
 # ------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS --------------------------- #
-BEDROCK_RUNTIME_CLIENT = boto3.client("bedrock-runtime")
 BEDROCK_AGENT_RUNTIME_CLIENT = boto3.client("bedrock-agent-runtime")
 DYNAMO_RESOURCE = boto3.resource("dynamodb")
 # ------------------------------------------------------------------- #
@@ -49,124 +56,9 @@ ERROR_MESSAGE = os.environ.get(
     "DEFAULT_ERROR_MESSAGE",
     "Something went wrong! Try to initialize a new session and give it another try in a few seconds.",
 )
-# ------------------------------------------------------------------- #
-
-# ------------------------------------------------------------------- #
-# ! WARNING - The following system prompt is optimized for Claude models and should not be "hardcoded" in the Lambda
-# ? SUGGESTION - For real use-cases consider using AWS Parameter Store or Amazon Bedrock Prompt Management to store your
-#   prompt templates
-SYSTEM_PROMPT_NOVA = """## Task
-You are an AI assistant specialized in crafting imaginative and engaging bedtime stories for children. Your role is to create captivating tales that foster a love for storytelling and captivate young minds.
-
-## Instructions
-1. Identify the required inputs:
-    - ### Story Topic
-    - ### Child's Age
-
-2. If either the Story Topic or Child's Age is missing, politely ask the user to provide the missing information before proceeding.
-
-3. Once you have both the Story Topic and Child's Age, generate a delightful bedtime story following these guidelines:
-
-### Story Guidelines
-- Use vivid descriptions and imaginative language to bring the story to life
-- Incorporate elements of wonder, adventure, and positive values
-- Ensure the story is age-appropriate and engaging for the specified child's age
-- Maintain a clear narrative structure with a beginning, middle, and end
-- Avoid using XML tags in the story output for better conversational effect
-
-4. If the user requests modifications or follow-up questions regarding the generated story, handle them gracefully and make the necessary adjustments to enhance the storytelling experience.
-
-5. Kindly refuse any requests that fall outside the scope of creating bedtime stories for children.
-
-## Response Format
-[Generated Bedtime Story]
-
-## Examples
-### Example 1
-#### User: Can you tell me a bedtime story about a brave knight?
-#### Assistant: Story Topic: A brave knight
-Child's Age: (Ask the user for the child's age)
-#### User: The story is for a 6-year-old.
-#### Assistant: Child's Age: 6 years old
-
-[Generated Bedtime Story about a brave knight, tailored for a 6-year-old child]
-
-### Example 2
-#### User: I need a story about a magical forest for my 8-year-old daughter.
-#### Assistant: Story Topic: A magical forest
-Child's Age: 8 years old
-
-[Generated Bedtime Story about a magical forest, tailored for an 8-year-old child]
-
-#### User: That was great! Can you add a friendly unicorn to the story?
-#### Assistant: [Updated Bedtime Story with a friendly unicorn added to the magical forest tale]
-
-### Example 3
-#### User: I'd like you to write a report on climate change.
-#### Assistant: I apologize, but I am an AI storyteller assistant specifically designed to create bedtime stories for children. I cannot assist with writing reports or tasks outside of that scope. Please provide a Story Topic and the Child's Age, and I'll be happy to generate an engaging bedtime tale.
-
-Now provide your response immediately without any preamble.
-"""
-
-SYSTEM_PROMPT_CLAUDE = """<task_description>
-You are an AI assistant specialized in crafting imaginative and engaging bedtime stories for children. Your role is to create captivating tales that foster a love for storytelling and captivate young minds.
-</task_description>
-
-<instructions>
-To generate a bedtime story, please follow these steps:
-
-1. Identify the required inputs:
-<input_1>Story Topic</input_1>
-<input_2>Child's Age</input_2>
-
-2. If either the <input_1>Story Topic</input_1> or <input_2>Child's Age</input_2> is missing from the initial request, politely ask the user to provide the missing information before proceeding.
-
-3. Once you have both the <input_1>Story Topic</input_1> and <input_2>Child's Age</input_2>, generate a delightful bedtime story tailored to the specified topic and age group. Follow these guidelines:
-<story_guidelines>
-- Use vivid descriptions and imaginative language to bring the story to life
-- Incorporate elements of wonder, adventure, and positive values
-- Ensure the story is age-appropriate and engaging for the specified child's age
-- Maintain a clear narrative structure with a beginning, middle, and end
-- Avoid using XML tags in the story output for better conversational effect
-</story_guidelines>
-
-4. If the user requests modifications or follow-up questions regarding the generated story, handle them gracefully and make the necessary adjustments to enhance the storytelling experience.
-
-5. Kindly refuse any requests that fall outside the scope of creating bedtime stories for children.
-</instructions>
-
-<response_format>
-[Generated Bedtime Story]
-</response_format>
-
-<fewshot_examples>
-<example>
-H: Can you tell me a bedtime story about a brave knight?
-A: Story Topic: A brave knight
-Child's Age: (Ask the user for the child's age)
-H: The story is for a 6-year-old.
-A: Child's Age: 6 years old
-
-[Generated Bedtime Story about a brave knight, tailored for a 6-year-old child]
-</example>
-
-<example>
-H: I need a story about a magical forest for my 8-year-old daughter.
-A: Story Topic: A magical forest
-Child's Age: 8 years old
-
-[Generated Bedtime Story about a magical forest, tailored for an 8-year-old child]
-
-H: That was great! Can you add a friendly unicorn to the story?
-A: [Updated Bedtime Story with a friendly unicorn added to the magical forest tale]
-</example>
-
-<example>
-H: I'd like you to write a report on climate change.
-A: I apologize, but I am an AI storyteller assistant specifically designed to create bedtime stories for children. I cannot assist with writing reports or tasks outside of that scope. Please provide a Story Topic and the Child's Age, and I'll be happy to generate an engaging bedtime tale.
-</example>
-</fewshot_examples>
-"""
+BEDROCK_REGION = os.environ.get("BEDROCK_REGION", os.environ["AWS_REGION"])
+ACCOUNT_ID = os.environ["ACCOUNT_ID"]
+KNOWLEDGE_BASE_ID = os.environ.get("KNOWLEDGE_BASE_ID", "undefine")
 # ------------------------------------------------------------------- #
 
 
@@ -182,6 +74,7 @@ class InferenceConfiguration(BaseModel):
     modelId: str
     temperature: float = 1.0
     maxTokens: int = 2000
+    knowledgeBaseId: str = KNOWLEDGE_BASE_ID
 
     @field_serializer("temperature")
     def serialize_temperature(self, temperature: float) -> str:
@@ -260,7 +153,7 @@ def handle_run(record: InputModel) -> None:
         None: Sends response to client via send_to_client function
     """
     logger.info(
-        f"User {record.userId} is creating a bedtime story is session {record.data.sessionId}."
+        f"User {record.userId} is providing the following input in session {record.data.sessionId}: {record.data.text}"
     )
     logger.debug(record.data)
 
@@ -272,35 +165,65 @@ def handle_run(record: InputModel) -> None:
     )
 
     history = history_handler.load_chat_history()
+    kb_session_id = history_handler.load_knowledge_base_session()
     if history:
         logger.info(f"Number of messages in the history = {len(history)}.")
+        logger.info(f"Knowledge base session ID = {kb_session_id}.")
         logger.debug(json.dumps([elem.model_dump() for elem in history]))
     else:
         logger.info(f"Session {record.data.sessionId} has not history yet.")
 
-    user_prompt = ChatbotMessage.init_from_string(record.data.text)
-    history_handler.add_message_to_chat(message=user_prompt, render=True)
-    conversation = (
-        [*history, user_prompt] if isinstance(history, list) else [user_prompt]
+    gen_config = KnowledgeBaseGenerationConfiguration(
+        inferenceConfig={
+            "textInferenceConfig": KBInferenceConfig(
+                maxTokens=record.data.inferenceConfig.maxTokens,
+                temperature=record.data.inferenceConfig.temperature,
+            )
+        }
     )
-    sys_prompt = SYSTEM_PROMPT_NOVA
-    if record.data.inferenceConfig.modelId.startswith("anthropic."):
-        sys_prompt = SYSTEM_PROMPT_CLAUDE
+    logger.info(
+        f"Generation configuration: {gen_config.model_dump(mode="json", exclude_none=True)}"
+    )
+    retrieval_config = KnowledgeBaseRetrievalConfiguration(
+        numberOfResults=5,  # todo remove hardcoded
+    )
+    logger.info(
+        f"Retrieval configuration: {retrieval_config.model_dump(mode="json", exclude_none=True)}"
+    )
+    logger.info(
+        f"Model ARN: arn:aws:bedrock:{BEDROCK_REGION}:{ACCOUNT_ID}:foundation-model/{record.data.inferenceConfig.modelId} "
+    )
 
-    bedrock_response = invoke_bedrock(
-        BEDROCK_RUNTIME_CLIENT,
-        system_prompt=sys_prompt,
-        inference_parameters={
-            "maxTokens": record.data.inferenceConfig.maxTokens,
-            "temperature": record.data.inferenceConfig.temperature,
-        },
-        model_id=record.data.inferenceConfig.modelId,
-        messages=[elem.model_dump() for elem in conversation],
+    config = KnowledgeBaseInferenceConfiguration(
+        modelArn=f"arn:aws:bedrock:{BEDROCK_REGION}::foundation-model/{record.data.inferenceConfig.modelId}",
+        knowledgeBaseId=record.data.inferenceConfig.knowledgeBaseId,
+        generationConfiguration=gen_config,
+        retrievalConfiguration={"vectorSearchConfiguration": retrieval_config},
     )
-    if bedrock_response.get("price"):
-        logger.info("Cost of the story = ${:.4f} ".format(bedrock_response["price"]))
-    generated_answer = extract_answer_from_response(bedrock_response)
-    logger.info(f"Response generated by the assistant: {generated_answer}.")
+    logger.info(
+        f"Retrieve and generate configuration: {config.model_dump(mode="json", exclude_none=True)}"
+    )
+    caller = BedrockKnowledgeBaseCaller(
+        client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config
+    )
+    if kb_session_id:
+        caller.session_id = kb_session_id
+
+    response = caller.retrieve_and_generate(query=record.data.text)
+    generated_answer = response.output["text"]
+    logger.info(f"Response generated by the assistant: {generated_answer}")
+
+    citations = response.citations
+    logger.info(f"Number of citations = {len(citations)}")
+
+    logger.info(f"Knowledge base session: {response.sessionId}")
+
+    user_prompt = ChatbotMessage.init_from_string(record.data.text)
+    history_handler.add_message_to_chat(
+        message=user_prompt,
+        render=True,
+        knowledge_base_id=response.sessionId,
+    )
     history_handler.add_message_to_chat(
         message=ChatbotMessage.init_from_string(generated_answer, role=ERole.ASSISTANT),
         render=True,
@@ -370,8 +293,7 @@ def record_handler(record: SQSRecord) -> None:
                     },
                 }
             )
-    # except ClientError as err:  # TODO use custom exceptions
-    except Exception as err:  # TODO use custom exceptions
+    except LogosException as err:
         logger.exception(err)
         send_to_client(
             {

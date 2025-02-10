@@ -8,17 +8,15 @@ File:
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
-import * as lambda from "aws-cdk-lib/aws-lambda";
+import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import * as lambdaEventSources from "aws-cdk-lib/aws-lambda-event-sources";
-import * as logs from "aws-cdk-lib/aws-logs";
-import * as path from "path";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as sqs from "aws-cdk-lib/aws-sqs";
 
 import { Construct } from "constructs";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
-import { generatePrefix } from "../shared/utils";
+import { generatePrefix, createLambda } from "../shared/utils";
 
 import { NagSuppressions } from "cdk-nag";
 
@@ -28,17 +26,7 @@ interface GenAIConstructProps {
     readonly sessionsTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly messagesTopic: sns.Topic;
-}
-
-interface LambdaProps {
-    readonly name: string;
-    readonly asset: string;
-    readonly handler: string;
-    readonly timeout: number;
-    readonly memorySize: number;
-    readonly constructProps: GenAIConstructProps;
-    readonly envs: Record<string, string>;
-    readonly nbConcurrentExec: number;
+    readonly knowledgeBase: bedrock.VectorKnowledgeBase
 }
 
 export class GenAIInterface extends Construct {
@@ -50,27 +38,42 @@ export class GenAIInterface extends Construct {
         const prefix = generatePrefix(this, props.config.prefix);
 
         const bedrockPolicy = new iam.PolicyStatement({
-            actions: ["bedrock:InvokeModel", "bedrock:Retrieve"],
-            resources: ["*"],
+            actions: [
+                "bedrock:RetrieveAndGenerate",
+                "bedrock:Retrieve",
+                "bedrock:InvokeModel"
+            ],
+            resources: [
+                props.knowledgeBase.knowledgeBaseArn,
+            ],
+        });
+        const modelPolicy = new iam.PolicyStatement({
+            actions: ["bedrock:InvokeModel"],
+            resources: [
+                `arn:aws:bedrock:${cdk.Aws.REGION}::foundation-model/*`
+            ]
         });
 
         const lambdaTimeout = 3;
-        const sampleFunction = this.createLambda(prefix, {
-            name: `sampleBedrockCall`,
+        const sampleFunction = createLambda(this, {
+            name: `${prefix}-bedrockKnowledgeBase-caller`,
             asset: "sample",
             handler: "index.handler",
             timeout: lambdaTimeout,
             memorySize: 512,
-            constructProps: props,
+            shared: props.shared,
             envs: {
                 ...props.shared.defaultEnvironmentVariables,
                 SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 MESSAGE_TOPIC_ARN: props.messagesTopic.topicArn,
+                KNOWLEDGE_BASE_ID: props.knowledgeBase.knowledgeBaseId,
+                ACCOUNT_ID: cdk.Stack.of(this).account,
             },
-            nbConcurrentExec: 50,
+            dir: __dirname,
         });
         sampleFunction.addToRolePolicy(bedrockPolicy);
+        sampleFunction.addToRolePolicy(modelPolicy);
         props.sessionsTable.grantReadWriteData(sampleFunction);
         props.messagesTopic.grantPublish(sampleFunction);
 
@@ -112,27 +115,4 @@ export class GenAIInterface extends Construct {
             true
         );
     } // end of constructor
-
-    private createLambda(prefix: string, props: LambdaProps): lambda.Function {
-        const lambdaFunc = new lambda.Function(this, props.name, {
-            functionName: `${prefix}-${props.name}`,
-            handler: props.handler,
-            code: props.constructProps.shared.sharedCode.bundleWithLambdaAsset(
-                path.join(__dirname, `./functions/${props.asset}`)
-            ),
-            runtime: props.constructProps.shared.pythonRuntime,
-            architecture: props.constructProps.shared.lambdaArchitecture,
-            timeout: cdk.Duration.minutes(props.timeout),
-            memorySize: props.memorySize,
-            logRetention: logs.RetentionDays.ONE_WEEK,
-            layers: [
-                props.constructProps.shared.powerToolsLayer,
-                props.constructProps.shared.boto3Layer,
-            ],
-            environment: props.envs,
-            tracing: lambda.Tracing.ACTIVE,
-        });
-
-        return lambdaFunc;
-    }
 }
