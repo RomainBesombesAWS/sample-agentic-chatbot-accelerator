@@ -11,13 +11,16 @@ import * as sns from "aws-cdk-lib/aws-sns";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import { UserInterface } from "./user-interface";
 import { generatePrefix } from "./shared/utils";
+import { DataProcessing } from "./data-processing";
+import { VectorKnowledgeBase } from "./knowledge-base"
+import { config } from "process";
 
-export interface SSPProps extends cdk.StackProps {
+export interface LogosProps extends cdk.StackProps {
     readonly config: SystemConfig;
 }
 
 export class LogosStack extends cdk.Stack {
-    constructor(scope: Construct, id: string, props: SSPProps) {
+    constructor(scope: Construct, id: string, props: LogosProps) {
         super(scope, id, props);
 
         // Parameters
@@ -43,6 +46,17 @@ export class LogosStack extends cdk.Stack {
 
         const shared = new Shared(this, "Shared", lambdaArchitecture);
 
+        const pipeline = new DataProcessing(this, "DataProcessingPipeline", {
+            shared: shared,
+            config: props.config,
+        });
+
+        const knowledgeBase = new VectorKnowledgeBase(this, "KnowledgeBaseConstruct", {
+            config: props.config,
+            dataSourceBucket: pipeline.dataBucket,
+            dataSourcePrefix: props.config.dataProcessing.dataSourcePrefix,
+        });
+
         const auth = new Authentication(this, "Authentication", props.config);
 
         const api = new ChatbotApi(this, "ChatbotApi", {
@@ -57,6 +71,7 @@ export class LogosStack extends cdk.Stack {
             sessionsTable: api.sessionsTable,
             byUserIdIndex: api.byUserIndex,
             messagesTopic: api.messagesTopic,
+            knowledgeBase: knowledgeBase.knowledgeBase,
         });
         api.messagesTopic.addSubscription(
             new subscriptions.SqsSubscription(genaiInterface.ingestionQueue, {
@@ -84,9 +99,11 @@ export class LogosStack extends cdk.Stack {
             [
                 `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/Resource`,
                 `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/DefaultPolicy/Resource`,
+                `/${this.stackName}/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/Resource`,
+                `/${this.stackName}/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/DefaultPolicy/Resource`,
+                // `/${this.stackName}/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/ServiceRole/DefaultPolicy/Resource`,
                 `/${this.stackName}/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/ServiceRole/Resource`,
                 `/${this.stackName}/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/ServiceRole/DefaultPolicy/Resource`,
-                // `/${this.stackName}/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/Resource]`,
             ],
             [
                 {
