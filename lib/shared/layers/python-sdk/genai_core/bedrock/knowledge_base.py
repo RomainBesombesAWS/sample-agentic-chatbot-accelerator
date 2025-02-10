@@ -70,7 +70,9 @@ class BedrockKnowledgeBaseCaller:
         input_args = {
             "input": {"text": query},
             "retrieveAndGenerateConfiguration": {
-                "knowledgeBaseConfiguration": self._config.model_dump(mode="json"),
+                "knowledgeBaseConfiguration": self._config.model_dump(
+                    mode="json", exclude_none=True
+                ),
                 "type": "KNOWLEDGE_BASE",  # ! We ignore for the time being the "EXTERNAL_SOURCES" option
             },
         }

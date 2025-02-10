@@ -181,7 +181,7 @@ class KnowledgeBaseGenerationConfiguration(BaseModel):
     """
 
     inferenceConfig: KBInferenceConfig
-    performanceConfig: KBPerformanceConfig
+    performanceConfig: KBPerformanceConfig = KBPerformanceConfig()
     promptTemplate: Optional[KBPromptTemplate] = None
     guardrailConfiguration: Optional[GuardrailConfiguration] = None
 
@@ -473,12 +473,16 @@ class KnowledgeBaseRetrievalConfiguration(BaseModel):
     rerankingConfiguration: Optional[RerankingConfiguration] = None
 
 
+class VectorSearchConfig(TypedDict):
+    vectorSearchConfiguration: KnowledgeBaseRetrievalConfiguration
+
+
 class KnowledgeBaseInferenceConfiguration(BaseModel):
     # TODO specify that this corresponds to `knowledgeBaseConfiguration`
     knowledgeBaseId: str
     modelArn: str
     generationConfiguration: KnowledgeBaseGenerationConfiguration
-    retrievalConfiguration: KnowledgeBaseRetrievalConfiguration
+    retrievalConfiguration: VectorSearchConfig
     orchestrationConfiguration: Optional[KnowledgeBaseOrchestrationConfiguration] = None
 
 
