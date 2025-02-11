@@ -5,7 +5,7 @@
 # -----------------------------------------------------------------------
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional, Union
+from typing import TYPE_CHECKING, Generator, Optional, Union
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
@@ -14,7 +14,13 @@ if TYPE_CHECKING:
 
 from genai_core.exceptions import BadClient
 
-from .types import KnowledgeBaseGenerateResponse, KnowledgeBaseInferenceConfiguration
+from .types import (
+    Citation,
+    EGuardrailAction,
+    EStreamEvent,
+    KnowledgeBaseGenerateResponse,
+    KnowledgeBaseInferenceConfiguration,
+)
 
 
 class BedrockKnowledgeBaseCaller:
@@ -102,6 +108,55 @@ class BedrockKnowledgeBaseCaller:
 
         self._session_id = formatted_response.sessionId
         return formatted_response
+
+    def retrieve_and_generate_stream(
+        self, query: str
+    ) -> Generator[Union[str, Citation, EGuardrailAction, EStreamEvent], None, None]:
+        """Retrieves information from the knowledge base and generates a streaming response.
+
+        Makes a streaming call to the Bedrock Knowledge Base service to retrieve relevant information
+        based on the input query and generate responses as they become available.
+
+        Args:
+            query (str): The text query to send to the knowledge base.
+
+        Yields:
+            Union[str, Citation, EGuardrailAction, EStreamEvent]: A stream of:
+                - Text responses as strings
+                - Citations as Citation objects
+                - Guardrail actions as EGuardrailAction enums
+                - Stream completion event as EStreamEvent.STREAM_COMPLETE
+
+        Note:
+            If a session ID exists, it will be included in the request to maintain
+            conversation context across multiple queries.
+        """
+        input_args = {
+            "input": {"text": query},
+            "retrieveAndGenerateConfiguration": {
+                "knowledgeBaseConfiguration": self._config.model_dump(
+                    mode="json", exclude_none=True
+                ),
+                "type": "KNOWLEDGE_BASE",
+            },
+        }
+        if self._session_id:
+            input_args["sessionId"] = self._session_id
+        response = self._client.retrieve_and_generate_stream(**input_args)
+        self._session_id = response["sessionId"]
+        event_stream = response["stream"]
+
+        self._logger.info("Parsing streaming event")
+
+        for event in event_stream:
+            if "output" in event:
+                yield event["output"]["text"]
+            if "citation" in event:
+                yield Citation(**event["citation"]["citation"])
+            if "guardrail" in event:
+                yield EGuardrailAction(event["guardrail"]["action"])
+
+        yield EStreamEvent.STREAM_COMPLETE
 
     def start_new_session(self) -> None:
         """Resets the current session by clearing the session ID.

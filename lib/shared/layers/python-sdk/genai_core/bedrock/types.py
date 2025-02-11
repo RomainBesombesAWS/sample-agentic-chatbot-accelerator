@@ -15,6 +15,18 @@ from pydantic import BaseModel, field_serializer, model_validator
 DEFAULT_ANSWER = "Sorry, something went wrong. Can you please reformulate your query?"
 
 
+class EStreamEvent:
+    """Defines the possible stream event types for streaming operations.
+
+    Attributes:
+        STREAM_COMPLETE: Event indicating that the stream has completed
+        STREAM_PARSING: Event indicating that stream parsing is in progress
+    """
+
+    STREAM_COMPLETE = "STREAM_COMPLETE"
+    STREAM_PARSING = "STREAM_PARSING"
+
+
 class ERole(Enum):
     """Defines the possible roles in a chatbot conversation.
 
@@ -25,6 +37,11 @@ class ERole(Enum):
 
     ASSISTANT = "assistant"
     USER = "user"
+
+
+class Token(BaseModel):
+    position: int
+    value: str
 
 
 class ChatbotMessage(BaseModel):

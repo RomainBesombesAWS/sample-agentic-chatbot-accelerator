@@ -41,14 +41,18 @@ export class GenAIInterface extends Construct {
             actions: [
                 "bedrock:RetrieveAndGenerate",
                 "bedrock:Retrieve",
-                "bedrock:InvokeModel"
+                "bedrock:InvokeModel",
+                "bedrock:InvokeModelWithResponseStream"
             ],
             resources: [
                 props.knowledgeBase.knowledgeBaseArn,
             ],
         });
         const modelPolicy = new iam.PolicyStatement({
-            actions: ["bedrock:InvokeModel"],
+            actions: [
+                "bedrock:InvokeModel",
+                "bedrock:InvokeModelWithResponseStream"
+            ],
             resources: [
                 `arn:aws:bedrock:${cdk.Aws.REGION}::foundation-model/*`
             ]

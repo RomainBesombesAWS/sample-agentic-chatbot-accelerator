@@ -17,4 +17,5 @@ class ChatbotAction(Enum):
 
     HEARTBEAT = "heartbeat"
     RUN = "run"
+    ON_NEW_LLM_TOKEN = "on_new_llm_token"
     FINAL_RESPONSE = "final_response"
