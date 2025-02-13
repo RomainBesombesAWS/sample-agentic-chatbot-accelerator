@@ -7,11 +7,9 @@ This is AWS Content subject to the terms of the Customer Agreement
 import { generateClient } from 'aws-amplify/api';
 import {
     Button,
-    Container,
     SpaceBetween,
-    Spinner,
-    // StatusIndicator,
 } from "@cloudscape-design/components";
+import PromptInput from '@cloudscape-design/components/prompt-input';
 import {
     Dispatch,
     SetStateAction,
@@ -21,12 +19,10 @@ import {
     useState,
 } from "react";
 import { ReadyState } from "react-use-websocket";
-import TextareaAutosize from "react-textarea-autosize";
 
 import { Utils } from "../../common/utils";
 import { receiveMessages } from "../../graphql/subscriptions";
 import { sendQuery } from "../../graphql/mutations";
-import styles from "../../styles/chat.module.scss";
 
 import ConfigDialog from "./config-dialog";
 import {
@@ -346,61 +342,25 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
     return (
         <SpaceBetween direction="vertical" size="l">
-            <Container>
-                <div className={styles.input_textarea_container}>
-                    <TextareaAutosize
-                        data-locator="prompt-input"
-                        className={styles.input_textarea}
-                        maxRows={6}
-                        minRows={1}
-                        spellCheck={true}
-                        autoFocus
-                        onChange={(e) => {
-                            setState((state) => ({
-                                ...state,
-                                value: e.target.value,
-                            }));
-                        }}
-                        onKeyDown={(e) => {
-                            if (e.key == "Enter" && !e.shiftKey) {
-                                e.preventDefault();
-                                handleSendMessage();
-                            }
-                        }}
-                        value={state.value}
-                        placeholder={"Write a message..."}
-                    />
-                    <div style={{ marginLeft: "80%" }}>
-                        <Button
-                            fullWidth={true}
-                            data-locator="submit-prompt"
-                            disabled={
-                                readyState !== ReadyState.OPEN ||
-                                props.running ||
-                                state.value.trim().length === 0 ||
-                                props.session.loading
-                            }
-                            onClick={handleSendMessage}
-                            iconAlign="right"
-                            iconName={
-                                !props.running
-                                    ? "angle-right-double"
-                                    : undefined
-                            }
-                            variant="primary"
-                        >
-                            {props.running ? (
-                                <>
-                                    Loading&nbsp;&nbsp;
-                                    <Spinner />
-                                </>
-                            ) : (
-                                "Send"
-                            )}
-                        </Button>
-                    </div>
-                </div>
-            </Container>
+            <PromptInput
+                autoFocus
+                // onChange={({ detail }) => setState(detail.value)}
+                onChange={({ detail }) => {
+                    setState((state) => ({
+                        ...state,
+                        value: detail.value
+                    }));
+                }}
+                spellcheck={true}
+                maxRows={6}
+                minRows={1}
+                onAction={handleSendMessage}
+                value={state.value}
+                actionButtonIconName="send"
+                placeholder={"Ask a question"}
+                ariaLabel={props.running ?  'Prompt input - suppressed' : 'Prompt input'}
+                actionButtonAriaLabel={props.running ? 'Send message button - suppressed' : 'Send message'}
+            />
             {/* <div className={styles.input_controls}> */}
             <SpaceBetween direction="vertical" size="s" alignItems="end">
                 {/* <StatusIndicator
