@@ -9,6 +9,8 @@ import {
     ChatBotMessageType,
     ChatBotConfiguration,
 } from "./types";
+import { fetchUserAttributes } from "aws-amplify/auth";
+import { useEffect, useState } from "react";
 
 import ChatBubble from "@cloudscape-design/chat-components/chat-bubble";
 import Avatar from "@cloudscape-design/chat-components/avatar";
@@ -19,8 +21,8 @@ export interface ChatMessageProps {
 }
 
 export default function ChatMessage(props: ChatMessageProps) {
-
     let content = "";
+    const [userName, setUserName] = useState<string | null>(null);
 
     console.log("Rationales");
     console.log(props.message.rationales);
@@ -41,6 +43,14 @@ export default function ChatMessage(props: ChatMessageProps) {
         }
     }
 
+    useEffect(() => {
+        (async () => {
+            const attributes = await fetchUserAttributes();
+            const userName = attributes.email!;
+            setUserName(userName ? userName.split("@")[0] : "");
+        })();
+    }, []);
+
     return (
         <div>
             {props.message?.type === ChatBotMessageType.AI && (
@@ -60,21 +70,24 @@ export default function ChatMessage(props: ChatMessageProps) {
                 </ChatBubble>
             )}
 
-
             {props.message?.type === ChatBotMessageType.Human && (
                 <ChatBubble
-                ariaLabel="User"
-                type="outgoing"
-                avatar={
-                    <Avatar
-                        ariaLabel="John Doe"
-                        tooltipText="John Doe"
-                        initials="JD"
-                    />
-                }
-            >
-                {props.message.content}
-            </ChatBubble>
+                    ariaLabel="User"
+                    type="outgoing"
+                    avatar={
+                        <Avatar
+                            ariaLabel={userName ? userName.split("@")[0] : ""}
+                            tooltipText={userName ? userName.split("@")[0] : ""}
+                            initials={
+                                userName
+                                    ? userName.substring(0, 2).toUpperCase()
+                                    : ""
+                            }
+                        />
+                    }
+                >
+                    {props.message.content}
+                </ChatBubble>
             )}
         </div>
     );
