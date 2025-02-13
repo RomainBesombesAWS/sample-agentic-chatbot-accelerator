@@ -14,6 +14,8 @@ const NAVIGATION_PANEL_STATE_STORAGE_NAME = `${PREFIX}-navigation-panel-state`;
 const SELECTED_MODEL_STORAGE_NAME = `${PREFIX}-selected-model`;
 const SELECTED_TEMPERATURE = `${PREFIX}-temperature`;
 const SELECTED_MAX_TOKENS = `${PREFIX}-maxTokens`;
+const USER_NAME = `${PREFIX}-userName`;
+const INITIALS = `${PREFIX}-userInitials`;
 
 export abstract class StorageHelper {
     /**
@@ -103,6 +105,25 @@ export abstract class StorageHelper {
     }
 
     static setMaxTokens(value: string) {
+        // amazonq-ignore-next-line: this is the maximum number of tokens
         localStorage.setItem(SELECTED_MAX_TOKENS, value);
+    }
+
+    static getUserName() {
+        const value = localStorage.getItem(USER_NAME) ?? "John Doe";
+        return value;
+    }
+
+    static setUserName(value: string) {
+        localStorage.setItem(USER_NAME, value);
+    }
+
+    static getUserInitials() {
+        const value = localStorage.getItem(INITIALS) ?? "JD";
+        return value;
+    }
+
+    static setUserInitials(value: string) {
+        localStorage.setItem(INITIALS, value);
     }
 }

@@ -33,6 +33,9 @@ export default function GlobalHeader() {
             const attributes = await fetchUserAttributes();
             const userName = attributes.email!;
             setUserName(userName);
+
+            StorageHelper.setUserName(userName.split("@")[0]);
+            StorageHelper.setUserInitials(userName.substring(0, 2).toUpperCase());
         })();
     }, []);
 
@@ -52,6 +55,8 @@ export default function GlobalHeader() {
         detail: ButtonDropdownProps.ItemClickDetails;
     }) => {
         if (detail.id === "signout") {
+            StorageHelper.setUserName("");
+            StorageHelper.setUserInitials("XX");
             signOut();
         }
     };
