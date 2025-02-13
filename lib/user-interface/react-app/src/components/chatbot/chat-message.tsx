@@ -41,8 +41,19 @@ export default function ChatMessage(props: ChatMessageProps) {
 
     if (props.message.content && props.message.content.length > 0) {
         content = props.message.content;
+        // TODO insert the references here
+    } else if (props.message.tokens && props.message.tokens.length > 0) {
+        let currentSequence: number | undefined = undefined;
+        for (const token of props.message.tokens) {
+            if (
+                currentSequence === undefined ||
+                currentSequence + 1 == token.sequenceNumber
+            ) {
+                currentSequence = token.sequenceNumber;
+                content += token.value;
+            }
+        }
     }
-    // ! if streaming need to implement token handling here
 
     return (
         <div>
@@ -70,7 +81,9 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                 nullValue: "jsonNull",
                                                 container: "jsonContainer",
                                             }}
-                                            shouldExpandNode={(level) => level < 2}
+                                            shouldExpandNode={(level) =>
+                                                level < 2
+                                            }
                                         ></JsonView>
                                     </ExpandableSection>
                                 )}

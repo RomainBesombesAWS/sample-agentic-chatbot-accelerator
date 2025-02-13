@@ -178,22 +178,24 @@ def handle_stream(
         if isinstance(stream_element, str):
             new_token = Token(position=token_pos, value=stream_element)
             tokens.append(new_token)
-            # TODO send to client
-            # data_to_send = {
-            #     "action": ChatbotAction.ON_NEW_LLM_TOKEN.value,
-            #     "userId": user_id,
-            #     "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
-            #     "type": "text",
-            #     "data": {
-            #         "sessionId": session_id,
-            #         "token": {
-            #             "runId": run_id,
-            #             "sequenceNumber": new_token.position,
-            #             "value": new_token.value,
-            #         },
-            #     },
-            # }
-            # send_to_client(data_to_send)
+            data_to_send = {
+                "action": ChatbotAction.ON_NEW_LLM_TOKEN.value,
+                "userId": user_id,
+                "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
+                "type": "text",
+                "data": {
+                    "sessionId": session_id,
+                    "token": {
+                        "runId": run_id,
+                        "sequenceNumber": new_token.position,
+                        "value": new_token.value,
+                    },
+                },
+            }
+            send_to_client(data_to_send)
+            logger.debug(
+                f"Sent token [{new_token.value}] at position [{new_token.position}]"
+            )
             token_pos += 1
 
         if isinstance(stream_element, Citation):
@@ -281,7 +283,9 @@ def handle_run(record: InputModel) -> None:
     if kb_session_id:
         caller.session_id = kb_session_id
 
-    generated_answer, citations, guardrails = handle_stream(caller, record.data.text)
+    generated_answer, citations, guardrails = handle_stream(
+        caller, record.data.text, record.userId, record.data.sessionId
+    )
 
     logger.info(f"Number of citations = {len(citations)}")
 

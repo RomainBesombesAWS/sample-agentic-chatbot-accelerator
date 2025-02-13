@@ -198,7 +198,7 @@ class KnowledgeBaseGenerationConfiguration(BaseModel):
     """
 
     inferenceConfig: KBInferenceConfig
-    performanceConfig: KBPerformanceConfig = KBPerformanceConfig()
+    performanceConfig: Optional[KBPerformanceConfig] = None
     promptTemplate: Optional[KBPromptTemplate] = None
     guardrailConfiguration: Optional[GuardrailConfiguration] = None
 

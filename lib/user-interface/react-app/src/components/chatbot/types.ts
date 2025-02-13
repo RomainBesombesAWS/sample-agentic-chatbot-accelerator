@@ -15,6 +15,7 @@ export enum ChatBotAction {
     Run = "run",
     FinalResponse = "final_response",
     Error = "error",
+    LLMNewToken = "on_new_llm_token",
 }
 
 // -------------------------- Interfaces -----------------------------
@@ -23,10 +24,16 @@ export interface ChatBotConfiguration {
     temperature: number;
     modelId: string;
 }
+export interface LLMToken {
+    sequenceNumber: number;
+    runId?: string;
+    value: string;
+}
 
 export interface ChatBotHistoryItem {
     type: ChatBotMessageType;
     content: string;
+    tokens?: LLMToken[];
     rationales?: string;
     references?: string;
 }
@@ -35,11 +42,13 @@ export interface ChatInputState {
     value: string;
 }
 
+
 export interface ChatBotMessageResponse {
     action: ChatBotAction;
     data: {
         sessionId: string;
         content?: string;
+        token?: LLMToken;
         rationales?: string;
         references?: string;
     };

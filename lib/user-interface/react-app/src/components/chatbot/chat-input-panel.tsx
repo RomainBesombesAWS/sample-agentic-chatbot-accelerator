@@ -38,6 +38,7 @@ import {
     ChatBotMessageType,
     ChatBotRunRequest,
     ChatInputState,
+    LLMToken,
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
@@ -148,6 +149,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     useEffect(() => {
         async function subscribe() {
             console.log("Subscribing to AppSync");
+            const messageTokens: { [key: string]: LLMToken[] } = {};
             setReadyState(ReadyState.CONNECTING);
 
             const sub = await client.graphql(
@@ -173,7 +175,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                         updateMessageHistoryRef(
                             props.session.id,
                             messageHistoryRef.current,
-                            response
+                            response,
+                            messageTokens,
                         );
 
                         if (
