@@ -309,6 +309,9 @@ def handle_run(record: InputModel) -> None:
         inferenceConfig=record.data.inferenceConfig.model_dump(),
     )
 
+    logger.debug(generated_answer)
+    logger.debug(references)
+    logger.debug(fmt_citations)
     data_to_send = {
         "action": ChatbotAction.FINAL_RESPONSE.value,
         "userId": record.userId,
@@ -318,13 +321,10 @@ def handle_run(record: InputModel) -> None:
             "content": generated_answer,
             "sessionId": record.data.sessionId,
             "type": "text",
-            "sources": {
-                "references": references,
-                "citations": fmt_citations,
-            },
+            "references": json.dumps(references),
+            "citations": json.dumps(fmt_citations),
         },
     }
-    logger.info(data_to_send)
     send_to_client(data_to_send)
 
 

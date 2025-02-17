@@ -34,8 +34,17 @@ export interface ChatBotHistoryItem {
     type: ChatBotMessageType;
     content: string;
     tokens?: LLMToken[];
-    rationales?: string;
     references?: string;
+    citations?: string;
+    rationales?: string;
+}
+
+export interface Reference {
+    referenceId: number;
+    s3URI: string;
+    pageNumber: number;
+    content: string;
+    documentTitle: string;
 }
 
 export interface ChatInputState {
@@ -49,8 +58,9 @@ export interface ChatBotMessageResponse {
         sessionId: string;
         content?: string;
         token?: LLMToken;
-        rationales?: string;
         references?: string;
+        citations?: string;
+        rationales?: string;
     };
 }
 

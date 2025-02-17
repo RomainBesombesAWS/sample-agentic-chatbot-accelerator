@@ -4,15 +4,22 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
+import { useState } from "react";
 import {
     ChatBotHistoryItem,
     ChatBotMessageType,
     ChatBotConfiguration,
+    Reference,
 } from "./types";
 
 import ChatBubble from "@cloudscape-design/chat-components/chat-bubble";
 import Avatar from "@cloudscape-design/chat-components/avatar";
 import { StorageHelper } from "../../common/helpers/storage-helper";
+import {
+    ExpandableSection,
+    Button,
+    Modal,
+} from "@cloudscape-design/components";
 
 export interface ChatMessageProps {
     message: ChatBotHistoryItem;
@@ -21,11 +28,20 @@ export interface ChatMessageProps {
 
 export default function ChatMessage(props: ChatMessageProps) {
     let content = "";
-    console.log("Rationales");
-    console.log(props.message.rationales);
+    const [selectedContent, setSelectedContent] = useState<{
+        visible: boolean;
+        content: string;
+        title: string;
+    }>({
+        visible: false,
+        content: "",
+        title: "",
+    });
 
     if (props.message.content && props.message.content.length > 0) {
         content = props.message.content;
+        console.log("References:");
+        console.log(props.message.references);
         // TODO insert the references here
     } else if (props.message.tokens && props.message.tokens.length > 0) {
         let currentSequence: number | undefined = undefined;
@@ -56,6 +72,47 @@ export default function ChatMessage(props: ChatMessageProps) {
                     }
                 >
                     {content.length > 0 ? content : "Generating an answer..."}{" "}
+                    {props.message.references && (
+                        <ExpandableSection header="Sources">
+                            <ul>
+                                {JSON.parse(props.message.references).map(
+                                    (reference: Reference) => (
+                                        <li key={reference.referenceId}>
+                                            [{reference.referenceId}]{" "}
+                                            {reference.documentTitle} - page{" "}
+                                            {reference.pageNumber}{" "}
+                                            <Button
+                                                variant="link"
+                                                onClick={() =>
+                                                    setSelectedContent({
+                                                        visible: true,
+                                                        content:
+                                                            reference.content,
+                                                        title: reference.documentTitle,
+                                                    })
+                                                }
+                                            >
+                                                View chunk
+                                            </Button>
+                                        </li>
+                                    )
+                                )}
+                            </ul>
+                        </ExpandableSection>
+                    )}
+                    <Modal
+                        visible={selectedContent.visible}
+                        onDismiss={() =>
+                            setSelectedContent({
+                                visible: false,
+                                content: "",
+                                title: "",
+                            })
+                        }
+                        header={selectedContent.title}
+                    >
+                        {selectedContent.content}
+                    </Modal>
                 </ChatBubble>
             )}
 
