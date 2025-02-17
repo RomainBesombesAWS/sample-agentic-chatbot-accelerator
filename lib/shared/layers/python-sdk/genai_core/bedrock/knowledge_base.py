@@ -5,12 +5,14 @@
 # -----------------------------------------------------------------------
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Generator, Optional, Union
+from pathlib import Path
+from typing import TYPE_CHECKING, Dict, Generator, Optional, Sequence, Union
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
     from aws_lambda_powertools import Logger
     from logging import Logger as StdLogger
+    from .types import RetrievedReference
 
 from genai_core.exceptions import BadClient
 
@@ -187,3 +189,83 @@ class BedrockKnowledgeBaseCaller:
 
         if invalid_methods:
             raise BadClient(invalid_methods)
+
+
+class FormatCitations:
+    """A class for formatting citations and references from knowledge base responses.
+
+    This class processes citation information from knowledge base responses and formats them
+    into standardized reference and citation objects for display or further processing.
+
+    Attributes:
+        _citations (Sequence[Citation]): The sequence of Citation objects to process
+        _unique_references (Sequence[RetrievedReference]): Deduplicated list of references
+
+    Args:
+        citations (Sequence[Citation]): The sequence of Citation objects to format
+    """
+
+    def __init__(self, citations: Sequence[Citation]):
+        self._citations = citations
+        self._unique_references: Sequence[RetrievedReference] = (
+            self._get_unique_references()
+        )
+
+    def _get_unique_references(self):
+        unique_references = set()
+        for cit in self._citations:
+            retrieved_reference = cit.retrievedReferences
+            for ref in retrieved_reference:
+                unique_references.add(ref)
+        return list(unique_references)
+
+    def get_references(self) -> Sequence[Dict]:
+        """Get formatted references from the unique references.
+
+        Returns:
+            Sequence[Dict]: A list of dictionaries containing formatted reference information.
+            Each dictionary has the following keys:
+                - referenceId (int): Unique identifier for the reference
+                - s3URI (str): S3 URI location of the referenced document
+                - pageNumber (int): Page number where the reference appears
+                - content (str): The referenced content
+                - documentTitle (str): Title of the source document
+        """
+        references = []
+        for ref_id, ref in enumerate(self._unique_references):
+            references.append(
+                {
+                    "referenceId": ref_id + 1,
+                    "s3URI": ref.location.get_id(),
+                    "pageNumber": ref.get_page_number(),
+                    "content": ref.content.get_content(),
+                    "documentTitle": Path(ref.metadata["fileName"]).stem,
+                }
+            )
+        return references
+
+    def get_formatted_citations(self) -> Sequence[Dict]:
+        """Get formatted citations with reference IDs and locations.
+
+        Returns:
+            Sequence[Dict]: A list of dictionaries containing formatted citation information.
+            Each dictionary has the following keys:
+                - referenceId (int): ID of the reference (1-based index)
+                - location (int): End position of the citation in the response text
+
+        Note:
+            Citations are sorted by referenceId before being returned.
+        """
+        formatted_citations = []
+        for cit in self._citations:
+            response_part = cit.generatedResponsePart["textResponsePart"]
+            for ref in cit.retrievedReferences:
+                formatted_citations.append(
+                    {
+                        "referenceId": self._unique_references.index(ref) + 1,
+                        "location": response_part.span.end,
+                    }
+                )
+        return sorted(
+            formatted_citations, key=lambda x: (x["location"], x["referenceId"])
+        )

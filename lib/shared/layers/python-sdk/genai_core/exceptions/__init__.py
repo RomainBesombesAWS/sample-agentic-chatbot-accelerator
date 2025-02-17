@@ -4,6 +4,7 @@
 # ------------------------------------------------------------------------ #
 from .exceptions import (
     BadClient,
+    InvalidReference,
     LogosException,
     ReadFromDynamoError,
     StartTranscribeJobError,
@@ -20,4 +21,5 @@ __all__ = [
     "WriteToDynamoError",
     "StartTranscribeJobError",
     "TranscribeJobFailed",
+    "InvalidReference",
 ]

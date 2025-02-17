@@ -10,6 +10,7 @@ import json
 from enum import Enum
 from typing import Dict, List, Optional, TypedDict, Union
 
+from genai_core.exceptions import InvalidReference
 from pydantic import BaseModel, field_serializer, model_validator
 
 DEFAULT_ANSWER = "Sorry, something went wrong. Can you please reformulate your query?"
@@ -671,6 +672,8 @@ class ReferenceContent(BaseModel):
         ... )
     """
 
+    __nb_chars__ = 100
+
     byteContent: Optional[str] = None
     row: Optional[RowContent] = None
     text: Optional[str] = None
@@ -693,6 +696,22 @@ class ReferenceContent(BaseModel):
             raise AssertionError(f"Add implementation for enum option {self.type}")
 
         return self
+
+    def get_content(self) -> str:
+        if self.type == EContentType.TEXT:
+            return self.text
+        else:
+            # TODO modify the following implementation if something other than text is needed
+            raise InvalidReference(self.type.value, "todo implement this")
+
+    def __eq__(self, other: ReferenceContent) -> bool:
+        return (self.type == other.type) and (
+            self.get_content()[: self.__nb_chars__]
+            == other.get_content()[: self.__nb_chars__]
+        )
+
+    def __hash__(self) -> int:
+        return hash((self.type.value, self.get_content()[: self.__nb_chars__]))
 
 
 class ELocationType(Enum):
@@ -800,6 +819,40 @@ class ReferenceLocation(BaseModel):
 
         return self
 
+    def get_id(self) -> str:
+        """Gets the unique identifier for this reference location.
+
+        Returns:
+            str: The unique identifier string for this location. For S3 locations, this is the S3 URI.
+
+        Raises:
+            InvalidReference: If the location type is not S3 (not yet implemented), or if the S3 URI is invalid.
+
+        Examples:
+            >>> loc = ReferenceLocation(s3Location={"uri": "s3://bucket/key"}, type=ELocationType.S3)
+            >>> loc.get_id()
+            's3://bucket/key'
+        """
+        if self.type == ELocationType.S3:
+            ref_id: str = self.s3Location.get("uri", "null")
+            if not ref_id.startswith("s3://"):
+                raise InvalidReference(ELocationType.S3.value, ref_id)
+            return ref_id
+        else:
+            # TODO - modify this implementation if using other data sources than S3
+            raise InvalidReference(self.type.value, "todo add implementation")
+
+    def __eq__(self, other: ReferenceLocation) -> bool:
+        out = self.type == other.type
+
+        if out:
+            out = self.get_id() == other.get_id()
+        return out
+
+    def __hash__(self) -> int:
+        ref_id = self.get_id()
+        return hash((self.type.value, ref_id))
+
 
 class RetrievedReference(BaseModel):
     """Represents a reference retrieved from a knowledge base with its content, location and metadata.
@@ -834,6 +887,31 @@ class RetrievedReference(BaseModel):
     content: ReferenceContent
     location: ReferenceLocation
     metadata: Dict[str, Union[Dict, List, int, float, str, bool, None]]
+
+    def get_page_number(self) -> Optional[int]:
+        """Gets the page number from the reference metadata.
+
+        Extracts the page number from the reference metadata using the 'x-amz-bedrock-kb-document-page-number' key.
+        If the page number exists and is a float, converts it to an integer.
+
+        Returns:
+            Optional[int]: The page number as an integer if it exists in the metadata, None otherwise.
+        """
+        page_number = self.metadata.get("x-amz-bedrock-kb-document-page-number")
+        if page_number and isinstance(page_number, float):
+            page_number = int(page_number)
+        return page_number
+
+    def __eq__(self, other: RetrievedReference):
+        is_same_location = self.location == other.location
+        is_same_content = self.content == other.content
+        return is_same_location and is_same_content
+
+    def __hash__(self):
+        page_nb = self.get_page_number()
+        if not page_nb:
+            page_nb = 0
+        return hash((self.content.get_content()[:20], self.location.get_id(), page_nb))
 
 
 class Citation(BaseModel):

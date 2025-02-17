@@ -80,3 +80,14 @@ class BadClient(LogosException):
 
     def __str__(self):
         return f"[{self.get_error_code()}] The AWS client is missing the following methods: {','.join(self.methods)}"
+
+
+@dataclass
+class InvalidReference(LogosException):
+    __error_code__ = 7
+
+    reference_type: str
+    reference_id: str
+
+    def __str__(self):
+        return f"[{self.get_error_code()}] Reference of type {self.reference_type} with identifier {self.reference_id} is not valid"

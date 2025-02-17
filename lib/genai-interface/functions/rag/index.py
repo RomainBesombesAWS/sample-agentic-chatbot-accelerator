@@ -23,7 +23,10 @@ from aws_lambda_powertools.utilities.batch import (
 from aws_lambda_powertools.utilities.parser import BaseModel, parse
 from genai_core.api_helper.message_handler import send_to_client
 from genai_core.api_helper.types import ChatbotAction
-from genai_core.bedrock.knowledge_base import BedrockKnowledgeBaseCaller
+from genai_core.bedrock.knowledge_base import (
+    BedrockKnowledgeBaseCaller,
+    FormatCitations,
+)
 from genai_core.bedrock.types import (
     ChatbotMessage,
     Citation,
@@ -287,7 +290,10 @@ def handle_run(record: InputModel) -> None:
         caller, record.data.text, record.userId, record.data.sessionId
     )
 
-    logger.info(f"Number of citations = {len(citations)}")
+    citations_formatted = FormatCitations(citations)
+    references = citations_formatted.get_references()
+    logger.info(f"Number of references = {len(references)}")
+    fmt_citations = citations_formatted.get_formatted_citations()
 
     logger.info(f"Knowledge base session: {caller.session_id}")
 
@@ -312,8 +318,13 @@ def handle_run(record: InputModel) -> None:
             "content": generated_answer,
             "sessionId": record.data.sessionId,
             "type": "text",
+            "sources": {
+                "references": references,
+                "citations": fmt_citations,
+            },
         },
     }
+    logger.info(data_to_send)
     send_to_client(data_to_send)
 
 
