@@ -26,6 +26,7 @@ from genai_core.api_helper.types import ChatbotAction
 from genai_core.bedrock.knowledge_base import (
     BedrockKnowledgeBaseCaller,
     FormatCitations,
+    include_refs_into_answer,
 )
 from genai_core.bedrock.types import (
     ChatbotMessage,
@@ -294,6 +295,10 @@ def handle_run(record: InputModel) -> None:
     references = citations_formatted.get_references()
     logger.info(f"Number of references = {len(references)}")
     fmt_citations = citations_formatted.get_formatted_citations()
+
+    logger.info(f"Generated answer before pop-in: {generated_answer}")
+    generated_answer = include_refs_into_answer(fmt_citations, generated_answer).strip()
+    logger.info(f"Generated answer after pop-in: {generated_answer}")
 
     logger.info(f"Knowledge base session: {caller.session_id}")
 

@@ -269,3 +269,22 @@ class FormatCitations:
         return sorted(
             formatted_citations, key=lambda x: (x["location"], x["referenceId"])
         )
+
+
+def include_refs_into_answer(citations, answer) -> str:
+    location_groups = {}
+    for citation in citations:
+        location = citation["location"]
+        ref_id = citation["referenceId"]
+        if location not in location_groups:
+            location_groups[location] = []
+        location_groups[location].append(ref_id)
+
+    # Insert grouped citations into the answer
+    result = answer
+    for location, ref_ids in sorted(location_groups.items(), reverse=True):
+        # Create combined citation string [1][2] for citations at the same location
+        citation_str = "".join(f"<sup>[{ref_id}]</sup>" for ref_id in sorted(ref_ids))
+        result = result[:location] + citation_str + result[location:]
+
+    return result

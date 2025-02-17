@@ -56,6 +56,27 @@ export default function ChatMessage(props: ChatMessageProps) {
         }
     }
 
+    const renderContent = (content: string) => {
+        // Split content by new lines
+        return content.split('\n').map((line, index) => {
+          // Replace <sup> tags with actual React elements
+          const parts = line.split(/(<sup>.*?<\/sup>)/g);
+
+          return (
+            <p key={index}>
+              {parts.map((part: string, partIndex: number) => {
+                if (part.startsWith('<sup>')) {
+                  // Extract the content between <sup> tags
+                  const supContent = part.replace(/<\/?sup>/g, '');
+                  return <sup key={partIndex}>{supContent}</sup>;
+                }
+                return part;
+              })}
+            </p>
+          );
+        });
+      };
+
     return (
         <div>
             {props.message?.type === ChatBotMessageType.AI && (
@@ -71,7 +92,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                         />
                     }
                 >
-                    {content.length > 0 ? content : "Generating an answer..."}{" "}
+                    {content.length > 0 ? renderContent(content) : "Generating an answer..."}{" "}
                     {props.message.references && (
                         <ExpandableSection header="Sources">
                             <ul>
