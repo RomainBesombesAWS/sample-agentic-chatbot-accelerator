@@ -4,6 +4,8 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
+import { generateClient } from "aws-amplify/api";
+
 import { useState } from "react";
 import {
     ChatBotHistoryItem,
@@ -19,7 +21,9 @@ import {
     ExpandableSection,
     Button,
     Modal,
+    SpaceBetween,
 } from "@cloudscape-design/components";
+import { getPresignedUrl as getPresignedUrlQuery } from "../../graphql/queries";
 
 export interface ChatMessageProps {
     message: ChatBotHistoryItem;
@@ -37,12 +41,13 @@ export default function ChatMessage(props: ChatMessageProps) {
         content: "",
         title: "",
     });
+    const client = generateClient();
 
     if (props.message.content && props.message.content.length > 0) {
         content = props.message.content;
         console.log("References:");
         console.log(props.message.references);
-        // TODO insert the references here
+        // ? format the references here if you want pop-on
     } else if (props.message.tokens && props.message.tokens.length > 0) {
         let currentSequence: number | undefined = undefined;
         for (const token of props.message.tokens) {
@@ -58,24 +63,24 @@ export default function ChatMessage(props: ChatMessageProps) {
 
     const renderContent = (content: string) => {
         // Split content by new lines
-        return content.split('\n').map((line, index) => {
-          // Replace <sup> tags with actual React elements
-          const parts = line.split(/(<sup>.*?<\/sup>)/g);
+        return content.split("\n").map((line, index) => {
+            // Replace <sup> tags with actual React elements
+            const parts = line.split(/(<sup>.*?<\/sup>)/g);
 
-          return (
-            <p key={index}>
-              {parts.map((part: string, partIndex: number) => {
-                if (part.startsWith('<sup>')) {
-                  // Extract the content between <sup> tags
-                  const supContent = part.replace(/<\/?sup>/g, '');
-                  return <sup key={partIndex}>{supContent}</sup>;
-                }
-                return part;
-              })}
-            </p>
-          );
+            return (
+                <p key={index}>
+                    {parts.map((part: string, partIndex: number) => {
+                        if (part.startsWith("<sup>")) {
+                            // Extract the content between <sup> tags
+                            const supContent = part.replace(/<\/?sup>/g, "");
+                            return <sup key={partIndex}>{supContent}</sup>;
+                        }
+                        return part;
+                    })}
+                </p>
+            );
         });
-      };
+    };
 
     return (
         <div>
@@ -92,16 +97,53 @@ export default function ChatMessage(props: ChatMessageProps) {
                         />
                     }
                 >
-                    {content.length > 0 ? renderContent(content) : "Generating an answer..."}{" "}
-                    {props.message.references && (
-                        <ExpandableSection header="Sources">
+                    {content.length > 0
+                        ? renderContent(content)
+                        : "Generating an answer..."}{" "}
+                    {props.message.references && JSON.parse(props.message.references).length > 0 && (
+                        <ExpandableSection headerText="Sources">
                             <ul>
                                 {JSON.parse(props.message.references).map(
                                     (reference: Reference) => (
                                         <li key={reference.referenceId}>
-                                            [{reference.referenceId}]{" "}
-                                            {reference.documentTitle} - page{" "}
-                                            {reference.pageNumber}{" "}
+                                            <SpaceBetween direction="horizontal" size="xs">
+                                            <Button
+                                                variant="link"
+                                                loading={false}
+                                                iconName="external"
+                                                iconAlign="left"
+                                                onClick={async (event) => {
+                                                    event.preventDefault();
+                                                    try {
+                                                        const response =
+                                                            await client.graphql(
+                                                                {
+                                                                    query: getPresignedUrlQuery,
+                                                                    variables: {
+                                                                        s3Uri: reference.s3URI,
+                                                                        pageNumber:
+                                                                            reference.pageNumber,
+                                                                    },
+                                                                }
+                                                            );
+                                                        window.open(
+                                                            response.data
+                                                                .getPresignedUrl!,
+                                                            "_blank"
+                                                        );
+                                                    } catch (error) {
+                                                        console.error(
+                                                            "Error generating presigned URL:",
+                                                            error
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                [{reference.referenceId}]{" "}
+                                                {reference.documentTitle}
+                                                {reference.pageNumber &&
+                                                    ` - page ${reference.pageNumber}`}{" "}
+                                            </Button>
                                             <Button
                                                 variant="link"
                                                 onClick={() =>
@@ -115,6 +157,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                                             >
                                                 View chunk
                                             </Button>
+                                            </SpaceBetween>
                                         </li>
                                     )
                                 )}
