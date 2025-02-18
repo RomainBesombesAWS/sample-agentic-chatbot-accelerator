@@ -116,6 +116,15 @@ export type GetSessionQuery = {
   } | null,
 };
 
+export type GetPresignedUrlQueryVariables = {
+  s3Uri: string,
+  pageNumber?: number | null,
+};
+
+export type GetPresignedUrlQuery = {
+  getPresignedUrl?: string | null,
+};
+
 export type ReceiveMessagesSubscriptionVariables = {
   sessionId?: string | null,
 };

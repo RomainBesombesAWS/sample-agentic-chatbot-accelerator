@@ -63,6 +63,7 @@ export class LogosStack extends cdk.Stack {
             shared,
             config: props.config,
             userPool: auth.userPool,
+            dataBucket: pipeline.dataBucket,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {

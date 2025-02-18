@@ -46,3 +46,10 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
   APITypes.GetSessionQueryVariables,
   APITypes.GetSessionQuery
 >;
+export const getPresignedUrl = /* GraphQL */ `query GetPresignedUrl($s3Uri: String!, $pageNumber: Int) {
+  getPresignedUrl(s3Uri: $s3Uri, pageNumber: $pageNumber)
+}
+` as GeneratedQuery<
+  APITypes.GetPresignedUrlQueryVariables,
+  APITypes.GetPresignedUrlQuery
+>;

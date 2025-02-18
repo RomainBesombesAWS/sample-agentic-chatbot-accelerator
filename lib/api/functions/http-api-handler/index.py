@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Dict
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import AppSyncResolver
 from aws_lambda_powertools.logging import correlation_paths
+from routes.presigned_url import router as presigned_url_router
 from routes.sessions import router as sessions_router
 
 if TYPE_CHECKING:
@@ -24,6 +25,7 @@ logger = Logger(service="graphQL-staticAPI")
 # ---------------- API Routes ---------------- #
 app = AppSyncResolver()
 app.include_router(sessions_router)
+app.include_router(presigned_url_router)
 # -------------------------------------------- #
 
 

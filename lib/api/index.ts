@@ -12,6 +12,7 @@ import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as sqs from "aws-cdk-lib/aws-sqs";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { RetentionDays } from "aws-cdk-lib/aws-logs";
 import { Construct } from "constructs";
@@ -27,6 +28,7 @@ export interface ChatbotApiProps {
     readonly shared: Shared;
     readonly config: SystemConfig;
     readonly userPool: cognito.UserPool;
+    readonly dataBucket: s3.Bucket;
 }
 
 /**
@@ -104,6 +106,7 @@ export class ChatbotApi extends Construct {
             api: api,
             sessionsTable: chatTables.sessionsTable,
             byUserIdIndex: chatTables.byUserIdIndex,
+            dataBucket: props.dataBucket,
         });
 
         const realtimeBackend = new WebsocketApiBackend(
