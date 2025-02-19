@@ -5,13 +5,14 @@
 # -----------------------------------------------------------------------
 from __future__ import annotations
 
+import asyncio
 import os
 from typing import TYPE_CHECKING, Dict, Optional, Union
 
+import aiohttp
 import boto3
 import requests
 from botocore.exceptions import BotoCoreError
-from requests.exceptions import RequestException, Timeout
 from requests_aws4auth import AWS4Auth
 
 if TYPE_CHECKING:
@@ -25,19 +26,13 @@ class AppSyncClient:
     A client for interacting with AWS AppSync GraphQL APIs.
 
     This class provides functionality to authenticate and execute GraphQL queries against
-    an AppSync API endpoint using AWS IAM authentication.
+    an AppSync API endpoint using AWS IAM authentication. It handles authentication using
+    AWS4Auth and supports asynchronous query execution.
 
     Attributes:
-        __connection_timeout__ (int): Timeout in seconds for establishing connection
-        __read_timeout__ (int): Timeout in seconds for reading response
+        __connection_timeout__ (int): Timeout in seconds for establishing connection (default: 3)
+        __read_timeout__ (int): Timeout in seconds for reading response (default: 30)
 
-    Example:
-        client = AppSyncClient(
-            endpoint="https://example.appsync-api.region.amazonaws.com/graphql",
-            logger=logger,
-            region="us-east-1"
-        )
-        client.run_query(query="...", variables={})
     """
 
     __connection_timeout__ = 3
@@ -94,9 +89,9 @@ class AppSyncClient:
             print(f"Error creating AppSync client: {str(e)}")
             return None
 
-    def run_query(self, query: str, variables: Dict) -> None:
+    async def run_query(self, query: str, variables: Dict) -> None:
         """
-        Execute a GraphQL query against the AppSync API endpoint.
+        Execute a GraphQL query against the AppSync API endpoint asynchronously.
 
         Args:
             query (str): The GraphQL query string to execute
@@ -106,30 +101,41 @@ class AppSyncClient:
             None
 
         Raises:
-            Timeout: If the request times out
-            RequestException: If there is an error making the HTTP request
+            asyncio.TimeoutError: If the request times out
+            aiohttp.ClientError: If there is an error making the HTTP request
+            aiohttp.ClientResponseError: If the response status is 4xx or 5xx
         """
         try:
-            response = requests.post(
-                self._endpoint,
-                json={"query": query, "variables": variables},
-                headers={
+            async with aiohttp.ClientSession() as session:
+                # Create a proper PreparedRequest for AWS signing
+                req = requests.Request(
+                    method="POST",
+                    url=self._endpoint,
+                    json={"query": query, "variables": variables},
+                ).prepare()
+
+                self._auth(req)
+
+                headers = {
                     "Content-Type": "application/json",
                     "Accept": "application/json",
-                },
-                auth=self._auth,
-                timeout=(self.__connection_timeout__, self.__read_timeout__),
-            )
+                    # Merge AWS-signed headers (Authorization, X-Amz-Date, etc.)
+                    **dict(req.headers),
+                }
 
-            # Check if the request was successful
-            response.raise_for_status()
+                async with session.post(
+                    self._endpoint,
+                    json={"query": query, "variables": variables},
+                    headers=headers,
+                    timeout=aiohttp.ClientTimeout(
+                        connect=self.__connection_timeout__, total=self.__read_timeout__
+                    ),
+                ) as response:
+                    response.raise_for_status()
+                    data = await response.json()
+                    self._logger.info(data)
 
-            # Parse the response
-            data = response.json()
-
-            self._logger.info(data)
-
-        except Timeout:
+        except asyncio.TimeoutError:
             self._logger.error("The request timed out")
-        except RequestException as e:
+        except aiohttp.ClientError as e:
             self._logger.error(f"An error occurred: {e}")

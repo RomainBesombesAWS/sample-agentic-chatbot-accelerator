@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 import os
@@ -150,7 +151,7 @@ def handle_heartbeat(record: InputModel) -> None:
 
 
 @tracer.capture_method
-def handle_stream(
+async def handle_stream(
     caller: BedrockKnowledgeBaseCaller,
     query: str,
     user_id: str,
@@ -164,10 +165,14 @@ def handle_stream(
     2. Gathering any citations provided in the response
     3. Collecting any guardrail actions triggered
     4. Combining tokens into the final response text
+    5. Publishing tokens to AppSync for real-time updates
 
     Args:
         caller (BedrockKnowledgeBaseCaller): The caller object for making Bedrock KB requests
         query (str): The query text to send to the knowledge base
+        user_id (str): ID of the user making the request
+        session_id (str): ID of the current chat session
+        appsync_client (AppSyncClient): Client for publishing updates to AppSync
 
     Returns:
         tuple[str, list[Citation], list[EGuardrailAction]]: A tuple containing:
@@ -211,7 +216,7 @@ mutation Mutation($data: String!, $sessionId: String!, $userId: String!) {
     }
 }
 """
-            appsync_client.run_query(
+            await appsync_client.run_query(
                 mut,
                 {
                     "sessionId": session_id,
@@ -311,8 +316,14 @@ def handle_run(record: InputModel) -> None:
 
     appsync_client = AppSyncClient(endpoint=GRAPHQL_ENDPOINT, logger=logger)
 
-    generated_answer, citations, guardrails = handle_stream(
-        caller, record.data.text, record.userId, record.data.sessionId, appsync_client
+    generated_answer, citations, guardrails = asyncio.run(
+        handle_stream(
+            caller,
+            record.data.text,
+            record.userId,
+            record.data.sessionId,
+            appsync_client,
+        )
     )
 
     citations_formatted = FormatCitations(citations)
@@ -428,7 +439,7 @@ def record_handler(record: SQSRecord) -> None:
 @logger.inject_lambda_context(log_event=True)
 @tracer.capture_lambda_handler
 def handler(event, context: LambdaContext):
-    return process_partial_response(
+    process_partial_response(
         event=event,
         record_handler=record_handler,
         processor=processor,
