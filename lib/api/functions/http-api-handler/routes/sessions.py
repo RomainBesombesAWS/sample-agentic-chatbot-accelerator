@@ -54,9 +54,8 @@ def get_session(user_id: str, id: str):
             "type": item.get("type"),
             "content": data.get("content"),
         }
-        if "rationales" in data:
-            history_item["rationales"] = json.dumps(data.get("rationales"))
         if "references" in data:
+            logger.info(data.get("references"))
             history_item["references"] = json.dumps(data.get("references"))
         history.append(history_item)
 

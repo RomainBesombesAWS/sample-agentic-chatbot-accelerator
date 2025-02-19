@@ -223,7 +223,6 @@ class ChatHistoryHandler:
         render: bool,
         knowledge_base_id: Optional[str] = None,
         references: Optional[List[Dict]] = None,
-        rationales: Optional[List[str]] = None,
         inferenceConfig: Optional[Dict] = None,
     ) -> None:
         """Adds a new message to the chat history.
@@ -232,7 +231,6 @@ class ChatHistoryHandler:
             message (ChatbotMessage): The message to add to history
             render (bool): Whether the message should be rendered in the UI
             references (Optional[List[Dict]], optional): List of reference metadata. Defaults to None.
-            rationales (Optional[List[str]], optional): List of reasoning rationales. Defaults to None.
             inferenceConfig (Optional[Dict], optional): Configuration for inference. Defaults to None.
 
         Returns:
@@ -240,11 +238,13 @@ class ChatHistoryHandler:
         """
         message_data = {"content": message.get_message()}
         if references:
+            self._logger.info(references)
             message_data["references"] = references
-        if rationales:
-            message_data["rationales"] = rationales
         if inferenceConfig:
-            message_data["inferenceConfig"] = inferenceConfig
+            self._logger.info(inferenceConfig)
+            message_data["inferenceConfig"] = self._convert_floats_to_strings(
+                inferenceConfig
+            )
 
         to_add = [
             {
@@ -302,3 +302,29 @@ class ChatHistoryHandler:
             )
             for item in items
         ]
+
+    @classmethod
+    def _convert_floats_to_strings(cls, data):
+        def _format_special_fields(key, value):
+            if isinstance(value, float):
+                if key == "temperature":
+                    return f"{value:.2f}"
+                elif key == "topP":
+                    return f"{value:.3f}"
+            return cls._convert_floats_to_strings(value)
+
+        if isinstance(data, dict):
+            return {
+                key: (
+                    _format_special_fields(key, value)
+                    if key in ["temperature", "topP"]
+                    else cls._convert_floats_to_strings(value)
+                )
+                for key, value in data.items()
+            }
+        elif isinstance(data, list):
+            return [cls._convert_floats_to_strings(item) for item in data]
+        elif isinstance(data, float):
+            return str(data)
+        else:
+            return data

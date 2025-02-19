@@ -311,7 +311,8 @@ def handle_run(record: InputModel) -> None:
     history_handler.add_message_to_chat(
         message=ChatbotMessage.init_from_string(generated_answer, role=ERole.ASSISTANT),
         render=True,
-        inferenceConfig=record.data.inferenceConfig.model_dump(),
+        references=references,
+        inferenceConfig=config.model_dump(mode="json", exclude_none=True),
     )
 
     logger.debug(generated_answer)
