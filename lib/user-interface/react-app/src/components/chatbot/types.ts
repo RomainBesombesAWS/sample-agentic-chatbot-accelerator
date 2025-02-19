@@ -35,8 +35,6 @@ export interface ChatBotHistoryItem {
     content: string;
     tokens?: LLMToken[];
     references?: string;
-    citations?: string;
-    rationales?: string;
 }
 
 export interface Reference {
@@ -59,8 +57,6 @@ export interface ChatBotMessageResponse {
         content?: string;
         token?: LLMToken;
         references?: string;
-        citations?: string;
-        rationales?: string;
     };
 }
 

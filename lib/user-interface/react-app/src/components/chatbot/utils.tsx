@@ -23,7 +23,6 @@ export function updateMessageHistoryRef(
     ) {
         const content = response.data?.content;
         const token = response.data?.token;
-        const rationales = response.data?.rationales;
         const references = response.data?.references;
         const hasContent = typeof content !== "undefined";
         const hasToken = typeof token !== "undefined";
@@ -56,7 +55,6 @@ export function updateMessageHistoryRef(
                     ...lastMessage,
                     type: ChatBotMessageType.AI,
                     content: content ?? lastMessage.content,
-                    rationales: rationales ?? lastMessage.rationales,
                     references: references ?? lastMessage.references,
                     tokens: lastMessage.tokens,
                 };
@@ -74,7 +72,6 @@ export function updateMessageHistoryRef(
                 messageHistory.push({
                     type: ChatBotMessageType.AI,
                     content: content,
-                    rationales: rationales,
                     references: references,
                     tokens: tokens,
                 });
@@ -82,7 +79,6 @@ export function updateMessageHistoryRef(
                 messageHistory.push({
                     type: ChatBotMessageType.AI,
                     content: token.value,
-                    rationales: rationales,
                     references: references,
                     tokens: [token],
                   });

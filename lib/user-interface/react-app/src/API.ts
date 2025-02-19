@@ -27,7 +27,6 @@ export type SessionHistoryItem = {
   __typename: "SessionHistoryItem",
   type: string,
   content: string,
-  rationales?: string | null,
   references?: string | null,
 };
 
@@ -90,7 +89,6 @@ export type ListSessionsQuery = {
       __typename: "SessionHistoryItem",
       type: string,
       content: string,
-      rationales?: string | null,
       references?: string | null,
     } | null > | null,
   } >,
@@ -110,7 +108,6 @@ export type GetSessionQuery = {
       __typename: "SessionHistoryItem",
       type: string,
       content: string,
-      rationales?: string | null,
       references?: string | null,
     } | null > | null,
   } | null,

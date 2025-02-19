@@ -27,17 +27,6 @@ import styles from "../../styles/chat.module.scss";
 import { getSession } from "../../graphql/queries";
 import { StorageHelper } from "../../common/helpers/storage-helper";
 
-function sortSteps(stepsAsString: string): string {
-    const steps = JSON.parse(stepsAsString);
-    const out = Object.fromEntries(
-        Object.entries(steps).sort((a, b) => {
-            const numA = parseInt(a[0].split("-")[1]);
-            const numB = parseInt(b[0].split("-")[1]);
-            return numA - numB;
-        })
-    );
-    return JSON.stringify(out);
-}
 
 /**
  * Chat Component
@@ -96,9 +85,6 @@ export default function Chat(props: { sessionId?: string }) {
                             .map((x) => ({
                                 type: x!.type as ChatBotMessageType,
                                 content: x!.content,
-                                rationales: x!.rationales
-                                    ? sortSteps(x!.rationales)
-                                    : undefined,
                                 references: x!.references
                                     ? x!.references
                                     : undefined,

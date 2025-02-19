@@ -7,7 +7,6 @@ type Channel @aws_iam @aws_cognito_user_pools {
 type SessionHistoryItem @aws_cognito_user_pools {
     type: String!
     content: String!
-    rationales: String
     references: String
 }
 

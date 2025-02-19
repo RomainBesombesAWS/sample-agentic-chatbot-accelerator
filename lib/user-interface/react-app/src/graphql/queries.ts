@@ -16,7 +16,6 @@ export const listSessions = /* GraphQL */ `query ListSessions {
     history {
       type
       content
-      rationales
       references
       __typename
     }
@@ -35,7 +34,6 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
     history {
       type
       content
-      rationales
       references
       __typename
     }
