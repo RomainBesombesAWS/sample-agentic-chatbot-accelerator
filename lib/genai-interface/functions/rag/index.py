@@ -11,7 +11,7 @@ import json
 import os
 import uuid
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Mapping, Optional
+from typing import TYPE_CHECKING, Optional
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
@@ -21,6 +21,7 @@ from aws_lambda_powertools.utilities.batch import (
     process_partial_response,
 )
 from aws_lambda_powertools.utilities.parser import BaseModel, parse
+from genai_core.api_helper.appsync import AppSyncClient
 from genai_core.api_helper.message_handler import send_to_client
 from genai_core.api_helper.types import ChatbotAction
 from genai_core.bedrock.knowledge_base import (
@@ -71,6 +72,7 @@ ERROR_MESSAGE = os.environ.get(
 BEDROCK_REGION = os.environ.get("BEDROCK_REGION", os.environ["AWS_REGION"])
 ACCOUNT_ID = os.environ["ACCOUNT_ID"]
 KNOWLEDGE_BASE_ID = os.environ.get("KNOWLEDGE_BASE_ID", "undefine")
+GRAPHQL_ENDPOINT = os.environ.get("GRAPHQL_ENDPOINT", "undefined")
 # ------------------------------------------------------------------- #
 
 
@@ -149,7 +151,11 @@ def handle_heartbeat(record: InputModel) -> None:
 
 @tracer.capture_method
 def handle_stream(
-    caller: BedrockKnowledgeBaseCaller, query: str, user_id: str, session_id: str
+    caller: BedrockKnowledgeBaseCaller,
+    query: str,
+    user_id: str,
+    session_id: str,
+    appsync_client: AppSyncClient,
 ) -> tuple[str, list[Citation], list[EGuardrailAction]]:
     """Handles streaming responses from the Bedrock knowledge base.
 
@@ -196,7 +202,23 @@ def handle_stream(
                     },
                 },
             }
-            send_to_client(data_to_send)
+            mut = """
+mutation Mutation($data: String!, $sessionId: String!, $userId: String!) {
+    publishResponse(data: $data, sessionId: $sessionId, userId: $userId) {
+        data
+        sessionId
+        userId
+    }
+}
+"""
+            appsync_client.run_query(
+                mut,
+                {
+                    "sessionId": session_id,
+                    "userId": user_id,
+                    "data": json.dumps(data_to_send),
+                },
+            )
             logger.debug(
                 f"Sent token [{new_token.value}] at position [{new_token.position}]"
             )
@@ -287,8 +309,10 @@ def handle_run(record: InputModel) -> None:
     if kb_session_id:
         caller.session_id = kb_session_id
 
+    appsync_client = AppSyncClient(endpoint=GRAPHQL_ENDPOINT, logger=logger)
+
     generated_answer, citations, guardrails = handle_stream(
-        caller, record.data.text, record.userId, record.data.sessionId
+        caller, record.data.text, record.userId, record.data.sessionId, appsync_client
     )
 
     citations_formatted = FormatCitations(citations)
