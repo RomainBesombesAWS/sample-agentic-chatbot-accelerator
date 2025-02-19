@@ -6,6 +6,7 @@ File:
     Definition of `Generative AI` backend construct
 */
 import * as cdk from "aws-cdk-lib";
+import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
@@ -27,6 +28,7 @@ interface GenAIConstructProps {
     readonly byUserIdIndex: string;
     readonly messagesTopic: sns.Topic;
     readonly knowledgeBase: bedrock.VectorKnowledgeBase
+    readonly api: appsync.GraphqlApi;
 }
 
 export class GenAIInterface extends Construct {
@@ -73,6 +75,7 @@ export class GenAIInterface extends Construct {
                 MESSAGE_TOPIC_ARN: props.messagesTopic.topicArn,
                 KNOWLEDGE_BASE_ID: props.knowledgeBase.knowledgeBaseId,
                 ACCOUNT_ID: cdk.Stack.of(this).account,
+                GRAPHQL_ENDPOINT: props.api.graphqlUrl,
             },
             dir: __dirname,
         });
@@ -80,6 +83,7 @@ export class GenAIInterface extends Construct {
         sampleFunction.addToRolePolicy(modelPolicy);
         props.sessionsTable.grantReadWriteData(sampleFunction);
         props.messagesTopic.grantPublish(sampleFunction);
+        props.api.grantMutation(sampleFunction);
 
         const dlq = new sqs.Queue(this, "BedrockIngestionQueue-DLQ", {
             enforceSSL: true,

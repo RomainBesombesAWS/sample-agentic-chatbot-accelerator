@@ -73,6 +73,7 @@ export class LogosStack extends cdk.Stack {
             byUserIdIndex: api.byUserIndex,
             messagesTopic: api.messagesTopic,
             knowledgeBase: knowledgeBase.knowledgeBase,
+            api: api.graphqlApi,
         });
         api.messagesTopic.addSubscription(
             new subscriptions.SqsSubscription(genaiInterface.ingestionQueue, {
