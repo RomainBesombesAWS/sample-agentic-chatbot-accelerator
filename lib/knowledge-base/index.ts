@@ -3,12 +3,15 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
+import * as cdk from "aws-cdk-lib";
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import { Construct } from "constructs";
-
 import { generatePrefix } from "../shared/utils";
 import { SystemConfig, ChunkingStrategyType } from '../shared/types';
+import { DynamoDBSeeder, Seeds } from '@cloudcomponents/cdk-dynamodb-seeder';
+import { NagSuppressions } from "cdk-nag";
 
 const VALID_EMBEDDING_MODELS = [
     "amazon.titan-embed-text-v2:0",
@@ -34,11 +37,35 @@ interface VectorKnowledgeBaseProps {
 
 export class VectorKnowledgeBase extends Construct {
     public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
+    public readonly byConfigNameIndex: string = "byConfigName";
 
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
 
         const prefix = generatePrefix(this, props.config.prefix);
+
+        const configurationTable = new dynamodb.Table(this, "InferenceConfigurationTable", {
+            tableName: `${prefix}-configurationTable`,
+            partitionKey: {
+                name: "UserId",
+                type: dynamodb.AttributeType.STRING,
+            },
+            sortKey: {
+                name: "ConfigName",
+                type: dynamodb.AttributeType.STRING,
+            },
+            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+            encryption: dynamodb.TableEncryption.AWS_MANAGED,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            pointInTimeRecovery: true,
+        });
+        configurationTable.addGlobalSecondaryIndex({
+            indexName: this.byConfigNameIndex,
+            partitionKey: {
+                name: "ConfigName",
+                type: dynamodb.AttributeType.STRING
+            }
+        });
 
         const embeddingModelConfig = props.config.embeddingModel;
 
@@ -114,7 +141,6 @@ export class VectorKnowledgeBase extends Construct {
         else {
             throw new Error(`Add implementation for chunking strategy type ${props.config.chunkingStrategy.type}`)
         }
-
         new bedrock.S3DataSource(this, 'DefaultDataSource', {
             bucket: props.dataSourceBucket,
             knowledgeBase: this.knowledgeBase,
@@ -123,5 +149,66 @@ export class VectorKnowledgeBase extends Construct {
             inclusionPrefixes: [props.dataSourcePrefix],
             chunkingStrategy: chunkingStrategy,
         });
+
+        let updatedConfig = { ...props.config.inferenceConfig, knowledgeBaseId: this.knowledgeBase.knowledgeBaseId };
+
+        if (props.config.guardrailParameters !== undefined) {
+
+            const guardrail = new bedrock.Guardrail(this, "defaultRagGuardrail", {
+                name: `${prefix}-defaultRagGuardrail`,
+                description: "Perform basic guardrails for RAG by enabling grounding check and relevance check."
+            });
+            guardrail.addContextualGroundingFilter({
+                type: bedrock.ContextualGroundingFilterType.GROUNDING,
+                threshold: props.config.guardrailParameters.groundingThreshold,
+            });
+            guardrail.addContextualGroundingFilter({
+                type: bedrock.ContextualGroundingFilterType.RELEVANCE,
+                threshold: props.config.guardrailParameters.relevanceThreshold,
+            });
+
+            guardrail.createVersion(props.config.guardrailParameters.version);
+
+            updatedConfig.generationConfiguration = {
+                ...updatedConfig.generationConfiguration,
+                guardrailConfiguration: {
+                    ...updatedConfig.generationConfiguration.guardrailConfiguration,
+                    guardrailId: guardrail.guardrailId,
+                    guardrailVersion: guardrail.guardrailVersion
+                }
+            };
+        }
+
+        new DynamoDBSeeder(this, "DefaultConfigSeeder", {
+            table: configurationTable,
+            seeds: Seeds.fromInline([
+                {
+                    UserId: "shared",
+                    ConfigName: "default",
+                    IsCustom: false,
+                    Value: JSON.stringify(updatedConfig)
+                }
+            ])
+        });
+
+        const stack = cdk.Stack.of(this);
+        NagSuppressions.addResourceSuppressionsByPath(
+            stack,
+            [
+                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/ServiceRole/Resource`,
+                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/Resource`,
+            ],
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-L1",
+                    reason: "Lambda implicitly created by DynamoDBSeeder.",
+                },
+
+            ],
+        );
     }
 }
