@@ -150,7 +150,15 @@ export class VectorKnowledgeBase extends Construct {
             chunkingStrategy: chunkingStrategy,
         });
 
-        let updatedConfig = { ...props.config.inferenceConfig, knowledgeBaseId: this.knowledgeBase.knowledgeBaseId };
+        const updatedConfig = { ...props.config.inferenceConfig, knowledgeBaseId: this.knowledgeBase.knowledgeBaseId };
+        let seeds = [
+            {
+                UserId: "shared",
+                ConfigName: "default",
+                IsCustom: false,
+                Value: JSON.stringify(updatedConfig)
+            },
+        ]
 
         if (props.config.guardrailParameters !== undefined) {
 
@@ -169,26 +177,28 @@ export class VectorKnowledgeBase extends Construct {
 
             guardrail.createVersion(props.config.guardrailParameters.version);
 
-            updatedConfig.generationConfiguration = {
-                ...updatedConfig.generationConfiguration,
-                guardrailConfiguration: {
-                    ...updatedConfig.generationConfiguration.guardrailConfiguration,
-                    guardrailId: guardrail.guardrailId,
-                    guardrailVersion: guardrail.guardrailVersion
+            const configWithGuardrail = {
+                ...updatedConfig,
+                generationConfiguration: {
+                    ...updatedConfig.generationConfiguration,
+                    guardrailConfiguration: {
+                        ...updatedConfig.generationConfiguration.guardrailConfiguration,
+                        guardrailId: guardrail.guardrailId,
+                        guardrailVersion: guardrail.guardrailVersion
+                    }
                 }
             };
+            seeds.push({
+                UserId: "shared",
+                ConfigName: "defaultWithGuardrail",
+                IsCustom: false,
+                Value: JSON.stringify(configWithGuardrail)
+            });
         }
 
-        new DynamoDBSeeder(this, "DefaultConfigSeeder", {
+        new DynamoDBSeeder(this, "DefaultConfigsSeeder", {
             table: this.configTable,
-            seeds: Seeds.fromInline([
-                {
-                    UserId: "shared",
-                    ConfigName: "default",
-                    IsCustom: false,
-                    Value: JSON.stringify(updatedConfig)
-                }
-            ])
+            seeds: Seeds.fromInline(seeds),
         });
 
         const stack = cdk.Stack.of(this);

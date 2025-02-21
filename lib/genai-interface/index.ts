@@ -59,6 +59,14 @@ export class GenAIInterface extends Construct {
                 `arn:aws:bedrock:${cdk.Aws.REGION}::foundation-model/*`
             ]
         });
+        const guardrailPolicy = new iam.PolicyStatement({
+            actions: [
+                "bedrock:ApplyGuardrail",
+            ],
+            resources: [
+                "*"
+            ]
+        });
 
         const lambdaTimeout = 3;
         const sampleFunction = createLambda(this, {
@@ -81,6 +89,7 @@ export class GenAIInterface extends Construct {
         });
         sampleFunction.addToRolePolicy(bedrockPolicy);
         sampleFunction.addToRolePolicy(modelPolicy);
+        sampleFunction.addToRolePolicy(guardrailPolicy);
         props.sessionsTable.grantReadWriteData(sampleFunction);
         props.messagesTopic.grantPublish(sampleFunction);
         props.api.grantMutation(sampleFunction);
