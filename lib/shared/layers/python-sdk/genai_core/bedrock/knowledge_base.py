@@ -258,7 +258,7 @@ class FormatCitations:
         """
         formatted_citations = []
         for cit in self._citations:
-            response_part = cit.generatedResponsePart["textResponsePart"]
+            response_part = cit.generatedResponsePart.textResponsePart
             for ref in cit.retrievedReferences:
                 formatted_citations.append(
                     {
@@ -272,6 +272,31 @@ class FormatCitations:
 
 
 def include_refs_into_answer(citations, answer) -> str:
+    """Insert citation references into an answer text at specified locations.
+
+    Takes a list of citations with reference IDs and locations, and inserts them into
+    the answer text as superscript numbers. Multiple citations at the same location
+    are grouped together.
+
+    Args:
+        citations (list): List of citation dictionaries, each containing:
+            - referenceId (int): ID of the reference to cite
+            - location (int): Position in the text to insert the citation
+        answer (str): The original answer text to add citations to
+
+    Returns:
+        str: The answer text with citation references inserted as superscript numbers
+
+    Example:
+        >>> citations = [
+        ...     {"referenceId": 1, "location": 10},
+        ...     {"referenceId": 2, "location": 10},
+        ...     {"referenceId": 3, "location": 20}
+        ... ]
+        >>> answer = "This is a test answer with multiple citations."
+        >>> include_refs_into_answer(citations, answer)
+        'This is a <sup>[1][2]</sup>test answer<sup>[3]</sup> with multiple citations.'
+    """
     location_groups = {}
     for citation in citations:
         location = citation["location"]

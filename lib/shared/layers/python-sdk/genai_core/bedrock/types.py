@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from enum import Enum
-from typing import Dict, List, Optional, TypedDict, Union
+from typing import Dict, List, Optional, Union
 
 from genai_core.exceptions import InvalidReference
 from pydantic import BaseModel, field_serializer, model_validator
@@ -117,7 +117,7 @@ class InferenceConfig(BaseModel):
     stopSequences: Optional[List[str]] = None
 
 
-class KBInferenceConfig(TypedDict):
+class KBInferenceConfig(BaseModel):
     """Configuration for knowledge base inference parameters.
 
     Attributes:
@@ -140,7 +140,7 @@ class EPerformanceConfig(Enum):
     OPTIMIZED = "optimized"
 
 
-class KBPerformanceConfig(TypedDict):
+class KBPerformanceConfig(BaseModel):
     """Configuration for knowledge base performance settings.
 
     This class defines performance-related settings for knowledge base operations,
@@ -159,7 +159,7 @@ class KBPerformanceConfig(TypedDict):
     latency: EPerformanceConfig = EPerformanceConfig.STANDARD
 
 
-class KBPromptTemplate(TypedDict):
+class KBPromptTemplate(BaseModel):
     """Configuration for knowledge base prompt template for generating answers.
 
     This class defines the template used for generating answers based on content retrieved from the knowledge base.
@@ -326,7 +326,7 @@ class ERerankingMetadataSelectionMode(Enum):
     ALL = "ALL"
 
 
-class RerankingFieldName(TypedDict):
+class RerankingFieldName(BaseModel):
     """Represents a field name used in reranking configuration.
 
     Attributes:
@@ -384,7 +384,7 @@ class RerankingMetadataConfiguration(BaseModel):
     selectiveModeConfiguration: RerankingSelectiveModeConfiguration
 
 
-class RerankingModelConfiguration(TypedDict):
+class RerankingModelConfiguration(BaseModel):
     """Configuration for reranking model used to reorder knowledge base results.
 
     This class defines the configuration for a reranking model that can be used to
@@ -491,7 +491,7 @@ class KnowledgeBaseRetrievalConfiguration(BaseModel):
     rerankingConfiguration: Optional[RerankingConfiguration] = None
 
 
-class VectorSearchConfig(TypedDict):
+class VectorSearchConfig(BaseModel):
     vectorSearchConfiguration: KnowledgeBaseRetrievalConfiguration
 
 
@@ -502,6 +502,7 @@ class KnowledgeBaseInferenceConfiguration(BaseModel):
     generationConfiguration: KnowledgeBaseGenerationConfiguration
     retrievalConfiguration: VectorSearchConfig
     orchestrationConfiguration: Optional[KnowledgeBaseOrchestrationConfiguration] = None
+    name: Optional[str] = None
 
 
 # ----------------------------------------------------------------------------------- #
@@ -521,7 +522,7 @@ class EGuardrailAction(Enum):
     NONE = "NONE"
 
 
-class KBOutput(TypedDict):
+class KBOutput(BaseModel):
     """Output format for knowledge base generated answer
 
     Attributes:
@@ -571,7 +572,7 @@ class TextResponsePartElement(BaseModel):
     text: str
 
 
-class TextResponsePart(TypedDict):
+class TextResponsePart(BaseModel):
     """Represents a part of a text response in a knowledge base query result.
 
     Attributes:
