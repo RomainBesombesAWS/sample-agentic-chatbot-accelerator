@@ -502,7 +502,6 @@ class KnowledgeBaseInferenceConfiguration(BaseModel):
     generationConfiguration: KnowledgeBaseGenerationConfiguration
     retrievalConfiguration: VectorSearchConfig
     orchestrationConfiguration: Optional[KnowledgeBaseOrchestrationConfiguration] = None
-    name: Optional[str] = None
 
 
 # ----------------------------------------------------------------------------------- #

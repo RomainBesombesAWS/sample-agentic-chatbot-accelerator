@@ -14,16 +14,22 @@ import sys
 sys.path.append("lib/shared/layers/python-sdk")
 
 from genai_core.bedrock.types import KnowledgeBaseInferenceConfiguration
+from pydantic import BaseModel
 from pydantic_settings import CliApp
 
 
-def save_to_json(model: KnowledgeBaseInferenceConfiguration):
+class CliModel(BaseModel):
+    name: str
+    config: KnowledgeBaseInferenceConfiguration
+
+
+def save_to_json(model: CliModel):
     if not DESTINATION_FOLDER.exists():
         DESTINATION_FOLDER.mkdir(parents=True)
 
     with open(f"{DESTINATION_FOLDER / model.name}.json", "w") as fid:
         fid.write(
-            model.model_dump_json(
+            model.config.model_dump_json(
                 indent=2,
                 exclude_none=True,
             )
@@ -38,5 +44,5 @@ if __name__ == "__main__":
 
     The configuration is saved to the DESTINATION_FOLDER path with the configuration name as filename
     """
-    MODEL = CliApp.run(KnowledgeBaseInferenceConfiguration)
+    MODEL = CliApp.run(CliModel)
     save_to_json(MODEL)
