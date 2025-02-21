@@ -82,6 +82,31 @@ interface ChunkingStrategyProps {
     semanticChunkingProps?: SemanticChunkingProps;
 }
 
+interface TextInferenceConfiguration {
+    maxTokens: number;
+    temperature: number;
+    topP: number;
+}
+
+interface GuardrailConfiguration {
+    guardrailId: string,
+    guardrailVersion: string,
+}
+interface InferenceConfiguration {
+    textInferenceConfig: TextInferenceConfiguration;
+}
+interface GenerationConfiguration {
+    inferenceConfig: InferenceConfiguration;
+    guardrailConfiguration?: GuardrailConfiguration | null;
+}
+
+interface VectorSearchConfiguration {
+    numberOfResults: number;
+}
+
+interface RetrievalConfiguration {
+    vectorSearchConfiguration: VectorSearchConfiguration;
+}
 /**
  * Configuration interface for the CDK deployment
  * @property prefix - Prefix string used for CDK deployment resources
@@ -93,6 +118,19 @@ interface ChunkingStrategyProps {
  * @property dataProcessing.extractedTextPrefix - Prefix for extracted text location
  * @property dataProcessing.languageCode - Language code for text processing
  * @property chunkingStrategy - Configuration for text chunking strategy
+ * @property embeddingModel - Configuration for the embedding model
+ * @property embeddingModel.modelId - ID of the embedding model to use
+ * @property embeddingModel.vectorDimension - Dimension of the embedding vectors
+ * @property inferenceConfig - Configuration for inference
+ * @property inferenceConfig.knowledgeBaseId - ID of the knowledge base
+ * @property inferenceConfig.modelArn - ARN of the model to use
+ * @property inferenceConfig.generationConfiguration - Configuration for text generation
+ * @property inferenceConfig.retrievalConfiguration - Configuration for retrieval
+ * @property inferenceConfig.name - Optional name for the inference configuration
+ * @property guardrailParameters - Optional parameters for guardrails
+ * @property guardrailParameters.version - name of guardrail version
+ * @property guardrailParameters.relevanceThreshold - Threshold for relevance scoring
+ * @property guardrailParameters.groundingThreshold - Threshold for grounding
  */
 export interface SystemConfig {
     prefix: string;
@@ -113,5 +151,19 @@ export interface SystemConfig {
     embeddingModel: {
         modelId: string;
         vectorDimension: number;
+    }
+
+    inferenceConfig: {
+        knowledgeBaseId: string,
+        modelArn: string,
+        generationConfiguration: GenerationConfiguration,
+        retrievalConfiguration: RetrievalConfiguration,
+        name?: string | null
+    }
+
+    guardrailParameters?: {
+        version: string;
+        relevanceThreshold: number;
+        groundingThreshold: number;
     }
 }

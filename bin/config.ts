@@ -32,6 +32,30 @@ export function getConfig(): SystemConfig {
         embeddingModel: {
             modelId: "amazon.titan-embed-text-v2:0",
             vectorDimension: 1024,
+        },
+        inferenceConfig: {
+            knowledgeBaseId: "XXX",  // to be replaced at construct time
+            modelArn: "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0",
+            generationConfiguration: {
+                inferenceConfig: {
+                    textInferenceConfig:
+                    {
+                        maxTokens: 1500,
+                        temperature: 0.2,
+                        topP: 0.999,
+                    }
+                }
+            },
+            retrievalConfiguration: {
+                vectorSearchConfiguration: { numberOfResults: 10 }
+            },
+            name: "default"
+        },
+
+        guardrailParameters: {
+            version: "default",
+            groundingThreshold: 0.7,
+            relevanceThreshold: 0.7,
         }
     };
 }
