@@ -36,12 +36,7 @@ from genai_core.bedrock.types import (
     EGuardrailAction,
     ERole,
     EStreamEvent,
-)
-from genai_core.bedrock.types import InferenceConfig as KBInferenceConfig
-from genai_core.bedrock.types import (
-    KnowledgeBaseGenerationConfiguration,
     KnowledgeBaseInferenceConfiguration,
-    KnowledgeBaseRetrievalConfiguration,
     Token,
 )
 from genai_core.data.dynamo import ChatHistoryHandler
@@ -77,37 +72,18 @@ GRAPHQL_ENDPOINT = os.environ.get("GRAPHQL_ENDPOINT", "undefined")
 # ------------------------------------------------------------------- #
 
 
-class InferenceConfiguration(BaseModel):
-    """Parameters to be used to call the LLM
-
-    Attributes:
-        modelId (str): the identifier of the Bedrock model to use
-        temperature (float): the value to be used for inference (default to 1.0)
-        maxTokens (int): maximum number of tokens in the response (default to 2000)
-    """
-
-    modelId: str
-    temperature: float = 1.0
-    maxTokens: int = 2000
-    knowledgeBaseId: str = KNOWLEDGE_BASE_ID
-
-    @field_serializer("temperature")
-    def serialize_temperature(self, temperature: float) -> str:
-        return f"{temperature:.2f}"
-
-
 class CallArguments(BaseModel):
     """Arguments for making a call to the LLM
 
     Attributes:
         sessionId (str): Unique identifier for the conversation session
         text (Optional[str]): The input text to be processed by the LLM, if any
-        inferenceConfig (Optional[InferenceConfiguration]): Configuration parameters for model inference
+        inferenceConfig (Optional[str]): JSON string containing configuration parameters for model inference
     """
 
     sessionId: str
     text: Optional[str] = None
-    inferenceConfig: Optional[InferenceConfiguration] = None
+    inferenceConfig: Optional[str] = None
 
 
 class InputModel(BaseModel):
@@ -278,33 +254,10 @@ def handle_run(record: InputModel) -> None:
     else:
         logger.info(f"Session {record.data.sessionId} has not history yet.")
 
-    gen_config = KnowledgeBaseGenerationConfiguration(
-        inferenceConfig={
-            "textInferenceConfig": KBInferenceConfig(
-                maxTokens=record.data.inferenceConfig.maxTokens,
-                temperature=record.data.inferenceConfig.temperature,
-            )
-        }
-    )
-    logger.info(
-        f"Generation configuration: {gen_config.model_dump(mode="json", exclude_none=True)}"
-    )
-    retrieval_config = KnowledgeBaseRetrievalConfiguration(
-        numberOfResults=5,  # todo remove hardcoded
-    )
-    logger.info(
-        f"Retrieval configuration: {retrieval_config.model_dump(mode="json", exclude_none=True)}"
-    )
-    logger.info(
-        f"Model ARN: arn:aws:bedrock:{BEDROCK_REGION}:{ACCOUNT_ID}:foundation-model/{record.data.inferenceConfig.modelId} "
-    )
+    loaded_cfg = json.loads(record.data.inferenceConfig)
+    logger.info(loaded_cfg)
 
-    config = KnowledgeBaseInferenceConfiguration(
-        modelArn=f"arn:aws:bedrock:{BEDROCK_REGION}::foundation-model/{record.data.inferenceConfig.modelId}",
-        knowledgeBaseId=record.data.inferenceConfig.knowledgeBaseId,
-        generationConfiguration=gen_config,
-        retrievalConfiguration={"vectorSearchConfiguration": retrieval_config},
-    )
+    config = KnowledgeBaseInferenceConfiguration(**loaded_cfg)
     logger.info(
         f"Retrieve and generate configuration: {config.model_dump(mode="json", exclude_none=True)}"
     )
@@ -419,7 +372,10 @@ def record_handler(record: SQSRecord) -> None:
                     },
                 }
             )
-    except LogosException as err:
+    except (
+        LogosException,
+        Exception,
+    ) as err:  # TODO remove generic Exception after code refactoring
         logger.exception(err)
         send_to_client(
             {

@@ -4,12 +4,13 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
-import { generateClient } from 'aws-amplify/api';
+import { generateClient } from "aws-amplify/api";
 import {
-    Button,
     SpaceBetween,
+    Select,
+    FormField,
 } from "@cloudscape-design/components";
-import PromptInput from '@cloudscape-design/components/prompt-input';
+import PromptInput from "@cloudscape-design/components/prompt-input";
 import {
     Dispatch,
     SetStateAction,
@@ -23,8 +24,8 @@ import { ReadyState } from "react-use-websocket";
 import { Utils } from "../../common/utils";
 import { receiveMessages } from "../../graphql/subscriptions";
 import { sendQuery } from "../../graphql/mutations";
+import { listConfigurations } from "../../graphql/queries";
 
-import ConfigDialog from "./config-dialog";
 import {
     ChatBotAction,
     ChatBotConfiguration,
@@ -35,57 +36,33 @@ import {
     ChatBotRunRequest,
     ChatInputState,
     LLMToken,
+    InferenceConfiguration,
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
+/**
+ * Interface representing the props for the ChatInputPanel component
+ *
+ * @interface ChatInputPanelProps
+ * @property {boolean} running - Flag indicating if the chat is currently processing a request
+ * @property {Dispatch<SetStateAction<boolean>>} setRunning - Function to update the running state
+ * @property {Object} session - Object containing session information
+ * @property {string} session.id - Unique identifier for the chat session
+ * @property {boolean} session.loading - Flag indicating if the session is loading
+ * @property {ChatBotHistoryItem[]} messageHistory - Array containing the chat conversation history
+ * @property {Function} setMessageHistory - Function to update the message history
+ * @property {ChatBotConfiguration} configuration - Configuration settings for the chatbot
+ * @property {Dispatch<SetStateAction<ChatBotConfiguration>>} setConfiguration - Function to update the configuration
+ * @property {Function} [setInitErrorMessage] - Optional function to set initialization error messages
+ */
 export interface ChatInputPanelProps {
-    /**
-     * Indicates whether the chat is currently processing a request.
-     * @type {boolean}
-     */
     running: boolean;
-
-    /**
-     * Function to update the running state.
-     * @type {Dispatch<SetStateAction<boolean>>}
-     */
     setRunning: Dispatch<SetStateAction<boolean>>;
-
-    /**
-     * Object containing session information.
-     * @property {string} id - Unique identifier for the current session.
-     * @property {boolean} loading - Indicates if the session is in a loading state.
-     */
     session: { id: string; loading: boolean };
-
-    /**
-     * Array of chat history items, representing the conversation.
-     * @type {ChatBotHistoryItem[]}
-     */
     messageHistory: ChatBotHistoryItem[];
-
-    /**
-     * Function to update the message history.
-     * @param {ChatBotHistoryItem[]} history - The new message history array.
-     */
     setMessageHistory: (history: ChatBotHistoryItem[]) => void;
-
-    /**
-     * Configuration object for the chatbot.
-     * @type {ChatBotConfiguration}
-     */
     configuration: ChatBotConfiguration;
-
-    /**
-     * Function to update the chatbot configuration.
-     * @type {Dispatch<SetStateAction<ChatBotConfiguration>>}
-     */
     setConfiguration: Dispatch<SetStateAction<ChatBotConfiguration>>;
-
-    /**
-     * Optional function to set an error message during initialization.
-     * @param {string} [error] - The error message to set.
-     */
     setInitErrorMessage?: (error?: string) => void;
 }
 
@@ -124,10 +101,13 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     const [state, setState] = useState<ChatInputState>({
         value: "",
     });
-    const [configDialogVisible, setConfigDialogVisible] = useState(false);
     const [readyState, setReadyState] = useState<ReadyState>(
         ReadyState.UNINSTANTIATED
     );
+    const [options, setOptions] = useState<InferenceConfiguration[]>([]);
+    const [selectedConfig, setSelectedConfig] =
+        useState<InferenceConfiguration | null>(null);
+
     const messageHistoryRef = useRef<ChatBotHistoryItem[]>([]);
 
     const client = generateClient();
@@ -148,45 +128,48 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             const messageTokens: { [key: string]: LLMToken[] } = {};
             setReadyState(ReadyState.CONNECTING);
 
-            const sub = await client.graphql(
-                {
+            const sub = await client
+                .graphql({
                     query: receiveMessages,
                     variables: {
                         sessionId: props.session.id,
                     },
                     authMode: "userPool",
-                }
-            ).subscribe({
-                next: (message) => {
-                    const data = message.data!.receiveMessages?.data;
-                    if (data !== undefined && data !== null) {
-                        const response: ChatBotMessageResponse =
-                            JSON.parse(data);
-                        console.log("message data: ", response.data);
-                        if (response.action === ChatBotAction.Heartbeat) {
-                            console.log("Heartbeat pong!");
-                            return;
-                        }
+                })
+                .subscribe({
+                    next: (message) => {
+                        const data = message.data!.receiveMessages?.data;
+                        if (data !== undefined && data !== null) {
+                            const response: ChatBotMessageResponse =
+                                JSON.parse(data);
+                            console.log("message data: ", response.data);
+                            if (response.action === ChatBotAction.Heartbeat) {
+                                console.log("Heartbeat pong!");
+                                return;
+                            }
 
-                        updateMessageHistoryRef(
-                            props.session.id,
-                            messageHistoryRef.current,
-                            response,
-                            messageTokens,
-                        );
+                            updateMessageHistoryRef(
+                                props.session.id,
+                                messageHistoryRef.current,
+                                response,
+                                messageTokens
+                            );
 
-                        if (
-                            response.action === ChatBotAction.FinalResponse ||
-                            response.action === ChatBotAction.Error
-                        ) {
-                            console.log("Final message received");
-                            props.setRunning(false);
+                            if (
+                                response.action ===
+                                    ChatBotAction.FinalResponse ||
+                                response.action === ChatBotAction.Error
+                            ) {
+                                console.log("Final message received");
+                                props.setRunning(false);
+                            }
+                            props.setMessageHistory([
+                                ...messageHistoryRef.current,
+                            ]);
                         }
-                        props.setMessageHistory([...messageHistoryRef.current]);
-                    }
-                },
-                error: (error) => console.warn(error),
-            });
+                    },
+                    error: (error) => console.warn(error),
+                });
             return sub;
         }
 
@@ -286,11 +269,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             data: {
                 text: value,
                 sessionId: props.session.id,
-                inferenceConfig: {
-                    modelId: props.configuration.modelId,
-                    maxTokens: props.configuration.maxTokens,
-                    temperature: props.configuration.temperature,
-                },
+                inferenceConfig: selectedConfig?.value,
             },
         };
         console.log(request);
@@ -332,13 +311,30 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         }
     };
 
-    // const connectionStatus = {
-    //     [ReadyState.CONNECTING]: "Connecting",
-    //     [ReadyState.OPEN]: "Open",
-    //     [ReadyState.CLOSING]: "Closing",
-    //     [ReadyState.CLOSED]: "Closed",
-    //     [ReadyState.UNINSTANTIATED]: "Uninstantiated",
-    // }[readyState];
+    const fetchConfigurations = async () => {
+        try {
+            const response = await client.graphql({
+                query: listConfigurations,
+            });
+            return response.data.listConfigurations;
+        } catch (error) {
+            console.error("Error fetching configurations:", error);
+            return [];
+        }
+    };
+
+    useEffect(() => {
+        const loadOptions = async () => {
+            const configurations = await fetchConfigurations();
+            setOptions(
+                configurations.map((config) => ({
+                    label: config.id,
+                    value: config.value,
+                }))
+            );
+        };
+        loadOptions();
+    }, []);
 
     return (
         <SpaceBetween direction="vertical" size="l">
@@ -348,7 +344,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 onChange={({ detail }) => {
                     setState((state) => ({
                         ...state,
-                        value: detail.value
+                        value: detail.value,
                     }));
                 }}
                 spellcheck={true}
@@ -358,37 +354,30 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 value={state.value}
                 actionButtonIconName="send"
                 placeholder={"Ask a question"}
-                ariaLabel={props.running ?  'Prompt input - suppressed' : 'Prompt input'}
-                actionButtonAriaLabel={props.running ? 'Send message button - suppressed' : 'Send message'}
+                ariaLabel={
+                    props.running ? "Prompt input - suppressed" : "Prompt input"
+                }
+                actionButtonAriaLabel={
+                    props.running
+                        ? "Send message button - suppressed"
+                        : "Send message"
+                }
             />
             {/* <div className={styles.input_controls}> */}
             <SpaceBetween direction="vertical" size="s" alignItems="end">
-                {/* <StatusIndicator
-                    type={
-                        readyState === ReadyState.OPEN
-                        ? "success"
-                        : readyState === ReadyState.CONNECTING ||
-                        readyState === ReadyState.UNINSTANTIATED
-                        ? "in-progress"
-                        : "error"
+                <FormField label="Configuration" description="Select the KB inference configuration for this thread">
+                    <Select
+                        selectedOption={selectedConfig}
+                        onChange={({ detail }) =>
+                            setSelectedConfig(
+                                detail.selectedOption as InferenceConfiguration
+                            )
                         }
-                        >
-                        {readyState === ReadyState.OPEN
-                        ? "Connesso"
-                        : connectionStatus}
-                        </StatusIndicator> */}
-                    <ConfigDialog
-                        sessionId={props.session.id}
-                        visible={configDialogVisible}
-                        setVisible={setConfigDialogVisible}
-                        configuration={props.configuration}
-                        setConfiguration={props.setConfiguration}
+                        options={options}
+                        loadingText="Loading configurations..."
+                        data-testid="configuration-select"
                     />
-                    <Button
-                        iconName="settings"
-                        variant="icon"
-                        onClick={() => setConfigDialogVisible(true)}
-                    />
+                </FormField>
             </SpaceBetween>
         </SpaceBetween>
     );

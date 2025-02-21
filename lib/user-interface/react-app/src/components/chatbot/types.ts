@@ -24,6 +24,12 @@ export interface ChatBotConfiguration {
     temperature: number;
     modelId: string;
 }
+
+export interface InferenceConfiguration {
+    label: string;
+    value: string;
+}
+
 export interface LLMToken {
     sequenceNumber: number;
     runId?: string;
@@ -72,6 +78,6 @@ export interface ChatBotRunRequest {
     data: {
         sessionId: string;
         text: string;
-        inferenceConfig?: Record<string, string | boolean | number>;
+        inferenceConfig?: string;
     };
 }
