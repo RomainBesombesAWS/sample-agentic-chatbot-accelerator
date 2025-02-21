@@ -37,21 +37,21 @@ interface VectorKnowledgeBaseProps {
 
 export class VectorKnowledgeBase extends Construct {
     public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
-    public readonly byConfigNameIndex: string = "byConfigName";
+    public readonly configTable: dynamodb.Table;
 
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
 
         const prefix = generatePrefix(this, props.config.prefix);
 
-        const configurationTable = new dynamodb.Table(this, "InferenceConfigurationTable", {
+        this.configTable = new dynamodb.Table(this, "InferenceConfigurationTable", {
             tableName: `${prefix}-configurationTable`,
             partitionKey: {
-                name: "UserId",
+                name: "ConfigName",
                 type: dynamodb.AttributeType.STRING,
             },
             sortKey: {
-                name: "ConfigName",
+                name: "UserId",
                 type: dynamodb.AttributeType.STRING,
             },
             billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -59,10 +59,10 @@ export class VectorKnowledgeBase extends Construct {
             removalPolicy: cdk.RemovalPolicy.DESTROY,
             pointInTimeRecovery: true,
         });
-        configurationTable.addGlobalSecondaryIndex({
-            indexName: this.byConfigNameIndex,
+        this.configTable.addGlobalSecondaryIndex({
+            indexName: "byUserId",
             partitionKey: {
-                name: "ConfigName",
+                name: "UserId",
                 type: dynamodb.AttributeType.STRING
             }
         });
@@ -180,7 +180,7 @@ export class VectorKnowledgeBase extends Construct {
         }
 
         new DynamoDBSeeder(this, "DefaultConfigSeeder", {
-            table: configurationTable,
+            table: this.configTable,
             seeds: Seeds.fromInline([
                 {
                     UserId: "shared",

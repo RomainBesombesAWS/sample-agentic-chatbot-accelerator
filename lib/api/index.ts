@@ -29,6 +29,7 @@ export interface ChatbotApiProps {
     readonly config: SystemConfig;
     readonly userPool: cognito.UserPool;
     readonly dataBucket: s3.Bucket;
+    readonly configTable: dynamodb.Table;
 }
 
 /**

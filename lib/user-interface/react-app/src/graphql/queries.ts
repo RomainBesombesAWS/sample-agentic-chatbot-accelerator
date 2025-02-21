@@ -51,3 +51,15 @@ export const getPresignedUrl = /* GraphQL */ `query GetPresignedUrl($s3Uri: Stri
   APITypes.GetPresignedUrlQueryVariables,
   APITypes.GetPresignedUrlQuery
 >;
+export const listConfigurations = /* GraphQL */ `query ListConfigurations {
+  listConfigurations {
+    id
+    isCustom
+    value
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListConfigurationsQueryVariables,
+  APITypes.ListConfigurationsQuery
+>;

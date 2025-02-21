@@ -325,6 +325,7 @@ def handle_run(record: InputModel) -> None:
             appsync_client,
         )
     )
+    logger.info(f"Guardrail effect: {guardrails}")
 
     citations_formatted = FormatCitations(citations)
     references = citations_formatted.get_references()

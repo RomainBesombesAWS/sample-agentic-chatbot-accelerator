@@ -5,13 +5,11 @@
 # ---------------------------------------------------------------------------- #
 
 import json
-from functools import wraps
 
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from genai_core.api_helper import sessions as session_helper
 from genai_core.api_helper.auth import fetch_user_id
-from genai_core.exceptions import UserNotFoundException
 
 tracer = Tracer()
 router = Router()
@@ -45,7 +43,6 @@ def get_session(user_id: str, id: str):
         return None
 
     history = []
-    # TODO update the following depending on the history's content
     for item in session.get("History"):
         if item.get("render", False) is False:
             continue

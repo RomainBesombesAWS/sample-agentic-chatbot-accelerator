@@ -1,5 +1,5 @@
 import * as cdk from "aws-cdk-lib";
-import { Construct, IConstruct } from "constructs";
+import { Construct } from "constructs";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import { Shared } from "./shared";
 import { NagSuppressions } from "cdk-nag";
@@ -13,7 +13,6 @@ import { UserInterface } from "./user-interface";
 import { generatePrefix } from "./shared/utils";
 import { DataProcessing } from "./data-processing";
 import { VectorKnowledgeBase } from "./knowledge-base"
-import { config } from "process";
 
 export interface LogosProps extends cdk.StackProps {
     readonly config: SystemConfig;
@@ -64,6 +63,7 @@ export class LogosStack extends cdk.Stack {
             config: props.config,
             userPool: auth.userPool,
             dataBucket: pipeline.dataBucket,
+            configTable: knowledgeBase.configTable,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {

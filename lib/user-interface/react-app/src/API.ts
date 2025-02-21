@@ -30,6 +30,13 @@ export type SessionHistoryItem = {
   references?: string | null,
 };
 
+export type Configuration = {
+  __typename: "Configuration",
+  id: string,
+  isCustom: boolean,
+  value: string,
+};
+
 export type SendQueryMutationVariables = {
   data?: string | null,
 };
@@ -120,6 +127,18 @@ export type GetPresignedUrlQueryVariables = {
 
 export type GetPresignedUrlQuery = {
   getPresignedUrl?: string | null,
+};
+
+export type ListConfigurationsQueryVariables = {
+};
+
+export type ListConfigurationsQuery = {
+  listConfigurations:  Array< {
+    __typename: "Configuration",
+    id: string,
+    isCustom: boolean,
+    value: string,
+  } >,
 };
 
 export type ReceiveMessagesSubscriptionVariables = {

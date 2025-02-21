@@ -30,6 +30,7 @@ export interface HttpApiBackendProps {
     readonly byUserIdIndex: string;
     readonly api: appsync.GraphqlApi;
     readonly dataBucket: s3.Bucket;
+    readonly configTable: dynamodb.Table;
 }
 
 /**
@@ -61,6 +62,7 @@ export class HttpApiBackend extends Construct {
                 ...props.shared.defaultEnvironmentVariables,
                 SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
+                CONFIGURATION_TABLE_NAME: props.configTable.tableName,
             },
             runtime: props.shared.pythonRuntime,
             timeout: cdk.Duration.minutes(2),
@@ -69,12 +71,7 @@ export class HttpApiBackend extends Construct {
 
         props.dataBucket.grantRead(lambdaResolver);
         props.sessionsTable.grantReadWriteData(lambdaResolver);
-        lambdaResolver.addToRolePolicy(
-            new iam.PolicyStatement({
-                actions: ["bedrock:ListFoundationModels"],
-                resources: ["*"],
-            })
-        );
+        props.configTable.grantReadData(lambdaResolver);
 
         const schema = parse(
             readFileSync("lib/api/schema/schema.graphql", "utf8")

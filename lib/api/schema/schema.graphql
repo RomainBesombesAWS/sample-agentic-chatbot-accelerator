@@ -17,6 +17,12 @@ type Session @aws_cognito_user_pools {
     history: [SessionHistoryItem]
 }
 
+type Configuration @aws_cognito_user_pools {
+    id: String!
+    isCustom: Boolean!
+    value: String!
+}
+
 type Model @aws_cognito_user_pools {
     name: String!
     provider: String!
@@ -47,6 +53,8 @@ type Query {
     listSessions: [Session!]! @aws_cognito_user_pools
     getSession(id: String!): Session @aws_cognito_user_pools
     getPresignedUrl(s3Uri: String!, pageNumber: Int): String @aws_cognito_user_pools
+    # Configurations
+    listConfigurations: [Configuration!]! @aws_cognito_user_pools
 }
 
 schema {

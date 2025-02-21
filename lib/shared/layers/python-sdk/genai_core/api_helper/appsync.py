@@ -133,7 +133,7 @@ class AppSyncClient:
                 ) as response:
                     response.raise_for_status()
                     data = await response.json()
-                    self._logger.info(data)
+                    self._logger.debug(data)
 
         except asyncio.TimeoutError:
             self._logger.error("The request timed out")
