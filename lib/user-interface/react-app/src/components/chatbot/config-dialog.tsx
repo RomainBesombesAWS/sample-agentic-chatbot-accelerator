@@ -4,97 +4,99 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
-import React from "react";
+import { generateClient } from "aws-amplify/api";
+import { useState, useEffect } from "react";
 import {
+    Alert,
     Box,
     Button,
-    Form,
-    FormField,
+    Container,
+    FileUpload,
+    FileUploadProps,
     Input,
     Modal,
-    Select,
-    SelectProps,
     SpaceBetween,
 } from "@cloudscape-design/components";
-import { Dispatch } from "react";
-import { ChatBotConfiguration } from "./types";
-import { useForm } from "../../common/hooks/use-form";
-import { StorageHelper } from "../../common/helpers/storage-helper";
 
-export interface ConfigDialogProps {
-    sessionId: string;
-    visible: boolean;
-    setVisible: (visible: boolean) => void;
-    configuration: ChatBotConfiguration;
-    setConfiguration: Dispatch<React.SetStateAction<ChatBotConfiguration>>;
+import { createConfiguration as createConfigurationMut } from "../../graphql/mutations";
+
+export interface ConfigurationManagerProps {
+    visible: boolean
+    setVisible: (visible: boolean) => void
 }
 
-interface ChatConfigDialogData {
-    maxTokens: number;
-    temperature: number;
-    modelId: string;
-}
+export default function ConfigurationManager(props: ConfigurationManagerProps) {
+    const [configName, setConfigName] = useState<string>("");
+    const [configData, setConfigData] = useState<string | null>(null);
+    const [file, setFile] = useState<File | null>(null);
+    const [error, setError] = useState("");
 
-/**
- * ConfigDialog Component
- *
- * This component renders a modal dialog for configuring chatbot settings.
- * It uses the useForm hook for form state management and validation.
- *
- * @param props {ConfigDialogProps} - The component's props
- * @returns {JSX.Element} A Modal component containing the configuration form
- */
-export default function ConfigDialog(props: ConfigDialogProps) {
-    const { data, onChange, errors, validate } = useForm<ChatConfigDialogData>({
-        initialValue: () => {
-            const retValue = {
-                maxTokens: props.configuration.maxTokens,
-                temperature: props.configuration.temperature,
-                modelId: props.configuration.modelId,
+    const client = generateClient();
+
+    useEffect(() => {
+        if (props.visible) {
+            setConfigName("");
+            setConfigData(null);
+            setFile(null);
+            setError("");
+        }
+    }, [props.visible]);
+
+    const handleFileUpload: FileUploadProps['onChange'] = ({ detail}) => {
+        setError("");
+        const [file] = detail.value;
+
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const jsonData = JSON.parse(e.target?.result as string);
+                    const jsonString = JSON.stringify(jsonData, null)
+                    setConfigData(jsonString);
+                    setFile(file);
+                } catch (err) {
+                    setError("Invalid JSON file format");
+                    setFile(null);
+                }
             };
-            return retValue;
-        },
-        validate: (form) => {
-            const errors: Record<string, string | string[]> = {};
+            reader.readAsText(file);
+        }
+    };
 
-            if (form.temperature < 0 || form.temperature > 1.0) {
-                errors.temperature = "Temperature must be between 0 and 1.0";
+    const addConfiguration = async () => {
+        if (!configName || !configData) return;
+
+        let mutationSuccessful = false;
+
+        try {
+            const response = await client.graphql({
+                query: createConfigurationMut,
+                variables: {
+                    configName: configName,
+                    configValue: configData,
+                },
+            });
+            mutationSuccessful = response.data.createConfiguration;
+
+            if (!mutationSuccessful) {
+                setError("Configuration is not valid");
             }
-            if (form.maxTokens < 0 || form.temperature > 4000) {
-                errors.temperature = "Temperature must be between 0 and 4000";
-            }
 
-            return errors;
-        },
-    });
-    const [selectedOption, setSelectedOption] =
-        React.useState<SelectProps.Option>({
-            label: props.configuration.modelId,
-            value: props.configuration.modelId,
-        });
-
-    const saveConfig = () => {
-        if (!validate()) return;
-
-        props.setConfiguration({
-            temperature: data.temperature,
-            modelId: data.modelId,
-            maxTokens: data.maxTokens,
-        });
-
-        props.setVisible(false);
+        } catch (err) {
+            console.error("Mutation error:", err);
+        }
+        if (mutationSuccessful) {
+            props.setVisible(false);
+        }
     };
 
     const cancelChanges = () => {
-        onChange({
-            ...props.configuration,
-            temperature: props.configuration.temperature,
-            maxTokens: props.configuration.maxTokens,
-            modelId: props.configuration.modelId,
-        });
-
+        setConfigName("");
+        setConfigData(null);
+        setFile(null);
         props.setVisible(false);
     };
+
 
     return (
         <Modal
@@ -110,104 +112,57 @@ export default function ConfigDialog(props: ConfigDialogProps) {
                         <Button variant="link" onClick={cancelChanges}>
                             Cancel
                         </Button>
-                        <Button variant="primary" onClick={saveConfig}>
-                            Save changes
+                        <Button
+                            variant="primary"
+                            onClick={addConfiguration}
+                            disabled={!configName || !configData}
+                        >
+                            Save configuration
                         </Button>
                     </SpaceBetween>
                 </Box>
             }
             header="Configuration"
-        >
-            <Form>
-                <SpaceBetween size="m">
-                    <FormField label="Session Id">{props.sessionId}</FormField>
-                    <FormField
-                        label="Max Tokens"
-                        errorText={errors.maxTokens}
-                        description="This is the maximum number of tokens that the LLM generates. The higher the number, the longer the response. This is strictly related to the target model."
-                    >
-                        <Input
-                            type="number"
-                            step={100}
-                            value={data.maxTokens.toString()}
-                            onChange={({ detail: { value } }) => {
-                                StorageHelper.setMaxTokens(value);
-                                onChange({ maxTokens: parseInt(value) });
-                            }}
-                        />
-                    </FormField>
-                    <FormField
-                        label="Temperature"
-                        errorText={errors.temperature}
-                        description="The amount of randomness injected into the response. Use a value closer to 0 for consistent results, and a value closer to 1 for increased creativity."
-                    >
-                        <Input
-                            type="number"
-                            step={0.05}
-                            value={data.temperature.toFixed(2)}
-                            onChange={({ detail: { value } }) => {
-                                let floatVal = parseFloat(value);
-                                floatVal = Math.min(
-                                    1.0,
-                                    Math.max(0.0, floatVal)
-                                );
-                                StorageHelper.setTemperature(value);
 
-                                onChange({ temperature: floatVal });
-                            }}
-                        />
-                    </FormField>
-                    <FormField
-                        label="Model"
-                        description="Identifier of LLM model."
-                    >
-                        <Select
-                            selectedOption={selectedOption}
-                            onChange={({ detail }) => {
-                                setSelectedOption(detail.selectedOption);
-                                data.modelId = detail.selectedOption.value!;
-                                if (detail.selectedOption?.value) {
-                                    StorageHelper.setSelectedLLM(
-                                        detail.selectedOption.value!
-                                    );
-                                }
-                            }}
-                            options={[
-                                {
-                                    label: "Anthropic Models",
-                                    options: [
-                                        {
-                                            label: "Claude Haiku 3",
-                                            value: "anthropic.claude-3-haiku-20240307-v1:0",
-                                        },
-                                        {
-                                            label: "Claude Sonnet 3",
-                                            value: "anthropic.claude-3-sonnet-20240229-v1:0",
-                                        },
-                                    ],
-                                },
-                                {
-                                    label: "Amazon Models",
-                                    options: [
-                                        {
-                                            label: "Nova Micro",
-                                            value: "amazon.nova-micro-v1:0",
-                                        },
-                                        {
-                                            label: "Nova Lite",
-                                            value: "amazon.nova-lite-v1:0",
-                                        },
-                                        {
-                                            label: "Nova Pro",
-                                            value: "amazon.nova-pro-v1:0",
-                                        },
-                                    ],
-                                },
-                            ]}
-                        ></Select>
-                    </FormField>
+        >
+            <Container header="Configuration Manager">
+                <SpaceBetween size="m">
+                    <Input
+                        ariaLabel="Configuration Name"
+                        value={configName}
+                        onChange={({ detail }) => setConfigName(detail.value)}
+                        placeholder="Enter configuration name"
+                    />
+
+                    <FileUpload
+                        onChange={handleFileUpload}
+                        value={file ? [file] : []}
+                        i18nStrings={{
+                            uploadButtonText: (e) =>
+                                e ? "Choose files" : "Choose file",
+                            dropzoneText: (e) =>
+                                e ? "Drop files to upload" : "Drop file to upload",
+                            removeFileAriaLabel: (e) => `Remove file ${e + 1}`,
+                            limitShowFewer: "Show fewer files",
+                            limitShowMore: "Show more files",
+                            errorIconAriaLabel: "Error",
+                            warningIconAriaLabel: "Warning",
+                        }}
+                        accept=".json"
+                        constraintText="Only JSON files accepted"
+                        errorText={error}
+                        showFileLastModified
+                        showFileSize
+                        showFileThumbnail
+                    />
+
+                    {error && (
+                        <Alert type="error" header="Upload Error">
+                            {error}
+                        </Alert>
+                    )}
                 </SpaceBetween>
-            </Form>
+            </Container>
         </Modal>
     );
 }

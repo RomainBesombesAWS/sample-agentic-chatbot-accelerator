@@ -19,6 +19,8 @@ import {
     Select,
     FormField,
 } from "@cloudscape-design/components";
+import CodeView from "@cloudscape-design/code-view/code-view";
+import JsonHighlightRules from "@cloudscape-design/code-view/highlight/json";
 import { useCollection } from "@cloudscape-design/collection-hooks";
 import { useState, useEffect, useContext, useCallback } from "react";
 import { AppContext } from "../../common/app-context";
@@ -28,8 +30,8 @@ import { listConfigurations as listConfigurationsQuery } from "../../graphql/que
 
 import { deleteConfiguration as deleteConfigurationMut } from "../../graphql/mutations";
 
-import CodeView from "@cloudscape-design/code-view/code-view";
-import JsonHighlightRules from "@cloudscape-design/code-view/highlight/json";
+
+import ConfigurationManager from "./config-dialog";
 
 export interface ConfigurationsProps {
     readonly toolsOpen: boolean;
@@ -56,6 +58,7 @@ export default function Configurations(props: ConfigurationsProps) {
     });
 
     const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
+    const [configDialogVisible, setConfigDialogVisible] = useState(false);
 
     const apiClient = generateClient();
 
@@ -121,7 +124,7 @@ export default function Configurations(props: ConfigurationsProps) {
             await listConfigurations();
             setIsLoading(false);
         })();
-    }, [appContext, listConfigurations, props.toolsOpen]);
+    }, [appContext, listConfigurations, props.toolsOpen, configDialogVisible]);
 
     const deleteSelectedConfigurations = async () => {
         if (!appContext) return;
@@ -139,8 +142,6 @@ export default function Configurations(props: ConfigurationsProps) {
         setIsLoading(false);
         setShowModalDelete(false);
     };
-
-    const todoAdd = async () => {};
 
     return (
         <>
@@ -275,11 +276,15 @@ export default function Configurations(props: ConfigurationsProps) {
                                 size="m"
                                 alignItems="center"
                             >
+                                <ConfigurationManager
+                                    visible={configDialogVisible}
+                                    setVisible={setConfigDialogVisible}
+                                />
                                 <Button
                                     iconAlt="Add config"
                                     iconName="add-plus"
                                     variant="inline-link"
-                                    onClick={() => todoAdd()}
+                                    onClick={() => setConfigDialogVisible(true)}
                                 >
                                     New configuration
                                 </Button>
