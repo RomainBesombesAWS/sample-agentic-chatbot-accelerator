@@ -26,6 +26,9 @@ import { Configuration } from "../../API";
 import { Utils } from "../../common/utils";
 import { listConfigurations as listConfigurationsQuery } from "../../graphql/queries";
 
+import CodeView from "@cloudscape-design/code-view/code-view";
+import JsonHighlightRules from "@cloudscape-design/code-view/highlight/json";
+
 export interface ConfigurationsProps {
     readonly toolsOpen: boolean;
 }
@@ -40,6 +43,15 @@ export default function Configurations(props: ConfigurationsProps) {
         undefined
     );
     const [showModalDelete, setShowModalDelete] = useState(false);
+    const [showModalView, setShowModalView] = useState<{
+        visible: boolean;
+        content: string;
+        title: string;
+    }>({
+        visible: false,
+        content: "",
+        title: "",
+    });
 
     const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
 
@@ -161,6 +173,32 @@ export default function Configurations(props: ConfigurationsProps) {
                       } configuration ${selectedItems[0].id}?`
                     : "Delete the selected config?"}
             </Modal>
+            <Modal
+                onDismiss={() =>
+                    setShowModalView({
+                        visible: false,
+                        content: "",
+                        title: "",
+                    })
+                }
+                visible={showModalView.visible}
+                header={showModalView.title}
+            >
+                {/* {showModalView.content} */}
+                <CodeView
+                    content={(() => {
+                        try {
+                            const parsed = JSON.parse(showModalView.content);
+                            return JSON.stringify(parsed, null, 2);
+                        } catch (e) {
+                            return showModalView.content;
+                        }
+                    })()}
+                    wrapLines
+                    lineNumbers
+                    highlight={JsonHighlightRules}
+                />
+            </Modal>
             {globalError && (
                 <Alert
                     i18nStrings={{
@@ -253,6 +291,28 @@ export default function Configurations(props: ConfigurationsProps) {
                                     Refresh
                                 </Button>
                                 <Button
+                                    iconAlt="View config"
+                                    iconName="view-full"
+                                    variant="inline-link"
+                                    disabled={
+                                        selectedItems.length == 0
+                                    }
+                                    onClick={() => {
+                                        if (selectedItems.length > 0)
+                                            setShowModalView({
+                                                visible: true,
+                                                content: selectedItems[0].value,
+                                                title: `${selectedItems[0].id}-${
+                                                    selectedItems[0].isCustom
+                                                        ? "Custom"
+                                                        : "Default"
+                                                }`,
+                                    })
+                                    }}
+                                >
+                                    View
+                                </Button>
+                                <Button
                                     disabled={
                                         selectedItems.length == 0 ||
                                         selectedItems.some(
@@ -276,31 +336,31 @@ export default function Configurations(props: ConfigurationsProps) {
                 }
                 filter={
                     <FormField>
-                    <Select
-                        selectedOption={
-                            selectedFilter
-                                ? {
-                                      label:
-                                          selectedFilter === "custom"
-                                              ? "Custom"
-                                              : "Default",
-                                      value: selectedFilter,
-                                  }
-                                : null
-                        }
-                        onChange={({ detail }) =>
-                            setSelectedFilter(
-                                detail.selectedOption?.value || null
-                            )
-                        }
-                        options={[
-                            { label: "All", value: "" },
-                            { label: "Custom", value: "custom" },
-                            { label: "Default", value: "default" },
-                        ]}
-                        placeholder="Filter by type"
-                        selectedAriaLabel="Selected"
-                    />
+                        <Select
+                            selectedOption={
+                                selectedFilter
+                                    ? {
+                                          label:
+                                              selectedFilter === "custom"
+                                                  ? "Custom"
+                                                  : "Default",
+                                          value: selectedFilter,
+                                      }
+                                    : null
+                            }
+                            onChange={({ detail }) =>
+                                setSelectedFilter(
+                                    detail.selectedOption?.value || null
+                                )
+                            }
+                            options={[
+                                { label: "All", value: "" },
+                                { label: "Custom", value: "custom" },
+                                { label: "Default", value: "default" },
+                            ]}
+                            placeholder="Filter by type"
+                            selectedAriaLabel="Selected"
+                        />
                     </FormField>
                 }
                 columnDefinitions={
@@ -346,9 +406,15 @@ export default function Configurations(props: ConfigurationsProps) {
                                                 setShowModalDelete(true);
                                                 break;
                                             case "view":
-                                                console.log(
-                                                    "todo - implement view configuration"
-                                                );
+                                                setShowModalView({
+                                                    visible: true,
+                                                    title: `${e.id}-${
+                                                        e.isCustom
+                                                            ? "Custom"
+                                                            : "Default"
+                                                    }`,
+                                                    content: e.value,
+                                                });
                                         }
                                     }}
                                 />
