@@ -25,6 +25,7 @@ export default function NavigationPanel() {
     const items: SideNavigationProps.Item[] = [
       { type: "link", text: "Playground", href: "/", info: <Icon name="gen-ai" />},
       { type: "link", text: "Sessions", href: "/sessions", info: <Icon name="list-view"/> },
+      { type: "link", text: "Configurations", href: "/configurations", info: <Icon name="settings"/> },
       { type: "divider"},
       {
         type: "link",

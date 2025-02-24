@@ -1,0 +1,362 @@
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
+import { generateClient } from "aws-amplify/api";
+import {
+    Alert,
+    Box,
+    SpaceBetween,
+    Table,
+    Pagination,
+    CollectionPreferences,
+    Header,
+    Button,
+    ButtonDropdown,
+    TableProps,
+    Modal,
+    Select,
+    FormField,
+} from "@cloudscape-design/components";
+import { useCollection } from "@cloudscape-design/collection-hooks";
+import { useState, useEffect, useContext, useCallback } from "react";
+import { AppContext } from "../../common/app-context";
+import { Configuration } from "../../API";
+import { Utils } from "../../common/utils";
+import { listConfigurations as listConfigurationsQuery } from "../../graphql/queries";
+
+export interface ConfigurationsProps {
+    readonly toolsOpen: boolean;
+}
+
+export default function Configurations(props: ConfigurationsProps) {
+    const appContext = useContext(AppContext);
+    const [configurations, setConfigurations] = useState<Configuration[]>([]);
+    const [selectedItems, setSelectedItems] = useState<Configuration[]>([]);
+    const [preferences, setPreferences] = useState({ pageSize: 20 });
+    const [isLoading, setIsLoading] = useState(true);
+    const [globalError, setGlobalError] = useState<string | undefined>(
+        undefined
+    );
+    const [showModalDelete, setShowModalDelete] = useState(false);
+
+    const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
+
+    const apiClient = generateClient();
+
+    const { items, collectionProps, paginationProps } = useCollection(
+        configurations,
+        {
+            filtering: {
+                empty: (
+                    <Box
+                        margin={{ vertical: "xs" }}
+                        textAlign="center"
+                        color="inherit"
+                    >
+                        <SpaceBetween size="m">
+                            <b>No matching configurations found</b>
+                        </SpaceBetween>
+                    </Box>
+                ),
+                filteringFunction: (item) => {
+                    if (!selectedFilter) return true;
+
+                    if (selectedFilter === "custom") {
+                        return item.isCustom === true;
+                    }
+                    if (selectedFilter === "default") {
+                        return item.isCustom === false;
+                    }
+                    return true;
+                },
+            },
+            pagination: { pageSize: preferences.pageSize },
+            selection: {},
+            sorting: {
+                defaultState: {
+                    sortingColumn: {
+                        sortingField: "id", // Default sort by name
+                    },
+                    isDescending: true,
+                },
+            },
+        }
+    );
+
+    const listConfigurations = useCallback(async () => {
+        if (!appContext) return;
+
+        try {
+            setGlobalError(undefined);
+            const result = await apiClient.graphql({
+                query: listConfigurationsQuery,
+            });
+            setConfigurations(result.data!.listConfigurations);
+        } catch (error) {
+            console.log(Utils.getErrorMessage(error));
+        }
+    }, [appContext]);
+
+    useEffect(() => {
+        if (!appContext) return;
+
+        (async () => {
+            setIsLoading(true);
+            await listConfigurations();
+            setIsLoading(false);
+        })();
+    }, [appContext, listConfigurations, props.toolsOpen]);
+
+    const deleteSelectedConfigurations = async () => {
+        if (!appContext) return;
+
+        setIsLoading(true);
+        console.log("TODO - implement delete route");
+        // await Promise.all(
+        //             selectedItems.map((s) =>
+        //                 apiClient.graphql({
+        //                     query: deleteConfigMut,
+        //                     variables: { id: s.id },
+        //                 })
+        //             )
+        //         );
+        await listConfigurations();
+        setIsLoading(false);
+        setShowModalDelete(false);
+    };
+
+    const todoAdd = async () => {};
+
+    return (
+        <>
+            <Modal
+                onDismiss={() => setShowModalDelete(false)}
+                visible={showModalDelete}
+                footer={
+                    <Box float="right">
+                        <SpaceBetween direction="horizontal" size="xs">
+                            {" "}
+                            <Button
+                                variant="link"
+                                onClick={() => setShowModalDelete(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                variant="primary"
+                                onClick={deleteSelectedConfigurations}
+                            >
+                                OK
+                            </Button>
+                        </SpaceBetween>
+                    </Box>
+                }
+                header={"Delete configuration"}
+            >
+                {selectedItems.length > 0
+                    ? `Do you want to delete the ${
+                          selectedItems[0].isCustom ? "Custom" : "Default"
+                      } configuration ${selectedItems[0].id}?`
+                    : "Delete the selected config?"}
+            </Modal>
+            {globalError && (
+                <Alert
+                    i18nStrings={{
+                        errorIconAriaLabel: "Error",
+                    }}
+                    type="error"
+                    header="Unable to load the configurations."
+                >
+                    {globalError}
+                </Alert>
+            )}
+            <Table
+                {...collectionProps}
+                variant="full-page"
+                items={items}
+                onSelectionChange={({ detail }) =>
+                    setSelectedItems(detail.selectedItems)
+                }
+                selectedItems={selectedItems}
+                selectionType="single"
+                trackBy="id"
+                empty={
+                    <Box
+                        margin={{ vertical: "xs" }}
+                        textAlign="center"
+                        color="inherit"
+                    >
+                        <SpaceBetween size="m">
+                            <b>No configurations</b>
+                        </SpaceBetween>
+                    </Box>
+                }
+                ariaLabels={{
+                    selectionGroupLabel: "Items selection",
+                    allItemsSelectionLabel: ({ selectedItems }) =>
+                        `${selectedItems.length} ${
+                            selectedItems.length === 1 ? "item" : "items"
+                        } selected`,
+                    // @ts-expect-error no-unused-var
+                    itemSelectionLabel: (e, item) => item.name,
+                }}
+                pagination={<Pagination {...paginationProps} />}
+                loadingText="Loading configurations"
+                loading={isLoading}
+                resizableColumns
+                stickyHeader={true}
+                preferences={
+                    <CollectionPreferences
+                        onConfirm={({ detail }) =>
+                            setPreferences({ pageSize: detail.pageSize ?? 20 })
+                        }
+                        title="Preferences"
+                        confirmLabel="Confirm"
+                        cancelLabel="Cancel"
+                        preferences={preferences}
+                        pageSizePreference={{
+                            title: "Page size",
+                            options: [
+                                { value: 10, label: "10" },
+                                { value: 20, label: "20" },
+                                { value: 50, label: "50" },
+                            ],
+                        }}
+                    />
+                }
+                header={
+                    <Header
+                        description="List of inference configurations"
+                        variant="awsui-h1-sticky"
+                        actions={
+                            <SpaceBetween
+                                direction="horizontal"
+                                size="m"
+                                alignItems="center"
+                            >
+                                <Button
+                                    iconAlt="Add config"
+                                    iconName="add-plus"
+                                    variant="inline-link"
+                                    onClick={() => todoAdd()}
+                                >
+                                    New configuration
+                                </Button>
+                                <Button
+                                    iconAlt="Refresh list"
+                                    iconName="refresh"
+                                    variant="inline-link"
+                                    onClick={() => listConfigurations()}
+                                >
+                                    Refresh
+                                </Button>
+                                <Button
+                                    disabled={
+                                        selectedItems.length == 0 ||
+                                        selectedItems.some(
+                                            (item) => !item.isCustom
+                                        )
+                                    }
+                                    disabledReason="Default configurations cannot be deleted."
+                                    iconAlt="Delete"
+                                    iconName="remove"
+                                    variant="inline-link"
+                                    onClick={() => {
+                                        if (selectedItems.length > 0)
+                                            setShowModalDelete(true);
+                                    }}
+                                >
+                                    Delete
+                                </Button>
+                            </SpaceBetween>
+                        }
+                    ></Header>
+                }
+                filter={
+                    <FormField>
+                    <Select
+                        selectedOption={
+                            selectedFilter
+                                ? {
+                                      label:
+                                          selectedFilter === "custom"
+                                              ? "Custom"
+                                              : "Default",
+                                      value: selectedFilter,
+                                  }
+                                : null
+                        }
+                        onChange={({ detail }) =>
+                            setSelectedFilter(
+                                detail.selectedOption?.value || null
+                            )
+                        }
+                        options={[
+                            { label: "All", value: "" },
+                            { label: "Custom", value: "custom" },
+                            { label: "Default", value: "default" },
+                        ]}
+                        placeholder="Filter by type"
+                        selectedAriaLabel="Selected"
+                    />
+                    </FormField>
+                }
+                columnDefinitions={
+                    [
+                        {
+                            id: "name",
+                            header: "Name",
+                            sortingField: "id",
+                            cell: (e: Configuration) => e.id,
+                            isRowHeader: true,
+                        },
+                        {
+                            id: "type",
+                            header: "Type",
+                            sortingField: "isCustom",
+                            cell: (e: Configuration) =>
+                                e.isCustom ? "Custom" : "Default",
+                            isRowHeader: true,
+                        },
+                        {
+                            id: "actions",
+                            header: "Actions",
+                            cell: (e: Configuration) => (
+                                <ButtonDropdown
+                                    variant="inline-icon"
+                                    ariaLabel={`${e.id} actions`}
+                                    expandToViewport={true}
+                                    items={[
+                                        {
+                                            id: "view",
+                                            text: "View configuration",
+                                        },
+                                        {
+                                            id: "delete",
+                                            text: "Delete",
+                                            disabled: !e.isCustom,
+                                        },
+                                    ]}
+                                    onItemClick={({ detail }) => {
+                                        switch (detail.id) {
+                                            case "delete":
+                                                setSelectedItems([e]);
+                                                setShowModalDelete(true);
+                                                break;
+                                            case "view":
+                                                console.log(
+                                                    "todo - implement view configuration"
+                                                );
+                                        }
+                                    }}
+                                />
+                            ),
+                        },
+                    ] as TableProps.ColumnDefinition<Configuration>[]
+                }
+            />
+        </>
+    );
+}
