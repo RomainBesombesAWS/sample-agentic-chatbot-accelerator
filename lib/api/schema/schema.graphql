@@ -35,12 +35,20 @@ type DeleteSessionResult @aws_cognito_user_pools {
     deleted: Boolean!
 }
 
+type DeleteConfigurationResult @aws_cognito_user_pools {
+    id: String,
+    deleted: Boolean!
+}
+
 type Mutation {
     sendQuery(data: String): String @aws_cognito_user_pools
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
     deleteSession(id: String!): DeleteSessionResult @aws_cognito_user_pools
     publishResponse(sessionId: String, userId: String, data: String): Channel
         @aws_iam
+    # Configurations
+    deleteConfiguration(configName: String!): DeleteConfigurationResult @aws_cognito_user_pools
+    createConfiguration(configName: String!, configValue: String!): Boolean @aws_cognito_user_pools
 }
 
 type Subscription {

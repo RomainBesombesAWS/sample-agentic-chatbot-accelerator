@@ -3,13 +3,17 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ---------------------------------------------------------------------------- #
+import json
 import os
+from typing import Mapping
 
 import boto3
+import pydantic
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from botocore.exceptions import ClientError
 from genai_core.api_helper.auth import fetch_user_id
+from genai_core.bedrock.types import KnowledgeBaseInferenceConfiguration
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -35,6 +39,21 @@ TABLE = dynamodb.Table(CONFIGURATION_TABLE_NAME)
 @tracer.capture_method
 @fetch_user_id(router)
 def list_configurations(user_id: str):
+    """Retrieves configurations for a given user ID and shared configurations.
+
+    Args:
+        user_id (str): The ID of the user whose configurations are being retrieved
+
+    Returns:
+        list: A list of dictionaries containing configuration details with the following keys:
+            - id (str): The name/identifier of the configuration
+            - isCustom (bool): Whether the configuration is custom
+            - value (any): The actual configuration value/content
+
+    Raises:
+        ClientError: If there is an error accessing DynamoDB. Resource not found errors
+                    are logged as warnings, other errors are logged as exceptions.
+    """
     configurations = []
 
     def _run_query(user_id_value: str):
@@ -74,3 +93,82 @@ def list_configurations(user_id: str):
         }
         for cfg in configurations
     ]
+
+
+@router.resolver(field_name="deleteConfiguration")
+@tracer.capture_method
+@fetch_user_id(router)
+def delete_configuration(user_id: str, configName: str) -> Mapping:
+    """Deletes a configuration for a given user ID and configuration name.
+
+    Args:
+        user_id (str): The ID of the user whose configuration is being deleted
+        configName (str): The name/identifier of the configuration to delete
+
+    Returns:
+        Mapping: A dictionary containing:
+            - id (str): The name of the configuration that was attempted to be deleted
+            - deleted (bool): Whether the deletion was successful
+
+    Raises:
+        ClientError: If there is an error accessing DynamoDB. Resource not found errors
+                    are logged as warnings, other errors are logged as exceptions.
+    """
+    try:
+        logger.info(CONFIGURATION_TABLE_NAME)
+
+        TABLE.delete_item(Key={"ConfigName": configName, "UserId": user_id})
+    except ClientError as error:
+        if error.response["Error"]["Code"] == "ResourceNotFoundException":
+            logger.warning(
+                f"No configuration found name {configName} for user {user_id}"
+            )
+        else:
+            logger.exception(error)
+
+        return {"id": configName, "deleted": False}
+
+    return {"id": configName, "deleted": True}
+
+
+@router.resolver(field_name="createConfiguration")
+@tracer.capture_method
+@fetch_user_id(router)
+def create_configuration(user_id: str, configName: str, configValue: str) -> bool:
+    """Creates a new configuration for a given user.
+
+    Args:
+        user_id (str): The ID of the user creating the configuration
+        configName (str): The name/identifier for the new configuration
+        configValue (str): JSON string containing the configuration value/content
+
+    Returns:
+        bool: True if configuration was created successfully, False otherwise
+
+    Raises:
+        ClientError: If there is an error accessing DynamoDB, logged as exception
+        json.JSONDecodeError: If config_value is not valid JSON, logged as error
+        pydantic.ValidationError: If config_value does not match required schema, logged as error
+    """
+
+    try:
+        loaded_cfg = json.loads(configValue)
+        KnowledgeBaseInferenceConfiguration(**loaded_cfg)
+        logger.info("The configuration is valid because it was successfully parsed")
+    except (json.JSONDecodeError, pydantic.ValidationError):
+        logger.error("Invalid configuration")
+        return False
+
+    try:
+        TABLE.put_item(
+            Item={
+                "ConfigName": configName,
+                "UserId": user_id,
+                "Value": configValue,
+                "IsCustom": True,
+            }
+        )
+        return True
+    except ClientError as error:
+        logger.exception(error)
+        return False

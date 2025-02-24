@@ -15,6 +15,12 @@ export type Channel = {
   userId?: string | null,
 };
 
+export type DeleteConfigurationResult = {
+  __typename: "DeleteConfigurationResult",
+  id?: string | null,
+  deleted: boolean,
+};
+
 export type Session = {
   __typename: "Session",
   id: string,
@@ -81,6 +87,27 @@ export type PublishResponseMutation = {
     sessionId?: string | null,
     userId?: string | null,
   } | null,
+};
+
+export type DeleteConfigurationMutationVariables = {
+  configName: string,
+};
+
+export type DeleteConfigurationMutation = {
+  deleteConfiguration?:  {
+    __typename: "DeleteConfigurationResult",
+    id?: string | null,
+    deleted: boolean,
+  } | null,
+};
+
+export type CreateConfigurationMutationVariables = {
+  configName: string,
+  configValue: string,
+};
+
+export type CreateConfigurationMutation = {
+  createConfiguration?: boolean | null,
 };
 
 export type ListSessionsQueryVariables = {

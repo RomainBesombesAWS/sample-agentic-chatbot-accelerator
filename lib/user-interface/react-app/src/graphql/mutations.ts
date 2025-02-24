@@ -49,3 +49,21 @@ export const publishResponse = /* GraphQL */ `mutation PublishResponse($sessionI
   APITypes.PublishResponseMutationVariables,
   APITypes.PublishResponseMutation
 >;
+export const deleteConfiguration = /* GraphQL */ `mutation DeleteConfiguration($configName: String!) {
+  deleteConfiguration(configName: $configName) {
+    id
+    deleted
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.DeleteConfigurationMutationVariables,
+  APITypes.DeleteConfigurationMutation
+>;
+export const createConfiguration = /* GraphQL */ `mutation CreateConfiguration($configName: String!, $configValue: String!) {
+  createConfiguration(configName: $configName, configValue: $configValue)
+}
+` as GeneratedMutation<
+  APITypes.CreateConfigurationMutationVariables,
+  APITypes.CreateConfigurationMutation
+>;

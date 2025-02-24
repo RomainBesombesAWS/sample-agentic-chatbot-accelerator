@@ -71,7 +71,7 @@ export class HttpApiBackend extends Construct {
 
         props.dataBucket.grantRead(lambdaResolver);
         props.sessionsTable.grantReadWriteData(lambdaResolver);
-        props.configTable.grantReadData(lambdaResolver);
+        props.configTable.grantReadWriteData(lambdaResolver);
 
         const schema = parse(
             readFileSync("lib/api/schema/schema.graphql", "utf8")

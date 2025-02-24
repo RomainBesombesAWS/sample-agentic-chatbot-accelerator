@@ -26,6 +26,8 @@ import { Configuration } from "../../API";
 import { Utils } from "../../common/utils";
 import { listConfigurations as listConfigurationsQuery } from "../../graphql/queries";
 
+import { deleteConfiguration as deleteConfigurationMut } from "../../graphql/mutations";
+
 import CodeView from "@cloudscape-design/code-view/code-view";
 import JsonHighlightRules from "@cloudscape-design/code-view/highlight/json";
 
@@ -125,15 +127,14 @@ export default function Configurations(props: ConfigurationsProps) {
         if (!appContext) return;
 
         setIsLoading(true);
-        console.log("TODO - implement delete route");
-        // await Promise.all(
-        //             selectedItems.map((s) =>
-        //                 apiClient.graphql({
-        //                     query: deleteConfigMut,
-        //                     variables: { id: s.id },
-        //                 })
-        //             )
-        //         );
+        await Promise.all(
+            selectedItems.map((s) =>
+                apiClient.graphql({
+                    query: deleteConfigurationMut,
+                    variables: { configName: s.id },
+                })
+            )
+        );
         await listConfigurations();
         setIsLoading(false);
         setShowModalDelete(false);
@@ -294,20 +295,20 @@ export default function Configurations(props: ConfigurationsProps) {
                                     iconAlt="View config"
                                     iconName="view-full"
                                     variant="inline-link"
-                                    disabled={
-                                        selectedItems.length == 0
-                                    }
+                                    disabled={selectedItems.length == 0}
                                     onClick={() => {
                                         if (selectedItems.length > 0)
                                             setShowModalView({
                                                 visible: true,
                                                 content: selectedItems[0].value,
-                                                title: `${selectedItems[0].id}-${
+                                                title: `${
+                                                    selectedItems[0].id
+                                                }-${
                                                     selectedItems[0].isCustom
                                                         ? "Custom"
                                                         : "Default"
                                                 }`,
-                                    })
+                                            });
                                     }}
                                 >
                                     View
