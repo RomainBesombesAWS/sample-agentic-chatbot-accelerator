@@ -226,7 +226,7 @@ class FormatCitations:
             Sequence[Dict]: A list of dictionaries containing formatted reference information.
             Each dictionary has the following keys:
                 - referenceId (str): Unique identifier for the reference
-                - s3URI (str): S3 URI location of the referenced document
+                - uri (str): URI location of the referenced document
                 - pageNumber (str): Page number where the reference appears
                 - content (str): The referenced content
                 - documentTitle (str): Title of the source document
@@ -236,10 +236,14 @@ class FormatCitations:
             references.append(
                 {
                     "referenceId": str(ref_id + 1),
-                    "s3URI": ref.location.get_id(),
+                    "uri": ref.location.get_id(),
                     "pageNumber": str(ref.get_page_number()),
                     "content": ref.content.get_content(),
-                    "documentTitle": Path(ref.metadata["fileName"]).stem,
+                    "documentTitle": (
+                        Path(ref.metadata["fileName"]).stem
+                        if "fileName" in ref.metadata
+                        else ref.location.get_id()
+                    ),
                 }
             )
         return references

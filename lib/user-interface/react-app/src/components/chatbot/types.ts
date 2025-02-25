@@ -44,7 +44,7 @@ export interface ChatBotHistoryItem {
 
 export interface Reference {
     referenceId: number;
-    s3URI: string;
+    uri: string;
     pageNumber?: number;
     content: string;
     documentTitle: string;

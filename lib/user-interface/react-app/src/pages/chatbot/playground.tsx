@@ -17,7 +17,7 @@ export default function Playground() {
             info={
                 <HelpPanel header={<Header variant="h3">User's Guide</Header>}>
                     <p>
-                        Provide to Bedrock a topic and the age of your kid to come up with a wonderful bedtime story
+                        Build RAG with Bedrock Knowledge Base by customizing your configuration.
                     </p>
                 </HelpPanel>
             }

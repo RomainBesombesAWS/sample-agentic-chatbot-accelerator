@@ -7,18 +7,14 @@ This is AWS Content subject to the terms of the Customer Agreement
 import { generateClient } from "aws-amplify/api";
 
 import { useState } from "react";
-import {
-    ChatBotHistoryItem,
-    ChatBotMessageType,
-    Reference,
-} from "./types";
+import { ChatBotHistoryItem, ChatBotMessageType, Reference } from "./types";
 
 import ChatBubble from "@cloudscape-design/chat-components/chat-bubble";
 import Avatar from "@cloudscape-design/chat-components/avatar";
 import { StorageHelper } from "../../common/helpers/storage-helper";
 import {
-    ExpandableSection,
     Button,
+    ExpandableSection,
     Modal,
     SpaceBetween,
 } from "@cloudscape-design/components";
@@ -108,61 +104,77 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                     direction="horizontal"
                                                     size="xs"
                                                 >
-                                                    <Button
-                                                        variant="link"
-                                                        loading={false}
-                                                        iconName="external"
-                                                        iconAlign="left"
-                                                        onClick={async (
-                                                            event
-                                                        ) => {
-                                                            event.preventDefault();
-                                                            try {
-                                                                if (
-                                                                    reference.pageNumber &&
-                                                                    isNaN(
-                                                                        Number(
-                                                                            reference.pageNumber
+                                                    {reference.uri?.startsWith(
+                                                        "s3://"
+                                                    ) ? (
+                                                        <Button
+                                                            variant="link"
+                                                            loading={false}
+                                                            iconAlign="left"
+                                                            onClick={async (
+                                                                event
+                                                            ) => {
+                                                                event.preventDefault();
+                                                                try {
+                                                                    if (
+                                                                        reference.pageNumber &&
+                                                                        isNaN(
+                                                                            Number(
+                                                                                reference.pageNumber
+                                                                            )
                                                                         )
-                                                                    )
-                                                                ) {
-                                                                    reference.pageNumber =
-                                                                        undefined;
-                                                                }
-                                                                const response =
-                                                                    await client.graphql(
-                                                                        {
-                                                                            query: getPresignedUrlQuery,
-                                                                            variables:
-                                                                                {
-                                                                                    s3Uri: reference.s3URI,
-                                                                                    pageNumber:
-                                                                                        reference.pageNumber,
-                                                                                },
-                                                                        }
+                                                                    ) {
+                                                                        reference.pageNumber =
+                                                                            undefined;
+                                                                    }
+                                                                    const response =
+                                                                        await client.graphql(
+                                                                            {
+                                                                                query: getPresignedUrlQuery,
+                                                                                variables:
+                                                                                    {
+                                                                                        s3Uri: reference.uri,
+                                                                                        pageNumber:
+                                                                                            reference.pageNumber,
+                                                                                    },
+                                                                            }
+                                                                        );
+                                                                    window.open(
+                                                                        response
+                                                                            .data
+                                                                            .getPresignedUrl!,
+                                                                        "_blank"
                                                                     );
-                                                                window.open(
-                                                                    response
-                                                                        .data
-                                                                        .getPresignedUrl!,
-                                                                    "_blank"
-                                                                );
-                                                            } catch (error) {
-                                                                console.error(
-                                                                    "Error generating presigned URL:",
-                                                                    error
-                                                                );
+                                                                } catch (error) {
+                                                                    console.error(
+                                                                        "Error generating presigned URL:",
+                                                                        error
+                                                                    );
+                                                                }
+                                                            }}
+                                                        >
+                                                            [
+                                                            {
+                                                                reference.referenceId
                                                             }
-                                                        }}
-                                                    >
-                                                        [{reference.referenceId}
-                                                        ]{" "}
-                                                        {
-                                                            reference.documentTitle
-                                                        }
-                                                        {reference.pageNumber &&
-                                                            ` - page ${reference.pageNumber}`}{" "}
-                                                    </Button>
+                                                            ]{" "}
+                                                            {
+                                                                reference.documentTitle
+                                                            }
+                                                            {reference.pageNumber && ((reference.pageNumber as unknown) as string) !== "None" &&
+                                                                ` - page ${reference.pageNumber}`}{" "}
+                                                        </Button>
+                                                    ) : (
+                                                        <Button
+                                                            href={reference.uri}
+                                                            external
+                                                            iconAlign="left"
+                                                            variant="link"
+                                                        >
+                                                            [{reference.referenceId}]{" "}
+                                                            {reference.documentTitle}
+                                                        </Button>
+                                                    )}
                                                     <Button
                                                         variant="link"
                                                         onClick={() =>
