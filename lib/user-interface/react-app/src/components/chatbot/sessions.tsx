@@ -314,8 +314,7 @@ export default function Sessions(props: SessionsProps) {
                             id: "title",
                             header: "Title",
                             sortingField: "title",
-                            width: 800,
-                            minWidth: 200,
+                            width: 600,
                             cell: (e) => (
                                 <Link to={`/${e.id}`}>
                                     {e.title}
@@ -327,6 +326,7 @@ export default function Sessions(props: SessionsProps) {
                             id: "startTime",
                             header: "Time",
                             sortingField: "startTime",
+                            width: 200,
                             cell: (e: Session) =>
                                 DateTime.fromISO(
                                     new Date(e.startTime).toISOString()
@@ -338,6 +338,11 @@ export default function Sessions(props: SessionsProps) {
                                 );
                             },
                         },
+                        {
+                            "id": "configurationName",
+                            header: "Configuration",
+                            cell: (e) => e.configuration?.id,
+                        }
                     ] as TableProps.ColumnDefinition<Session>[]
                 }
             />
