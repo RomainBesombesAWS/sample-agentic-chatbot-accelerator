@@ -784,6 +784,8 @@ class ReferenceLocation(BaseModel):
     s3Location: Optional[Dict] = None
     sharePointLocation: Optional[Dict] = None
     sqlLocation: Optional[Dict] = None
+    webLocation: Optional[Dict] = None
+
     type: ELocationType
 
     @model_validator(mode="after")
@@ -814,6 +816,9 @@ class ReferenceLocation(BaseModel):
         elif self.type == ELocationType.SQL:
             if not self.sqlLocation:
                 raise ValueError("sqlLocation is required when type is SQL")
+        elif self.type == ELocationType.WEB:
+            if not self.webLocation:
+                raise ValueError("webLocation is required when type is WEB")
         else:
             raise AssertionError(f"Add implementation for enum option {self.type}")
 
@@ -837,10 +842,14 @@ class ReferenceLocation(BaseModel):
             ref_id: str = self.s3Location.get("uri", "null")
             if not ref_id.startswith("s3://"):
                 raise InvalidReference(ELocationType.S3.value, ref_id)
-            return ref_id
+        elif self.type == ELocationType.WEB:
+            ref_id: str = self.webLocation.get("url", "null")
+            if not (ref_id.startswith("http://") or ref_id.startswith("https://")):
+                raise InvalidReference(ELocationType.WEB.value, ref_id)
         else:
             # TODO - modify this implementation if using other data sources than S3
             raise InvalidReference(self.type.value, "todo add implementation")
+        return ref_id
 
     def __eq__(self, other: ReferenceLocation) -> bool:
         out = self.type == other.type
