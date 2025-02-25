@@ -114,6 +114,8 @@ export default function Chat(props: { sessionId?: string }) {
         setSession({ id: newSessionId, loading: false });
         // Reset any errors
         setInitError(undefined);
+
+        setConfiguration(null);
     };
 
     return (
