@@ -99,70 +99,92 @@ export default function ChatMessage(props: ChatMessageProps) {
                     {content.length > 0
                         ? renderContent(content)
                         : "Generating an answer..."}{" "}
-                    {props.message.references && JSON.parse(props.message.references).length > 0 && (
-                        <ExpandableSection headerText="Sources">
-                            <ul>
-                                {JSON.parse(props.message.references).map(
-                                    (reference: Reference) => (
-                                        <li key={reference.referenceId}>
-                                            <SpaceBetween direction="horizontal" size="xs">
-                                            <Button
-                                                variant="link"
-                                                loading={false}
-                                                iconName="external"
-                                                iconAlign="left"
-                                                onClick={async (event) => {
-                                                    event.preventDefault();
-                                                    try {
-                                                        const response =
-                                                            await client.graphql(
-                                                                {
-                                                                    query: getPresignedUrlQuery,
-                                                                    variables: {
-                                                                        s3Uri: reference.s3URI,
-                                                                        pageNumber:
-                                                                            reference.pageNumber,
-                                                                    },
+                    {props.message.references &&
+                        JSON.parse(props.message.references).length > 0 && (
+                            <ExpandableSection headerText="Sources">
+                                <ul>
+                                    {JSON.parse(props.message.references).map(
+                                        (reference: Reference) => (
+                                            <li key={reference.referenceId}>
+                                                <SpaceBetween
+                                                    direction="horizontal"
+                                                    size="xs"
+                                                >
+                                                    <Button
+                                                        variant="link"
+                                                        loading={false}
+                                                        iconName="external"
+                                                        iconAlign="left"
+                                                        onClick={async (
+                                                            event
+                                                        ) => {
+                                                            event.preventDefault();
+                                                            try {
+                                                                if (
+                                                                    reference.pageNumber &&
+                                                                    isNaN(
+                                                                        Number(
+                                                                            reference.pageNumber
+                                                                        )
+                                                                    )
+                                                                ) {
+                                                                    reference.pageNumber =
+                                                                        undefined;
                                                                 }
-                                                            );
-                                                        window.open(
-                                                            response.data
-                                                                .getPresignedUrl!,
-                                                            "_blank"
-                                                        );
-                                                    } catch (error) {
-                                                        console.error(
-                                                            "Error generating presigned URL:",
-                                                            error
-                                                        );
-                                                    }
-                                                }}
-                                            >
-                                                [{reference.referenceId}]{" "}
-                                                {reference.documentTitle}
-                                                {reference.pageNumber &&
-                                                    ` - page ${reference.pageNumber}`}{" "}
-                                            </Button>
-                                            <Button
-                                                variant="link"
-                                                onClick={() =>
-                                                    setSelectedContent({
-                                                        visible: true,
-                                                        content:
-                                                            reference.content,
-                                                        title: reference.documentTitle,
-                                                    })
-                                                }
-                                            >
-                                                View chunk
-                                            </Button>
-                                            </SpaceBetween>
-                                        </li>
-                                    )
-                                )}
-                            </ul>
-                        </ExpandableSection>
-                    )}
+                                                                const response =
+                                                                    await client.graphql(
+                                                                        {
+                                                                            query: getPresignedUrlQuery,
+                                                                            variables:
+                                                                                {
+                                                                                    s3Uri: reference.s3URI,
+                                                                                    pageNumber:
+                                                                                        reference.pageNumber,
+                                                                                },
+                                                                        }
+                                                                    );
+                                                                window.open(
+                                                                    response
+                                                                        .data
+                                                                        .getPresignedUrl!,
+                                                                    "_blank"
+                                                                );
+                                                            } catch (error) {
+                                                                console.error(
+                                                                    "Error generating presigned URL:",
+                                                                    error
+                                                                );
+                                                            }
+                                                        }}
+                                                    >
+                                                        [{reference.referenceId}
+                                                        ]{" "}
+                                                        {
+                                                            reference.documentTitle
+                                                        }
+                                                        {reference.pageNumber &&
+                                                            ` - page ${reference.pageNumber}`}{" "}
+                                                    </Button>
+                                                    <Button
+                                                        variant="link"
+                                                        onClick={() =>
+                                                            setSelectedContent({
+                                                                visible: true,
+                                                                content:
+                                                                    reference.content,
+                                                                title: reference.documentTitle,
+                                                            })
+                                                        }
+                                                    >
+                                                        View chunk
+                                                    </Button>
+                                                </SpaceBetween>
+                                            </li>
+                                        )
+                                    )}
+                                </ul>
+                            </ExpandableSection>
+                        )}
                     <Modal
                         visible={selectedContent.visible}
                         onDismiss={() =>

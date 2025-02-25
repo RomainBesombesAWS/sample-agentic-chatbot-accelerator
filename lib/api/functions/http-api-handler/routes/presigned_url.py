@@ -45,6 +45,8 @@ def get_presigned_url(user_id: str, s3Uri: str, pageNumber: Optional[int] = None
     object_name = "/".join(parts[1:])
     logger.info(f"Bucket: {bucket_name}")
     logger.info(f"Object key: {object_name}")
+    if pageNumber:
+        logger.info(f"Page number: {pageNumber}")
     url = s3_client.generate_presigned_url(
         "get_object",
         Params={"Bucket": bucket_name, "Key": object_name},
