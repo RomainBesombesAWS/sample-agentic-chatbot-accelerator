@@ -27,6 +27,7 @@ export type Session = {
   title?: string | null,
   startTime: string,
   history?:  Array<SessionHistoryItem | null > | null,
+  configuration?: Configuration | null,
 };
 
 export type SessionHistoryItem = {
@@ -39,7 +40,7 @@ export type SessionHistoryItem = {
 export type Configuration = {
   __typename: "Configuration",
   id: string,
-  isCustom: boolean,
+  isCustom?: boolean | null,
   value: string,
 };
 
@@ -125,6 +126,12 @@ export type ListSessionsQuery = {
       content: string,
       references?: string | null,
     } | null > | null,
+    configuration?:  {
+      __typename: "Configuration",
+      id: string,
+      isCustom?: boolean | null,
+      value: string,
+    } | null,
   } >,
 };
 
@@ -144,6 +151,12 @@ export type GetSessionQuery = {
       content: string,
       references?: string | null,
     } | null > | null,
+    configuration?:  {
+      __typename: "Configuration",
+      id: string,
+      isCustom?: boolean | null,
+      value: string,
+    } | null,
   } | null,
 };
 
@@ -163,7 +176,7 @@ export type ListConfigurationsQuery = {
   listConfigurations:  Array< {
     __typename: "Configuration",
     id: string,
-    isCustom: boolean,
+    isCustom?: boolean | null,
     value: string,
   } >,
 };

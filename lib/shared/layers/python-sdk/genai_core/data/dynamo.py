@@ -224,6 +224,9 @@ class ChatHistoryHandler:
         knowledge_base_id: Optional[str] = None,
         references: Optional[List[Dict]] = None,
         inferenceConfig: Optional[Dict] = None,
+        configuration_name: Optional[str] = None,
+        is_custom_config: Optional[bool] = None,
+        inference_config_as_str: Optional[str] = None,
     ) -> None:
         """Adds a new message to the chat history.
 
@@ -264,15 +267,20 @@ class ChatHistoryHandler:
                 f"Message added to history to session {self._session_id} - user {self._user_id}"
             )
         except ClientError:
-            self._table.put_item(
-                Item={
-                    "SessionId": self._session_id,
-                    "UserId": self._user_id,
-                    "History": to_add,
-                    "StartTime": datetime.now(timezone.utc).isoformat(),
-                    "KnowledgeBaseSessionId": knowledge_base_id,
-                }
-            )
+            new_item_attributes = {
+                "SessionId": self._session_id,
+                "UserId": self._user_id,
+                "History": to_add,
+                "StartTime": datetime.now(timezone.utc).isoformat(),
+                "KnowledgeBaseSessionId": knowledge_base_id,
+            }
+            if configuration_name:
+                new_item_attributes["ConfigurationName"] = configuration_name
+            if is_custom_config is not None:
+                new_item_attributes["IsCustom"] = is_custom_config
+            if inference_config_as_str:
+                new_item_attributes["ConfigurationValue"] = inference_config_as_str
+            self._table.put_item(Item=new_item_attributes)
             self._logger.info(
                 f"New chat history created for session {self._session_id} - user {self._user_id}"
             )

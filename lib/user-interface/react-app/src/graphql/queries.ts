@@ -19,6 +19,12 @@ export const listSessions = /* GraphQL */ `query ListSessions {
       references
       __typename
     }
+    configuration {
+      id
+      isCustom
+      value
+      __typename
+    }
     __typename
   }
 }
@@ -35,6 +41,12 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
       type
       content
       references
+      __typename
+    }
+    configuration {
+      id
+      isCustom
+      value
       __typename
     }
     __typename

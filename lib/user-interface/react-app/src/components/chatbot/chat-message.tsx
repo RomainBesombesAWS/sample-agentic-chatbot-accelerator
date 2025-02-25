@@ -45,9 +45,8 @@ export default function ChatMessage(props: ChatMessageProps) {
 
     if (props.message.content && props.message.content.length > 0) {
         content = props.message.content;
-        console.log("References:");
-        console.log(props.message.references);
-        // ? format the references here if you want pop-on
+        // console.log("References:");
+        // console.log(props.message.references);
     } else if (props.message.tokens && props.message.tokens.length > 0) {
         let currentSequence: number | undefined = undefined;
         for (const token of props.message.tokens) {

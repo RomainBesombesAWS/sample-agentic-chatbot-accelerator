@@ -83,6 +83,8 @@ class CallArguments(BaseModel):
 
     sessionId: str
     text: Optional[str] = None
+    inferenceConfigName: Optional[str] = None
+    isCustomConfig: Optional[bool] = None
     inferenceConfig: Optional[str] = None
 
 
@@ -296,6 +298,9 @@ def handle_run(record: InputModel) -> None:
         message=user_prompt,
         render=True,
         knowledge_base_id=caller.session_id,
+        configuration_name=record.data.inferenceConfigName,
+        is_custom_config=record.data.isCustomConfig,
+        inference_config_as_str=record.data.inferenceConfig,
     )
     history_handler.add_message_to_chat(
         message=ChatbotMessage.init_from_string(generated_answer, role=ERole.ASSISTANT),

@@ -30,6 +30,11 @@ export interface InferenceConfiguration {
     value: string;
 }
 
+export interface GroupedInferenceConfiguration {
+    label: string;
+    options: InferenceConfiguration[];
+}
+
 export interface LLMToken {
     sequenceNumber: number;
     runId?: string;
@@ -79,5 +84,6 @@ export interface ChatBotRunRequest {
         sessionId: string;
         text: string;
         inferenceConfig?: string;
+        inferenceConfigName?: string;
     };
 }

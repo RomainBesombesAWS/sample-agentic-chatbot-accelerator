@@ -17,7 +17,7 @@ import {
 import { AppContext } from "../../common/app-context";
 import { CHATBOT_NAME } from "../../common/constants";
 import {
-    ChatBotConfiguration,
+    InferenceConfiguration,
     ChatBotHistoryItem,
     ChatBotMessageType,
 } from "./types";
@@ -25,7 +25,6 @@ import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
 import styles from "../../styles/chat.module.scss";
 import { getSession } from "../../graphql/queries";
-import { StorageHelper } from "../../common/helpers/storage-helper";
 
 
 /**
@@ -45,11 +44,7 @@ export default function Chat(props: { sessionId?: string }) {
         loading: typeof props.sessionId !== "undefined",
     });
     const [initError, setInitError] = useState<string | undefined>(undefined);
-    const [configuration, setConfiguration] = useState<ChatBotConfiguration>({
-        maxTokens: parseInt(StorageHelper.getMaxTokens()),
-        temperature: parseFloat(StorageHelper.getTemperature()),
-        modelId: StorageHelper.getSelectedLLM(),
-    });
+    const [configuration, setConfiguration] = useState<InferenceConfiguration | null>(null);
     const [messageHistory, setMessageHistory] = useState<ChatBotHistoryItem[]>(
         []
     );
@@ -90,6 +85,12 @@ export default function Chat(props: { sessionId?: string }) {
                                     : undefined,
                             }))
                     );
+                    console.log("Configuration", result.data.getSession.configuration);
+
+                    setConfiguration({
+                        label: result.data.getSession.configuration ? result.data.getSession.configuration.id : "",
+                        value: result.data.getSession.configuration ? result.data.getSession.configuration.value : "",
+                    });
                     window.scrollTo({
                         top: 0,
                         behavior: "instant",

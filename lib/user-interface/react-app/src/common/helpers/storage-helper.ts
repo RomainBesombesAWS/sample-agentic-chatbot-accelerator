@@ -11,9 +11,6 @@ import { NavigationPanelState } from "../types";
 const PREFIX = "sample-app";
 const THEME_STORAGE_NAME = `${PREFIX}-theme`;
 const NAVIGATION_PANEL_STATE_STORAGE_NAME = `${PREFIX}-navigation-panel-state`;
-const SELECTED_MODEL_STORAGE_NAME = `${PREFIX}-selected-model`;
-const SELECTED_TEMPERATURE = `${PREFIX}-temperature`;
-const SELECTED_MAX_TOKENS = `${PREFIX}-maxTokens`;
 const USER_NAME = `${PREFIX}-userName`;
 const INITIALS = `${PREFIX}-userInitials`;
 
@@ -77,36 +74,6 @@ export abstract class StorageHelper {
         localStorage.setItem(NAVIGATION_PANEL_STATE_STORAGE_NAME, stateStr);
 
         return newState;
-    }
-
-    static getSelectedLLM() {
-        const value =
-            localStorage.getItem(SELECTED_MODEL_STORAGE_NAME) ??
-            "anthropic.claude-3-haiku-20240307-v1:0";
-        return value;
-    }
-
-    static setSelectedLLM(model: string) {
-        localStorage.setItem(SELECTED_MODEL_STORAGE_NAME, model);
-    }
-
-    static getTemperature() {
-        const value = localStorage.getItem(SELECTED_TEMPERATURE) ?? "0.7";
-        return value;
-    }
-
-    static setTemperature(value: string) {
-        localStorage.setItem(SELECTED_TEMPERATURE, value);
-    }
-
-    static getMaxTokens() {
-        const value = localStorage.getItem(SELECTED_MAX_TOKENS) ?? "1500";
-        return value;
-    }
-
-    static setMaxTokens(value: string) {
-        // amazonq-ignore-next-line: this is the maximum number of tokens
-        localStorage.setItem(SELECTED_MAX_TOKENS, value);
     }
 
     static getUserName() {

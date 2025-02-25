@@ -10,18 +10,20 @@ type SessionHistoryItem @aws_cognito_user_pools {
     references: String
 }
 
+type Configuration @aws_cognito_user_pools {
+    id: String!
+    isCustom: Boolean
+    value: String!
+}
+
 type Session @aws_cognito_user_pools {
     id: String!
     title: String
     startTime: AWSDateTime!
     history: [SessionHistoryItem]
+    configuration: Configuration
 }
 
-type Configuration @aws_cognito_user_pools {
-    id: String!
-    isCustom: Boolean!
-    value: String!
-}
 
 type Model @aws_cognito_user_pools {
     name: String!

@@ -29,6 +29,10 @@ def get_sessions(user_id: str):
             .get("data", {})
             .get("content", "<no title>"),
             "startTime": f'{session.get("StartTime")}',
+            "configuration": {
+                "id": session.get("ConfigurationName"),
+                "value": session.get("ConfigurationValue"),
+            },
         }
         for session in sessions
     ]
@@ -63,6 +67,10 @@ def get_session(user_id: str, id: str):
         .get("content", "<no title>"),
         "startTime": f'{session.get("StartTime")}',
         "history": history,
+        "configuration": {
+            "id": session.get("ConfigurationName"),
+            "value": session.get("ConfigurationValue"),
+        },
     }
 
 

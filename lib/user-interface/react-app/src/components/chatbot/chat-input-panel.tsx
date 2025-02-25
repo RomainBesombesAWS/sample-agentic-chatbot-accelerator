@@ -28,7 +28,6 @@ import { listConfigurations } from "../../graphql/queries";
 
 import {
     ChatBotAction,
-    ChatBotConfiguration,
     ChatBotHeartbeatRequest,
     ChatBotHistoryItem,
     ChatBotMessageResponse,
@@ -37,6 +36,7 @@ import {
     ChatInputState,
     LLMToken,
     InferenceConfiguration,
+    GroupedInferenceConfiguration,
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
@@ -61,8 +61,8 @@ export interface ChatInputPanelProps {
     session: { id: string; loading: boolean };
     messageHistory: ChatBotHistoryItem[];
     setMessageHistory: (history: ChatBotHistoryItem[]) => void;
-    configuration: ChatBotConfiguration;
-    setConfiguration: Dispatch<SetStateAction<ChatBotConfiguration>>;
+    configuration: InferenceConfiguration | null;
+    setConfiguration: Dispatch<SetStateAction<InferenceConfiguration | null>>;
     setInitErrorMessage?: (error?: string) => void;
 }
 
@@ -104,9 +104,9 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     const [readyState, setReadyState] = useState<ReadyState>(
         ReadyState.UNINSTANTIATED
     );
-    const [options, setOptions] = useState<InferenceConfiguration[]>([]);
-    const [selectedConfig, setSelectedConfig] =
-        useState<InferenceConfiguration | null>(null);
+    const [options, setOptions] = useState<GroupedInferenceConfiguration[]>([]);
+    console.log("Configuration:");
+    console.log(props.configuration);
 
     const messageHistoryRef = useRef<ChatBotHistoryItem[]>([]);
 
@@ -114,6 +114,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
     useEffect(() => {
         messageHistoryRef.current = props.messageHistory;
+        props.setConfiguration(props.configuration);
+
     }, [props.messageHistory]);
 
     /*  sets up a subscription to receive messages from an AppSync GraphQL API
@@ -269,7 +271,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             data: {
                 text: value,
                 sessionId: props.session.id,
-                inferenceConfig: selectedConfig?.value,
+                inferenceConfig: props.configuration?.value,
+                inferenceConfigName: props.configuration?.label,
             },
         };
         console.log(request);
@@ -326,12 +329,26 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     useEffect(() => {
         const loadOptions = async () => {
             const configurations = await fetchConfigurations();
-            setOptions(
-                configurations.map((config) => ({
-                    label: config.id,
-                    value: config.value,
-                }))
-            );
+
+            const customConfigs = configurations.filter(config => config.isCustom);
+            const standardConfigs = configurations.filter(config => !config.isCustom);
+
+            setOptions([
+                {
+                    label: "Custom Configurations",
+                    options: customConfigs.map(config => ({
+                        label: config.id,
+                        value: config.value
+                    }))
+                },
+                {
+                    label: "Standard Configurations",
+                    options: standardConfigs.map(config => ({
+                        label: config.id,
+                        value: config.value
+                    }))
+                }
+            ]);
         };
         loadOptions();
     }, []);
@@ -355,21 +372,27 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 actionButtonIconName="send"
                 placeholder={"Ask a question"}
                 ariaLabel={
-                    props.running ? "Prompt input - suppressed" : "Prompt input"
+                    props.running || props.configuration === null ? "Prompt input - suppressed" : "Prompt input"
                 }
                 actionButtonAriaLabel={
-                    props.running
+                    props.running || props.configuration === null
                         ? "Send message button - suppressed"
                         : "Send message"
                 }
+                disabled={props.running || props.configuration === null}
             />
+            {/* description="Select the inference configuration for this thread" */}
             {/* <div className={styles.input_controls}> */}
             <SpaceBetween direction="vertical" size="s" alignItems="end">
-                <FormField label="Configuration" description="Select the KB inference configuration for this thread">
+                <FormField label="Configuration" >
                     <Select
-                        selectedOption={selectedConfig}
+                        data-locator="select-configuration"
+                        disabled={props.running || props.messageHistory.length > 0}
+                        placeholder="Select an inference configuration"
+                        filteringType="auto"
+                        selectedOption={props.configuration}
                         onChange={({ detail }) =>
-                            setSelectedConfig(
+                            props.setConfiguration(
                                 detail.selectedOption as InferenceConfiguration
                             )
                         }
