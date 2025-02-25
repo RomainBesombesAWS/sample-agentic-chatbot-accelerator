@@ -10,7 +10,6 @@ import { useState } from "react";
 import {
     ChatBotHistoryItem,
     ChatBotMessageType,
-    ChatBotConfiguration,
     Reference,
 } from "./types";
 
@@ -27,7 +26,6 @@ import { getPresignedUrl as getPresignedUrlQuery } from "../../graphql/queries";
 
 export interface ChatMessageProps {
     message: ChatBotHistoryItem;
-    configuration?: ChatBotConfiguration;
 }
 
 export default function ChatMessage(props: ChatMessageProps) {

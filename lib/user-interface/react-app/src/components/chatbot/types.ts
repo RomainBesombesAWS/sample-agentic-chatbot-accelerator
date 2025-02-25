@@ -19,12 +19,6 @@ export enum ChatBotAction {
 }
 
 // -------------------------- Interfaces -----------------------------
-export interface ChatBotConfiguration {
-    maxTokens: number;
-    temperature: number;
-    modelId: string;
-}
-
 export interface InferenceConfiguration {
     label: string;
     value: string;

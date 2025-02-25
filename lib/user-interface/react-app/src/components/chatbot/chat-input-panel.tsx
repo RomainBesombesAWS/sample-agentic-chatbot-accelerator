@@ -51,8 +51,8 @@ import { updateMessageHistoryRef } from "./utils";
  * @property {boolean} session.loading - Flag indicating if the session is loading
  * @property {ChatBotHistoryItem[]} messageHistory - Array containing the chat conversation history
  * @property {Function} setMessageHistory - Function to update the message history
- * @property {ChatBotConfiguration} configuration - Configuration settings for the chatbot
- * @property {Dispatch<SetStateAction<ChatBotConfiguration>>} setConfiguration - Function to update the configuration
+ * @property {InferenceConfiguration | null} configuration - Configuration settings for inference
+ * @property {Dispatch<SetStateAction<InferenceConfiguration | null>>} setConfiguration - Function to update the configuration
  * @property {Function} [setInitErrorMessage] - Optional function to set initialization error messages
  */
 export interface ChatInputPanelProps {
