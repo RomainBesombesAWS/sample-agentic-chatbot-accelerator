@@ -44,22 +44,22 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
 
     const handleFileUpload: FileUploadProps['onChange'] = ({ detail}) => {
         setError("");
-        const [file] = detail.value;
+        const [uploadedFile] = detail.value;
 
-        if (file) {
+        if (uploadedFile) {
             const reader = new FileReader();
             reader.onload = (e) => {
                 try {
                     const jsonData = JSON.parse(e.target?.result as string);
                     const jsonString = JSON.stringify(jsonData, null)
                     setConfigData(jsonString);
-                    setFile(file);
+                    setFile(uploadedFile);
                 } catch (err) {
                     setError("Invalid JSON file format");
                     setFile(null);
                 }
             };
-            reader.readAsText(file);
+            reader.readAsText(uploadedFile);
         }
     };
 
