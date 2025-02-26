@@ -383,7 +383,9 @@ def record_handler(record: SQSRecord) -> None:
             )
     except LogosException as err:
         logger.exception(err)
-        err_msg = str(err) if err.get_error_number() in (8, 9, 10) else ERROR_MESSAGE
+        err_msg = (
+            str(err) if err.get_error_number() in (8, 9, 10, 11) else ERROR_MESSAGE
+        )
         err_msg = err_msg.split("]")[-1].strip()
         send_to_client(
             {

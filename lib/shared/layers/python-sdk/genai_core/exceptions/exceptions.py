@@ -190,3 +190,21 @@ class InvalidConfiguration(LogosException):
 
     def __str__(self):
         return f"[{self.get_error_code()}] There's an issue with your profile's inference settings. To resolve this:\n\n- Review the current configuration\n- Check for any invalid or missing parameters\n-Use another configuration."
+
+
+@dataclass
+class KnowledgeBaseWithNoIndexedDocuments(LogosException):
+    """Exception raised when a knowledge base has no indexed documents
+
+    Error code: 011
+
+    Attributes:
+        knowledge_base_id (str): Identifier of the knowledge base that has no indexed documents
+    """
+
+    __error_code__ = 11
+
+    knowledge_base_id: str
+
+    def __str__(self):
+        return f"[{self.get_error_code()}] No indexed documents found in knowledge base '{self.knowledge_base_id}'. Please sync your data sources to populate the knowledge base."

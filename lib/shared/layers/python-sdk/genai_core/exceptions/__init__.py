@@ -8,6 +8,7 @@ from .exceptions import (
     BedrockRuntimeValidationException,
     InvalidConfiguration,
     InvalidReference,
+    KnowledgeBaseWithNoIndexedDocuments,
     LogosException,
     ReadFromDynamoError,
     StartTranscribeJobError,
@@ -28,4 +29,5 @@ __all__ = [
     "TranscribeJobFailed",
     "InvalidReference",
     "InvalidConfiguration",
+    "KnowledgeBaseWithNoIndexedDocuments",
 ]

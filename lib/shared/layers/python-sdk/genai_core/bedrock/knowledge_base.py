@@ -19,6 +19,7 @@ from genai_core.exceptions import (
     BadClient,
     BedrockRuntimeThrottlingException,
     BedrockRuntimeValidationException,
+    KnowledgeBaseWithNoIndexedDocuments,
 )
 
 from .types import (
@@ -115,6 +116,8 @@ class BedrockKnowledgeBaseCaller:
         if self._session_id:
             input_args["sessionId"] = self._session_id
         response = self._client.retrieve_and_generate(**input_args)
+        if "sessionId" not in response:
+            raise KnowledgeBaseWithNoIndexedDocuments(self._config.knowledgeBaseId)
 
         try:
             formatted_response = KnowledgeBaseGenerateResponse(**response)
@@ -174,6 +177,8 @@ class BedrockKnowledgeBaseCaller:
 
         try:
             response = self._client.retrieve_and_generate_stream(**input_args)
+            if "sessionId" not in response:
+                raise KnowledgeBaseWithNoIndexedDocuments(self._config.knowledgeBaseId)
             self._session_id = response["sessionId"]
             event_stream = response["stream"]
 
