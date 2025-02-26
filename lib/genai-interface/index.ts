@@ -39,34 +39,33 @@ export class GenAIInterface extends Construct {
 
         const prefix = generatePrefix(this, props.config.prefix);
 
-        const bedrockPolicy = new iam.PolicyStatement({
-            actions: [
-                "bedrock:RetrieveAndGenerate",
-                "bedrock:Retrieve",
-                "bedrock:InvokeModel",
-                "bedrock:InvokeModelWithResponseStream"
-            ],
-            resources: [
-                props.knowledgeBase.knowledgeBaseArn,
-            ],
-        });
-        const modelPolicy = new iam.PolicyStatement({
-            actions: [
-                "bedrock:InvokeModel",
-                "bedrock:InvokeModelWithResponseStream"
-            ],
-            resources: [
-                `arn:aws:bedrock:${cdk.Aws.REGION}::foundation-model/*`
-            ]
-        });
-        const guardrailPolicy = new iam.PolicyStatement({
-            actions: [
-                "bedrock:ApplyGuardrail",
-            ],
-            resources: [
-                "*"
-            ]
-        });
+        const bedrockPolicyStatements = [
+            new iam.PolicyStatement({
+                actions: [
+                    "bedrock:RetrieveAndGenerate",
+                    "bedrock:Retrieve"
+                ],
+                resources: [props.knowledgeBase.knowledgeBaseArn]
+            }),
+            new iam.PolicyStatement({
+                actions: [
+                    "bedrock:InvokeModel",
+                    "bedrock:InvokeModelWithResponseStream"
+                ],
+                resources: [
+                    `arn:aws:bedrock:*::foundation-model/*`,
+                    `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`
+                ]
+            }),
+            new iam.PolicyStatement({
+                actions: ["bedrock:GetInferenceProfile"],
+                resources: [`arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`]
+            }),
+            new iam.PolicyStatement({
+                actions: ["bedrock:ApplyGuardrail"],
+                resources: ["*"]
+            })
+        ];
 
         const lambdaTimeout = 3;
         const sampleFunction = createLambda(this, {
@@ -87,9 +86,9 @@ export class GenAIInterface extends Construct {
             },
             dir: __dirname,
         });
-        sampleFunction.addToRolePolicy(bedrockPolicy);
-        sampleFunction.addToRolePolicy(modelPolicy);
-        sampleFunction.addToRolePolicy(guardrailPolicy);
+        bedrockPolicyStatements.forEach(statement => {
+            sampleFunction.addToRolePolicy(statement);
+        });
         props.sessionsTable.grantReadWriteData(sampleFunction);
         props.messagesTopic.grantPublish(sampleFunction);
         props.api.grantMutation(sampleFunction);
