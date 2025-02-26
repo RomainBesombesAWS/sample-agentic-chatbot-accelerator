@@ -27,7 +27,7 @@ def get_user_id(router: Router) -> Optional[str]:
     return user_id
 
 
-def fetch_user_id(router: Router):
+def fetch_user_id(router: Router) -> Callable:
     """Decorator factory that creates a decorator to fetch the user ID from the AppSync event.
 
     Args:
@@ -37,7 +37,7 @@ def fetch_user_id(router: Router):
         Callable: A decorator that wraps functions to include the user_id argument
     """
 
-    def decorator(func: Callable):
+    def decorator(func: Callable) -> Callable:
         @wraps(func)
         def wrapper(*args, **kwargs):
             user_id = get_user_id(router)

@@ -5,7 +5,7 @@
 
 
 import functools
-from typing import List, Mapping, Sequence
+from typing import Callable, List, Mapping, Sequence
 
 PRICE_PER_1000_TOKEN = {
     "anthropic.claude-3-sonnet-20240229-v1:0": {
@@ -35,7 +35,7 @@ PRICE_PER_1000_TOKEN = {
 }
 
 
-def compute_price_decorator(func):
+def compute_price_decorator(func: Callable) -> Callable:
     """Decorator function to compute the price based on the number of input/output tokens used by the decorated function.
 
     Args:

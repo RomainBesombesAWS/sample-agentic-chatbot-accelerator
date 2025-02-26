@@ -13,9 +13,14 @@ plugins:
 
 nav:
   - Home: index.md
-  - Architecture: architecture/architecture.md
-  - How to deploy: howto/deploy.md
-  - Roadmap: roadmap/roadmap.md
+  - Overview: src/01-overview.md
+  - Architecture: src/02-architecture.md
+  - Requirements: src/03-requirements.md
+  - Application: src/04-application.md
+  - Roadmap: src/05-roadmap.md
+  - Annex:
+    - How to deploy: src/annex/a-how-to-deploy.md
+    - How to manage configurations: src/annex/b-how-to-configure.md
   - Code References:
     - Overview: api/api.md
     - API Helper: api/api_helper/helper.md
