@@ -18,10 +18,11 @@ nav:
   - Roadmap: roadmap/roadmap.md
   - Code References:
     - Overview: api/api.md
-    - Bedrock: api/bedrock/bedrock.md
     - API Helper: api/api_helper/helper.md
-    - Data Layer: api/data/data.md
+    - Bedrock: api/bedrock/bedrock.md
     - Custom Errors: api/errors/errors.md
+    - Data Layer: api/data/data.md
+    - Data Processing Layer: api/processing/processing.md
 
 copyright: "AWS Generative AI Innovation Center <span style=\"margin-left: 280px;\"></span> POC Engagement Summary <span style=\"margin-left: 350px;\"></span> [Amazon Confidential]"
 

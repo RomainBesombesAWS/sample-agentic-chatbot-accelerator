@@ -6,3 +6,4 @@ This section contains the documentation for all public classes and functions tha
 - [`API Module`](./api_helper/helper.md): functions to be used as helper for API routes implementations
 - [`Data Layer`](./data/data.md): functions to interact with storage (S3 and DynamoDB)
 - [`Custom Errors`](./errors/errors.md): custom exceptions.
+- [`Processing`](./processing/processing.md): types and helper functions for data processing module.

@@ -40,6 +40,15 @@ class UserNotFoundException(LogosException):
 
 @dataclass
 class WriteToDynamoError(LogosException):
+    """Exception raised when a write to DynamoDB operation fails
+
+    Error code: 002
+
+    Attributes:
+        table_name (str): Name of the DynamoDB table that failed to write
+
+    """
+
     __error_code__ = 2
 
     table_name: str
@@ -50,6 +59,15 @@ class WriteToDynamoError(LogosException):
 
 @dataclass
 class ReadFromDynamoError(LogosException):
+    """Exception raised when a read from DynamoDB operation fails
+
+    Error code: 003
+
+    Attributes:
+        table_name (str): Name of the DynamoDB table that failed to read from
+
+    """
+
     __error_code__ = 3
 
     table_name: str
@@ -59,6 +77,11 @@ class ReadFromDynamoError(LogosException):
 
 
 class StartTranscribeJobError(LogosException):
+    """Exception raised when starting an Amazon Transcribe job fails
+
+    Error code: 004
+    """
+
     __error_code__ = 4
 
     def __str__(self):
@@ -66,6 +89,11 @@ class StartTranscribeJobError(LogosException):
 
 
 class TranscribeJobFailed(LogosException):
+    """Exception raised when an Amazon Transcribe job fails to complete
+
+    Error code: 005
+    """
+
     __error_code__ = 5
 
     def __str__(self):
@@ -74,6 +102,14 @@ class TranscribeJobFailed(LogosException):
 
 @dataclass
 class BadClient(LogosException):
+    """Exception raised when an AWS client is missing required methods
+
+    Error code: 006
+
+    Attributes:
+        methods (Sequence[str]): List of method names that are missing from the client
+    """
+
     __error_code__ = 6
 
     methods: Sequence[str]
@@ -84,6 +120,15 @@ class BadClient(LogosException):
 
 @dataclass
 class InvalidReference(LogosException):
+    """Exception raised when a reference is not valid
+
+    Error code: 007
+
+    Attributes:
+        reference_type (str): Type of the invalid reference
+        reference_id (str): Identifier of the invalid reference
+    """
+
     __error_code__ = 7
 
     reference_type: str

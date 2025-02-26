@@ -2,10 +2,7 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ----------------------------------------------------------------------
-
-import re
 from hashlib import blake2b
-from typing import Dict
 
 
 def generate_doc_hash(document_key: str, prefix_level: int = 1) -> str:

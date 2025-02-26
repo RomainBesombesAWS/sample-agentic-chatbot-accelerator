@@ -2,8 +2,10 @@
 
 You can choose between two deployment methods:
 
-- Local Deployment: If you're familiar with local deployments, feel free to proceed directly.
+- Local Deployment: If you're familiar with local deployments, feel free to proceed directly. You will need: Node.js and docker installed.
 - EC2 Deployment: For those who prefer cloud-based deployment, this guide provides instructions for deploying the stack from an EC2 instance.
+
+If you are facing challenges with local deployment that might be because peculiarities of your local setting. In that case, please proceed with deployment from an EC2 instance as described in this guide.
 
 ## IAM Role Setup
 
