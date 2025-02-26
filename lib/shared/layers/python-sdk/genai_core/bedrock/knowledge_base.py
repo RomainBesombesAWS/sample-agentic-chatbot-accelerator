@@ -14,7 +14,12 @@ if TYPE_CHECKING:
     from logging import Logger as StdLogger
     from .types import RetrievedReference
 
-from genai_core.exceptions import BadClient
+from botocore.exceptions import ClientError
+from genai_core.exceptions import (
+    BadClient,
+    BedrockRuntimeThrottlingException,
+    BedrockRuntimeValidationException,
+)
 
 from .types import (
     Citation,
@@ -54,7 +59,7 @@ class BedrockKnowledgeBaseCaller:
         self._client = client
         self._check_client()
 
-        self._config = config
+        self._config: KnowledgeBaseInferenceConfiguration = config
         self._logger = logger
         self._session_id = None
 
@@ -86,8 +91,13 @@ class BedrockKnowledgeBaseCaller:
             query (str): The text query to send to the knowledge base.
 
         Returns:
-            dict: Raw response from the Bedrock Knowledge Base service.
-                  TODO: Response parsing to be implemented.
+            KnowledgeBaseGenerateResponse: Parsed response from the Bedrock Knowledge Base service
+                containing the generated text, citations, and session information.
+
+        Raises:
+            BedrockRuntimeValidationException: If the request parameters are invalid
+            BedrockRuntimeThrottlingException: If request rate exceeds service limits
+            ClientError: For other AWS service errors
 
         Note:
             If a session ID exists, it will be included in the request to maintain
@@ -106,10 +116,22 @@ class BedrockKnowledgeBaseCaller:
             input_args["sessionId"] = self._session_id
         response = self._client.retrieve_and_generate(**input_args)
 
-        formatted_response = KnowledgeBaseGenerateResponse(**response)
+        try:
+            formatted_response = KnowledgeBaseGenerateResponse(**response)
+        except ClientError as err:
+            self._logger.exception(err)
+            if err.response["Error"]["Code"] == "ValidationException":
+                raise BedrockRuntimeValidationException(
+                    err.response["Error"]["Message"]
+                ) from err
+            elif err.response["Error"]["Code"] == "ThrottlingException":
+                raise BedrockRuntimeThrottlingException(
+                    self._config.modelArn, err.response["Error"]["Message"]
+                ) from err
+            else:
+                raise err
 
         self._session_id = formatted_response.sessionId
-        return formatted_response
 
     def retrieve_and_generate_stream(
         self, query: str
@@ -129,6 +151,11 @@ class BedrockKnowledgeBaseCaller:
                 - Guardrail actions as EGuardrailAction enums
                 - Stream completion event as EStreamEvent.STREAM_COMPLETE
 
+        Raises:
+            BedrockRuntimeValidationException: If the request parameters are invalid
+            BedrockRuntimeThrottlingException: If request rate exceeds service limits
+            ClientError: For other AWS service errors
+
         Note:
             If a session ID exists, it will be included in the request to maintain
             conversation context across multiple queries.
@@ -144,19 +171,33 @@ class BedrockKnowledgeBaseCaller:
         }
         if self._session_id:
             input_args["sessionId"] = self._session_id
-        response = self._client.retrieve_and_generate_stream(**input_args)
-        self._session_id = response["sessionId"]
-        event_stream = response["stream"]
 
-        self._logger.info("Parsing streaming event")
+        try:
+            response = self._client.retrieve_and_generate_stream(**input_args)
+            self._session_id = response["sessionId"]
+            event_stream = response["stream"]
 
-        for event in event_stream:
-            if "output" in event:
-                yield event["output"]["text"]
-            if "citation" in event:
-                yield Citation(**event["citation"]["citation"])
-            if "guardrail" in event:
-                yield EGuardrailAction(event["guardrail"]["action"])
+            self._logger.info("Parsing streaming event")
+
+            for event in event_stream:
+                if "output" in event:
+                    yield event["output"]["text"]
+                if "citation" in event:
+                    yield Citation(**event["citation"]["citation"])
+                if "guardrail" in event:
+                    yield EGuardrailAction(event["guardrail"]["action"])
+        except ClientError as err:
+            self._logger.exception(err)
+            if err.response["Error"]["Code"].lower() == "ValidationException".lower():
+                raise BedrockRuntimeValidationException(
+                    err.response["Error"]["Message"]
+                ) from err
+            elif err.response["Error"]["Code"].lower() == "ThrottlingException".lower():
+                raise BedrockRuntimeThrottlingException(
+                    self._config.modelArn, err.response["Error"]["Message"]
+                ) from err
+            else:
+                raise err
 
         yield EStreamEvent.STREAM_COMPLETE
 

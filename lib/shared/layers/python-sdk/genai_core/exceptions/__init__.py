@@ -4,6 +4,8 @@
 # ------------------------------------------------------------------------ #
 from .exceptions import (
     BadClient,
+    BedrockRuntimeThrottlingException,
+    BedrockRuntimeValidationException,
     InvalidReference,
     LogosException,
     ReadFromDynamoError,
@@ -15,6 +17,8 @@ from .exceptions import (
 
 __all__ = [
     "BadClient",
+    "BedrockRuntimeThrottlingException",
+    "BedrockRuntimeValidationException",
     "LogosException",
     "UserNotFoundException",
     "ReadFromDynamoError",

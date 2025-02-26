@@ -17,8 +17,17 @@ class LogosException(Exception):
     __app__ = "LOGOS"
 
     @classmethod
+    def get_error_number(cls) -> int:
+        """Get the numeric error code associated with this exception.
+
+        Returns:
+            int: The error code number defined in the __error_code__ class attribute
+        """
+        return cls.__error_code__
+
+    @classmethod
     def get_error_code(cls) -> str:
-        """Get error code"""
+        """Get the string representation of the error code"""
         return f"{cls.__app__}-{str(cls.__error_code__).zfill(3)}"
 
     def __str__(self) -> str:
@@ -136,3 +145,40 @@ class InvalidReference(LogosException):
 
     def __str__(self):
         return f"[{self.get_error_code()}] Reference of type {self.reference_type} with identifier {self.reference_id} is not valid"
+
+
+@dataclass
+class BedrockRuntimeValidationException(LogosException):
+    """Exception raised when a model cannot be used for on-demand throughput
+
+    Error code: 008
+
+    Attributes:
+        original_err_message (str): original error message returned by botocore
+    """
+
+    __error_code__ = 8
+
+    original_err_message: str
+
+    def __str__(self):
+        return f"[{self.get_error_code()}] {self.original_err_message}"
+
+
+@dataclass
+class BedrockRuntimeThrottlingException(LogosException):
+    """Exception raised when a model cannot be used for on-demand throughput
+
+    Error code: 008
+
+    Attributes:
+        original_err_message (str): original error message returned by botocore
+    """
+
+    __error_code__ = 9
+
+    model_arn: str
+    original_err_message: str
+
+    def __str__(self):
+        return f"[{self.get_error_code()}] Model [{self.model_arn.split("/")[-1]}]: {self.original_err_message}"

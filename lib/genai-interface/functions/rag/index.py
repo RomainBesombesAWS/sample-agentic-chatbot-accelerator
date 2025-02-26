@@ -41,7 +41,8 @@ from genai_core.bedrock.types import (
 )
 from genai_core.data.dynamo import ChatHistoryHandler
 from genai_core.exceptions import LogosException
-from pydantic import field_serializer
+
+# from pydantic import ValidationError
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
@@ -377,10 +378,25 @@ def record_handler(record: SQSRecord) -> None:
                     },
                 }
             )
-    except (
-        LogosException,
-        Exception,
-    ) as err:  # TODO remove generic Exception after code refactoring
+    except LogosException as err:
+        logger.exception(err)
+        err_msg = str(err) if err.get_error_number() in (8, 9) else ERROR_MESSAGE
+        err_msg = err_msg.split("]")[-1].strip()
+        send_to_client(
+            {
+                "action": "error",
+                "userId": detail.userId,
+                "timestamp": str(int(round(datetime.now(timezone.utc).timestamp()))),
+                "type": "text",
+                "data": {
+                    # We do not send to the client the content of the error as it might contain infrastructure info
+                    "content": err_msg,
+                    "sessionId": detail.data.sessionId,
+                    "type": "text",
+                },
+            }
+        )
+    except Exception as err:
         logger.exception(err)
         send_to_client(
             {
@@ -390,7 +406,7 @@ def record_handler(record: SQSRecord) -> None:
                 "type": "text",
                 "data": {
                     # We do not send to the client the content of the error as it might contain infrastructure info
-                    "content": ERROR_MESSAGE,
+                    "content": "An unexpected error has occurred. Please submit an issue to the project maintainers with the Lambda function logs for assistance.",
                     "sessionId": detail.data.sessionId,
                     "type": "text",
                 },
