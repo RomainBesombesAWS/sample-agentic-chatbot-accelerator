@@ -6,6 +6,7 @@ from .exceptions import (
     BadClient,
     BedrockRuntimeThrottlingException,
     BedrockRuntimeValidationException,
+    InvalidConfiguration,
     InvalidReference,
     LogosException,
     ReadFromDynamoError,
@@ -26,4 +27,5 @@ __all__ = [
     "StartTranscribeJobError",
     "TranscribeJobFailed",
     "InvalidReference",
+    "InvalidConfiguration",
 ]

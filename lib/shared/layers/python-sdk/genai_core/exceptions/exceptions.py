@@ -182,3 +182,11 @@ class BedrockRuntimeThrottlingException(LogosException):
 
     def __str__(self):
         return f"[{self.get_error_code()}] Model [{self.model_arn.split("/")[-1]}]: {self.original_err_message}"
+
+
+@dataclass
+class InvalidConfiguration(LogosException):
+    __error_code__ = 10
+
+    def __str__(self):
+        return f"[{self.get_error_code()}] There's an issue with your profile's inference settings. To resolve this:\n\n- Review the current configuration\n- Check for any invalid or missing parameters\n-Use another configuration."

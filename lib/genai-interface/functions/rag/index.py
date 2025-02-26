@@ -40,9 +40,8 @@ from genai_core.bedrock.types import (
     Token,
 )
 from genai_core.data.dynamo import ChatHistoryHandler
-from genai_core.exceptions import LogosException
-
-# from pydantic import ValidationError
+from genai_core.exceptions import InvalidConfiguration, LogosException
+from pydantic import ValidationError
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
@@ -260,7 +259,11 @@ def handle_run(record: InputModel) -> None:
     loaded_cfg = json.loads(record.data.inferenceConfig)
     logger.info(loaded_cfg)
 
-    config = KnowledgeBaseInferenceConfiguration(**loaded_cfg)
+    try:
+        config = KnowledgeBaseInferenceConfiguration(**loaded_cfg)
+    except ValidationError as err:
+        logger.error("Invalid configuration")
+        raise InvalidConfiguration() from err
     logger.info(
         f"Retrieve and generate configuration: {config.model_dump(mode="json", exclude_none=True)}"
     )
@@ -380,7 +383,7 @@ def record_handler(record: SQSRecord) -> None:
             )
     except LogosException as err:
         logger.exception(err)
-        err_msg = str(err) if err.get_error_number() in (8, 9) else ERROR_MESSAGE
+        err_msg = str(err) if err.get_error_number() in (8, 9, 10) else ERROR_MESSAGE
         err_msg = err_msg.split("]")[-1].strip()
         send_to_client(
             {
