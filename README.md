@@ -34,4 +34,5 @@ If you want to reuse the same technical stack of this project for other assets, 
 
 Core:
 
-- Paolo Irrera (@pirrera)
+- Paolo Irrera (pirrera@)
+- Ovidiu Iacoboaiea (oviacob@)
