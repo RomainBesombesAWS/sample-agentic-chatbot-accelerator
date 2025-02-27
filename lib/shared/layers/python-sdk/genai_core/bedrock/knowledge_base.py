@@ -113,13 +113,13 @@ class BedrockKnowledgeBaseCaller:
                 "type": "KNOWLEDGE_BASE",  # ! We ignore for the time being the "EXTERNAL_SOURCES" option
             },
         }
-        if self._session_id:
-            input_args["sessionId"] = self._session_id
-        response = self._client.retrieve_and_generate(**input_args)
-        if "sessionId" not in response:
-            raise KnowledgeBaseWithNoIndexedDocuments(self._config.knowledgeBaseId)
-
         try:
+            response = self._client.retrieve_and_generate(**input_args)
+            if not self._session_id and "sessionId" not in response:
+                raise KnowledgeBaseWithNoIndexedDocuments(self._config.knowledgeBaseId)
+            if not self._session_id:
+                self._session_id = response["sessionId"]
+
             formatted_response = KnowledgeBaseGenerateResponse(**response)
         except ClientError as err:
             self._logger.exception(err)
@@ -133,8 +133,6 @@ class BedrockKnowledgeBaseCaller:
                 ) from err
             else:
                 raise err
-
-        self._session_id = formatted_response.sessionId
 
     def retrieve_and_generate_stream(
         self, query: str
@@ -177,9 +175,11 @@ class BedrockKnowledgeBaseCaller:
 
         try:
             response = self._client.retrieve_and_generate_stream(**input_args)
-            if "sessionId" not in response:
+
+            if not self._session_id and "sessionId" not in response:
                 raise KnowledgeBaseWithNoIndexedDocuments(self._config.knowledgeBaseId)
-            self._session_id = response["sessionId"]
+            if not self._session_id:
+                self._session_id = response["sessionId"]
             event_stream = response["stream"]
 
             self._logger.info("Parsing streaming event")
