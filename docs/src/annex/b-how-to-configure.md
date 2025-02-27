@@ -165,13 +165,13 @@ This section showcases common configuration examples that users can implement. W
 <details>
 <summary>CLI command to generate hybrid search configuration</summary>
 
-> python scripts/create_inference_configuration.py --name hybrid-search --config.knowledgeBaseId MS6C3XQILZ --config.modelArn arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0 --config.generationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 1500 --config.generationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.2 --config.retrievalConfiguration.vectorSearchConfiguration.numberOfResults 5 --config.retrievalConfiguration.vectorSearchConfiguration.overrideSearchType HYBRID
+> python scripts/create_inference_configuration.py --name hybrid-search --config.knowledgeBaseId YOUR-KB-ID --config.modelArn arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0 --config.generationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 1500 --config.generationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.2 --config.retrievalConfiguration.vectorSearchConfiguration.numberOfResults 5 --config.retrievalConfiguration.vectorSearchConfiguration.overrideSearchType HYBRID
 
 </details>
 
 ```json
 {
-  "knowledgeBaseId": "MS6C3XQILZ",
+  "knowledgeBaseId": "YOUR-KB-ID",
   "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0",
   "generationConfiguration": {
     "inferenceConfig": {
@@ -196,12 +196,12 @@ This section showcases common configuration examples that users can implement. W
 <details>
 <summary>CLI command to generate configuration with query decomposition</summary>
 
-> python scripts/create_inference_configuration.py --name hybrid-search --config.knowledgeBaseId MS6C3XQILZ --config.modelArn arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0 --config.generationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 1500 --config.generationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.2 --config.retrievalConfiguration.vectorSearchConfiguration.numberOfResults 5 --config.orchestrationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 500 --config.orchestrationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.8 --config.orchestrationConfiguration.performanceConfig.latency standard
+> python scripts/create_inference_configuration.py --name hybrid-search --config.knowledgeBaseId YOUR-KB-ID --config.modelArn arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0 --config.generationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 1500 --config.generationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.2 --config.retrievalConfiguration.vectorSearchConfiguration.numberOfResults 5 --config.orchestrationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 500 --config.orchestrationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.8 --config.orchestrationConfiguration.performanceConfig.latency standard
 </details>
 
 ```json
 {
-  "knowledgeBaseId": "MS6C3XQILZ",
+  "knowledgeBaseId": "YOUR-KB-ID",
   "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0",
   "generationConfiguration": {
     "inferenceConfig": {
@@ -240,14 +240,14 @@ This section showcases common configuration examples that users can implement. W
 <details>
 <summary>CLI command to generate configuration with reranking</summary>
 
-> python scripts/create_inference_configuration.py --name custom-prompt --config.knowledgeBaseId MS6C3XQILZ --config.modelArn arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0 --config.generationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 1500 --config.generationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.2 --config.retrievalConfiguration.vectorSearchConfiguration.numberOfResults 5 --config.orchestrationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 500 --config.orchestrationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.8 --config.orchestrationConfiguration.performanceConfig.latency standard --config.generationConfiguration.promptTemplate.textPromptTemplate cache/custom-prompts/aws-expert.txt
+> python scripts/create_inference_configuration.py --name custom-prompt --config.knowledgeBaseId YOUR-KB-ID --config.modelArn arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0 --config.generationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 1500 --config.generationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.2 --config.retrievalConfiguration.vectorSearchConfiguration.numberOfResults 5 --config.orchestrationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 500 --config.orchestrationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.8 --config.orchestrationConfiguration.performanceConfig.latency standard --config.generationConfiguration.promptTemplate.textPromptTemplate cache/custom-prompts/aws-expert.txt
 </details>
 
 Note that the in the CLI command we provide the path to a file that contains the prompt template instead of the actual prompt template.
 
 ```json
 {
-  "knowledgeBaseId": "MS6C3XQILZ",
+  "knowledgeBaseId": "YOUR-KB-ID",
   "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0",
   "generationConfiguration": {
     "inferenceConfig": {
@@ -292,13 +292,13 @@ Note that the in the CLI command we provide the path to a file that contains the
 <details>
 <summary>CLI command to generate configuration with reranking</summary>
 
-> python scripts/create_inference_configuration.py --name reranking --config.knowledgeBaseId MS6C3XQILZ --config.modelArn arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0 --config.generationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 1500 --config.generationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.2 --config.retrievalConfiguration.vectorSearchConfiguration.numberOfResults 5 --config.retrievalConfiguration.vectorSearchConfiguration.rerankingConfiguration.bedrockRerankingConfiguration.metadataConfiguration.selectionMode ALL --config.retrievalConfiguration.vectorSearchConfiguration.rerankingConfiguration.bedrockRerankingConfiguration.modelConfiguration.modelArn amazon.rerank-v1:0
+> python scripts/create_inference_configuration.py --name reranking --config.knowledgeBaseId YOUR-KB-ID --config.modelArn arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0 --config.generationConfiguration.inferenceConfig.textInferenceConfig.maxTokens 1500 --config.generationConfiguration.inferenceConfig.textInferenceConfig.temperature 0.2 --config.retrievalConfiguration.vectorSearchConfiguration.numberOfResults 5 --config.retrievalConfiguration.vectorSearchConfiguration.rerankingConfiguration.bedrockRerankingConfiguration.metadataConfiguration.selectionMode ALL --config.retrievalConfiguration.vectorSearchConfiguration.rerankingConfiguration.bedrockRerankingConfiguration.modelConfiguration.modelArn amazon.rerank-v1:0
 
 </details>
 
 ```json
 {
-  "knowledgeBaseId": "MS6C3XQILZ",
+  "knowledgeBaseId": "YOUR-KB-ID",
   "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0",
   "generationConfiguration": {
     "inferenceConfig": {
