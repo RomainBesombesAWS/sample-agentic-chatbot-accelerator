@@ -27,6 +27,40 @@ def save_to_json(model: CliModel):
     if not DESTINATION_FOLDER.exists():
         DESTINATION_FOLDER.mkdir(parents=True)
 
+    # If prompt template are provided - read file containing those
+    if (
+        model.config.orchestrationConfiguration
+        and model.config.orchestrationConfiguration.promptTemplate
+    ):
+        AssertionError(
+            model.config.orchestrationConfiguration.promptTemplate.textPromptTemplate.endswith(
+                (".txt", ".xml", ".md")
+            ),
+            "Orchestration template has to be passed as file.",
+        )
+        with open(
+            model.config.orchestrationConfiguration.promptTemplate.textPromptTemplate,
+            "r",
+        ) as fid:
+            model.config.orchestrationConfiguration.promptTemplate.textPromptTemplate = (
+                fid.read()
+            )
+
+    if model.config.generationConfiguration.promptTemplate:
+        AssertionError(
+            model.config.generationConfiguration.promptTemplate.textPromptTemplate.endswith(
+                (".txt", ".xml", ".md")
+            ),
+            "Generation prompt template has to be passed as file.",
+        )
+        with open(
+            model.config.generationConfiguration.promptTemplate.textPromptTemplate,
+            "r",
+        ) as fid:
+            model.config.generationConfiguration.promptTemplate.textPromptTemplate = (
+                fid.read()
+            )
+
     with open(f"{DESTINATION_FOLDER / model.name}.json", "w") as fid:
         fid.write(
             model.config.model_dump_json(
