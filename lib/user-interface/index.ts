@@ -70,8 +70,6 @@ export class UserInterface extends Construct {
             removalPolicy: cdk.RemovalPolicy.DESTROY,
             autoDeleteObjects: true,
             enforceSSL: true,
-            websiteIndexDocument: "index.html",
-            websiteErrorDocument: "index.html",
             serverAccessLogsBucket: logsBucket,
         });
 
