@@ -50,7 +50,7 @@ export class GenAIInterface extends Construct {
             new iam.PolicyStatement({
                 actions: [
                     "bedrock:InvokeModel",
-                    "bedrock:InvokeModelWithResponseStream"
+                    "bedrock:InvokeModelWithResponseStream",
                 ],
                 resources: [
                     `arn:aws:bedrock:*::foundation-model/*`,
@@ -62,7 +62,7 @@ export class GenAIInterface extends Construct {
                 resources: [`arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`]
             }),
             new iam.PolicyStatement({
-                actions: ["bedrock:ApplyGuardrail"],
+                actions: ["bedrock:ApplyGuardrail", "bedrock:Rerank"],
                 resources: ["*"]
             })
         ];

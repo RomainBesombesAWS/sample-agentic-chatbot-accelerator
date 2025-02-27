@@ -364,24 +364,24 @@ class RerankingMetadataConfiguration(BaseModel):
     including which selection mode to use and specific field configurations.
 
     Attributes:
-        selectionMode (RerankingMetadataSelectionMode): The mode for selecting which metadata
-            fields to include in reranking. See RerankingMetadataSelectionMode enum for options.
-        selectiveModeConfiguration (RerankingSelectiveModeConfiguration): Configuration for
+        selectionMode (ERerankingMetadataSelectionMode): The mode for selecting which metadata
+            fields to include in reranking. See ERerankingMetadataSelectionMode enum for options.
+        selectiveModeConfiguration (Optional[RerankingSelectiveModeConfiguration]): Configuration for
             selective mode, specifying which fields to include/exclude. Only used when
-            selectionMode is SELECTIVE.
+            selectionMode is SELECTIVE. Optional field.
 
     Examples:
         >>> config = RerankingMetadataConfiguration(
-        ...     selectionMode=RerankingMetadataSelectionMode.SELECTIVE,
+        ...     selectionMode=ERerankingMetadataSelectionMode.SELECTIVE,
         ...     selectiveModeConfiguration=RerankingSelectiveModeConfiguration(
-        ...         fieldsToInclude=[{"fieldName": "title"}],
-        ...         fieldsToExclude=[{"fieldName": "timestamp"}]
+        ...         fieldsToInclude=[RerankingFieldName(fieldName="title")],
+        ...         fieldsToExclude=[RerankingFieldName(fieldName="timestamp")]
         ...     )
         ... )
     """
 
     selectionMode: ERerankingMetadataSelectionMode
-    selectiveModeConfiguration: RerankingSelectiveModeConfiguration
+    selectiveModeConfiguration: Optional[RerankingSelectiveModeConfiguration] = None
 
 
 class RerankingModelConfiguration(BaseModel):
@@ -413,21 +413,26 @@ class BedrockRerankingConfiguration(BaseModel):
     including metadata handling, model configuration, and number of results to rerank.
 
     Attributes:
-        metadataConfiguration (RerankingMetadataConfiguration): Configuration for how metadata
+        modelConfiguration (RerankingModelConfiguration): Configuration for the reranking model to be used.
+            See RerankingModelConfiguration for details.
+        metadataConfiguration (Optional[RerankingMetadataConfiguration]): Optional configuration for how metadata
             should be handled during reranking. See RerankingMetadataConfiguration for details.
-        modelConfiguration (RerankingModelConfiguration): Configuration for the reranking model to be used. See RerankingModelConfiguration for details.
         numberOfRerankedResults (Optional[int]): Number of results to rerank. If not specified, all retrieved results will be reranked.
 
     Examples:
         >>> config = BedrockRerankingConfiguration(
-        ...     metadataConfiguration=metadata_config,
-        ...     modelConfiguration=model_config,
+        ...     modelConfiguration=RerankingModelConfiguration(
+        ...         modelArn="arn:aws:bedrock:us-west-2:123456789012:model/my-reranking-model"
+        ...     ),
+        ...     metadataConfiguration=RerankingMetadataConfiguration(
+        ...         selectionMode=ERerankingMetadataSelectionMode.SELECTIVE
+        ...     ),
         ...     numberOfRerankedResults=10
         ... )
     """
 
-    metadataConfiguration: RerankingMetadataConfiguration
     modelConfiguration: RerankingModelConfiguration
+    metadataConfiguration: Optional[RerankingMetadataConfiguration] = None
     numberOfRerankedResults: Optional[int] = None
 
 
@@ -492,11 +497,55 @@ class KnowledgeBaseRetrievalConfiguration(BaseModel):
 
 
 class VectorSearchConfig(BaseModel):
+    """Configuration for vector search operations in knowledge base queries.
+
+    This class wraps the knowledge base retrieval configuration specifically for vector search operations,
+    providing settings for controlling how vector-based similarity searches are performed.
+
+    Attributes:
+        vectorSearchConfiguration (KnowledgeBaseRetrievalConfiguration): Configuration parameters
+            for retrieving results using vector search, including number of results, filtering,
+            search type and reranking options. See KnowledgeBaseRetrievalConfiguration for details.
+
+    Examples:
+        >>> config = VectorSearchConfig(
+        ...     vectorSearchConfiguration=KnowledgeBaseRetrievalConfiguration(
+        ...         numberOfResults=10,
+        ...         overrideSearchType=SearchType.SEMANTIC
+        ...     )
+        ... )
+    """
+
     vectorSearchConfiguration: KnowledgeBaseRetrievalConfiguration
 
 
 class KnowledgeBaseInferenceConfiguration(BaseModel):
-    # TODO specify that this corresponds to `knowledgeBaseConfiguration`
+    """Configuration for knowledge base inference operations.
+
+    This class defines the complete configuration for performing inference operations on a knowledge base,
+    including model settings, generation parameters, retrieval configuration and optional orchestration settings.
+
+    Attributes:
+        knowledgeBaseId (str): The unique identifier of the knowledge base to query
+        modelArn (str): The Amazon Resource Name (ARN) of the model to use for inference or its identifier
+        generationConfiguration (KnowledgeBaseGenerationConfiguration): Configuration for response generation
+            including inference settings, performance optimization, prompts and guardrails.
+            See KnowledgeBaseGenerationConfiguration for details.
+        retrievalConfiguration (VectorSearchConfig): Configuration for vector search and retrieval
+            from the knowledge base. See VectorSearchConfig for details.
+        orchestrationConfiguration (Optional[KnowledgeBaseOrchestrationConfiguration]): Optional
+            configuration for orchestrating query preprocessing and optimization.
+            See KnowledgeBaseOrchestrationConfiguration for details.
+
+    Examples:
+        >>> config = KnowledgeBaseInferenceConfiguration(
+        ...     knowledgeBaseId="kb-123",
+        ...     modelArn="arn:aws:bedrock:us-west-2:123456789012:model/my-model",
+        ...     generationConfiguration=generation_config,
+        ...     retrievalConfiguration=retrieval_config
+        ... )
+    """
+
     knowledgeBaseId: str
     modelArn: str
     generationConfiguration: KnowledgeBaseGenerationConfiguration
