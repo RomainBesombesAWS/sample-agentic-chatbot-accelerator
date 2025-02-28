@@ -60,3 +60,50 @@ The API supports real-time message delivery through the `receiveMessages` subscr
 - Enables immediate client-side updates for streaming tokens and complete responses
 
 This subscription architecture is optimized for real-time chat applications, ensuring secure and efficient message delivery while maintaining session persistence.
+
+## Document processing pipeline
+
+<figure id="fig-pipeline" style="text-align: center;">
+  <img src="../imgs/02-architecture/document-processing-pipeline.png" alt="method-Pipeline" style="max-width: 95%;">
+  <figcaption>Figure 2: Document processing pipeline.</figcaption>
+</figure>
+
+[Figure 2](#fig-pipeline) demonstrates an AWS Step Functions workflow that prepares diverse document types for integration with Amazon Bedrock Knowledge Bases. The workflow processes:
+
+- All [natively supported Bedrock Knowledge Bases formats](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-ds.html#kb-ds-supported-doc-formats-limits)
+- Multimedia content (video and audio files)
+
+The workflow architecture, shown in [Figure 2](#fig-doc-processing), comprises four core components:
+
+1. **Kick-off condition**
+   - Triggered by file uploads to the `inputs/` prefix in the data S3 bucket
+   - Utilizes a centralized "datalake bucket" for storing inputs, intermediate artifacts, and processed outputs
+   - Implements parallel processing through map states for multiple resources
+
+2. **Caching Mechanism**
+   - Creates and maintains document processing states in DynamoDB
+   - Implements three processing paths:
+     - Skip processing for previously processed documents
+     - Wait for completion of in-progress documents
+     - Initialize processing for new documents
+
+3. **Processing Logic**
+   - Handles different file types through specialized workflows:
+     - **Native formats**: Direct transfer to destination (PDFs, Word documents, CSV, TXT, HTML, markdown)
+     - **Multimedia files**: Processing through SQS Transcribe queue and Lambda-powered transcription
+     - **Queue-based processing**: Implements status monitoring with Lambda completion markers
+     - **Unsupported formats**: Graceful exit with appropriate status indicators
+
+4. **Metadata Management**
+   - Generates required JSON metadata files for Bedrock Knowledge Bases compatibility
+   - Creates paired metadata files (e.g., `toto.txt.json` for `toto.txt`)
+   - Initializes with basic `filename` attribute
+   - Supports extensible metadata through custom implementations
+
+
+Processed documents are stored in the `knowledge-base-data-source` prefix. While the CDK construct automatically configures data source associations, synchronization with Bedrock Knowledge Bases requires manual intervention through either:
+
+- AWS Management Console
+- AWS CLI commands
+
+The synchronization process triggers Bedrock Knowledge Bases' managed chunking and embedding operations, with parameters defined in the [CDK configuration](../../bin/config.ts).
