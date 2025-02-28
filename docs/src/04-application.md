@@ -11,35 +11,35 @@
 [Figure 3](#fig-playground) illustrates the main interface, the _playground_ page, where users interact with the knowledge base-augmented large language model. The interface comprises several key components:
 
 1. **Configuration Selector**
-   - Mandatory selection of inference configuration before interaction
-   - Configuration remains fixed throughout the session
-   - Chat functionality is disabled until configuration is selected
+      - Mandatory selection of inference configuration before interaction
+      - Configuration remains fixed throughout the session
+      - Chat functionality is disabled until configuration is selected
 
 2. **Query Input**
-   - Located in the "Ask a question" bar
-   - Triggers the `sendQuery` mutation upon submission
-   - Input becomes disabled when:
-     - No configuration is selected
-     - Model is actively generating a response
+      - Located in the "Ask a question" bar
+      - Triggers the `sendQuery` mutation upon submission
+      - Input becomes disabled when:
+        - No configuration is selected
+        - Model is actively generating a response
 
 3. **User Messages**
-   - Displayed with user initials (first two characters of authenticated email)
-   - Clearly distinguishes user inputs in the conversation flow
+      - Displayed with user initials (first two characters of authenticated email)
+      - Clearly distinguishes user inputs in the conversation flow
 
 4. **Model Responses**
-   - Real-time token streaming
-   - Accompanied by the generative AI Cloudscape logo
-   - Provides immediate visual feedback during generation
+      - Real-time token streaming
+      - Accompanied by the generative AI Cloudscape logo
+      - Provides immediate visual feedback during generation
 
 5. **Source References**
-   - Expandable section containing reference materials
-   - Features:
-     - Direct links to source documents (web pages or S3 presigned URLs)
-     - Contextual chunks used for response generation
+      - Expandable section containing reference materials
+      - Features:
+        - Direct links to source documents (web pages or S3 presigned URLs)
+        - Contextual chunks used for response generation
 
 6. **Session Management**
-   - "New Thread" button for starting fresh conversations
-   - Maintains separate conversation contexts
+      - "New Thread" button for starting fresh conversations
+      - Maintains separate conversation contexts
 
 > **Note**: The interface is designed to provide a seamless experience while maintaining transparency about the sources and context used in response generation.
 
@@ -56,20 +56,20 @@
 The session history table (1) includes:
 
 - **Conversation Title**: Displays the initial user query
-  - Interactive: Click to resume the conversation
-  - Serves as a quick reference for conversation context
+    - Interactive: Click to resume the conversation
+    - Serves as a quick reference for conversation context
 - **Timestamp**: Records the conversation initiation time
 - **Configuration**: Shows the inference configuration used for the session
 
 The control panel (2) provides essential session management functions:
 
 - **Session Controls**
-   - Create new sessions
-   - Refresh conversation list
+     - Create new sessions
+     - Refresh conversation list
 
 - **Deletion Options**
-   - Selective deletion of marked sessions
-   - Bulk deletion of all user sessions
+     - Selective deletion of marked sessions
+     - Bulk deletion of all user sessions
 
 > **Note**: All session management operations are scoped to the authenticated user, maintaining strict isolation between different users' conversation histories.
 
@@ -87,11 +87,11 @@ The main table (1) displays configurations with the following attributes:
 
 - **Name**: Unique identifier for each configuration
 - **Type**: Configuration classification
-  - `custom`: User-specific configurations
-  - `default`: Shared configurations available to all users
+    - `custom`: User-specific configurations
+    - `default`: Shared configurations available to all users
 - **Actions** (4): Available operations
-  - View configuration details
-  - Delete configuration (custom configurations only)
+    - View configuration details
+    - Delete configuration (custom configurations only)
 
 A dedicated filter bar (2) enables users to filter configurations by type.
 
@@ -103,7 +103,8 @@ The management toolbar (3) provides the following functions:
 - **Delete**: Remove custom configurations
   > **Note**: The delete function is automatically disabled for default configurations to prevent unauthorized removal of shared resources
 
-Note that:
+It is also worth mentioning that:
+
 - Custom configurations are private to the creating user
 - Default configurations are protected and accessible to all users
 - Modification rights are restricted based on configuration type

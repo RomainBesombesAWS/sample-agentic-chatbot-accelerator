@@ -7,20 +7,21 @@ The project deliberately concentrates on Retrieval-Augmented Generation (RAG) wi
 ### Strategic Design Decisions
 
 1. **Knowledge Base Optimization**
-   - Enables dedicated focus on knowledge base configuration optimization
-   - Facilitates scientific approach to performance tuning
-   - Creates a robust foundation for potential agent integration
-   - Allows thorough validation of retrieval and generation capabilities
+      - Enables dedicated focus on knowledge base configuration optimization
+      - Facilitates scientific approach to performance tuning
+      - Creates a robust foundation for potential agent integration
+      - Allows thorough validation of retrieval and generation capabilities
 
 2. **Project Manageability**
-   - Maintains clear project boundaries
-   - Ensures sustainable long-term maintenance
-   - Reduces complexity in implementation and testing
-   - Enables faster iteration and improvement cycles
+      - Maintains clear project boundaries
+      - Ensures sustainable long-term maintenance
+      - Reduces complexity in implementation and testing
+      - Enables faster iteration and improvement cycles
 
 ### Design Philosophy
 
 Rather than viewing this as a limitation, it represents a deliberate architectural choice that:
+
 - Prioritizes excellence in core RAG functionality
 - Establishes a solid foundation for future extensions
 - Ensures reliability and maintainability

@@ -39,14 +39,14 @@ While RAG shows high reuse potential, some might question the need for a new ass
 
 1. Current Gap: ADOSEA does not integrate with Amazon Bedrock Knowledge Bases.
 2. Why Not Modify ADOSEA? Several factors make this impractical:
-   1. Declining Maintenance: ADOSEA's codebase shows significantly decreasing activity:
-      - Q3-2023: 635 commits
-      - Q4-2023: 388 commits
-      - Q1-2024: 43 commits
-      - Q2-2024: 29 commits
-      - Q3-2024: 2 commits
-   2. Technical Limitations: Teams outside GenAIIC have identified two problematic areas in ADOSEA's tech stack:
-      - Streamlit UI limitations
-      - Python as the CDK language choice
+      1. Declining Maintenance: ADOSEA's codebase shows significantly decreasing activity:
+         - Q3-2023: 635 commits
+         - Q4-2023: 388 commits
+         - Q1-2024: 43 commits
+         - Q2-2024: 29 commits
+         - Q3-2024: 2 commits
+      2. Technical Limitations: Teams outside GenAIIC have identified two problematic areas in ADOSEA's tech stack:
+         - Streamlit UI limitations
+         - Python as the CDK language choice
 
 This new asset addresses current limitations while leveraging modern, production-ready technologies. By utilizing Amazon Bedrock Knowledge Bases, TypeScript CDK, and Cloudscape components, it provides a maintainable, scalable solution that aligns with current best practices and customer needs for RAG applications.
