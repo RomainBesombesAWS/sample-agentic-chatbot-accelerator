@@ -17,6 +17,18 @@ interface VectorKnowledgeBaseProps {
     config: SystemConfig;
 }
 
+/**
+ * A construct that creates and configures a DynamoDB table for storing inference configurations.
+ * 
+ * The table uses ConfigName as the partition key and UserId as the sort key.
+ * It includes a global secondary index "byUserId" to enable querying by user ID.
+ * 
+ * The table is configured with:
+ * - Pay per request billing
+ * - AWS managed encryption
+ * - Point-in-time recovery enabled
+ * - Destroy removal policy
+ */
 export class InferenceConfiguration extends Construct {
     public readonly table: dynamodb.Table;
 
