@@ -25,7 +25,9 @@ from aws_lambda_powertools.utilities.parser import BaseModel, parse
 from genai_core.api_helper.appsync import AppSyncClient
 from genai_core.api_helper.message_handler import send_to_client
 from genai_core.api_helper.types import ChatbotAction
-from genai_core.bedrock.knowledge_base import (
+from genai_core.bedrock.callers import (
+    BaseCaller,
+    AgentBaseCaller,
     BedrockKnowledgeBaseCaller,
     FormatCitations,
     include_refs_into_answer,
@@ -36,6 +38,7 @@ from genai_core.bedrock.types import (
     EGuardrailAction,
     ERole,
     EStreamEvent,
+    AgentInferenceConfiguration,
     KnowledgeBaseInferenceConfiguration,
     Token,
 )
@@ -67,7 +70,6 @@ ERROR_MESSAGE = os.environ.get(
 )
 BEDROCK_REGION = os.environ.get("BEDROCK_REGION", os.environ["AWS_REGION"])
 ACCOUNT_ID = os.environ["ACCOUNT_ID"]
-KNOWLEDGE_BASE_ID = os.environ.get("KNOWLEDGE_BASE_ID", "undefine")
 GRAPHQL_ENDPOINT = os.environ.get("GRAPHQL_ENDPOINT", "undefined")
 # ------------------------------------------------------------------- #
 
@@ -130,7 +132,7 @@ def handle_heartbeat(record: InputModel) -> None:
 
 @tracer.capture_method
 async def handle_stream(
-    caller: BedrockKnowledgeBaseCaller,
+    caller: BaseCaller,
     query: str,
     user_id: str,
     session_id: str,
@@ -146,8 +148,8 @@ async def handle_stream(
     5. Publishing tokens to AppSync for real-time updates
 
     Args:
-        caller (BedrockKnowledgeBaseCaller): The caller object for making Bedrock KB requests
-        query (str): The query text to send to the knowledge base
+        caller (BaseCaller): The caller object for making Bedrock requests
+        query (str): The query text
         user_id (str): ID of the user making the request
         session_id (str): ID of the current chat session
         appsync_client (AppSyncClient): Client for publishing updates to AppSync
@@ -164,7 +166,7 @@ async def handle_stream(
     citations = []
     guardrails = []
     run_id = str(uuid.uuid4())
-    for stream_element in caller.retrieve_and_generate_stream(query=query):
+    for stream_element in caller.invoke_stream(query=query):
         if stream_element == EStreamEvent.STREAM_COMPLETE:
             break
 
@@ -248,10 +250,10 @@ def handle_run(record: InputModel) -> None:
     )
 
     history = history_handler.load_chat_history()
-    kb_session_id = history_handler.load_knowledge_base_session()
+    bedrock_session_id = history_handler.load_bedrock_session()
     if history:
         logger.info(f"Number of messages in the history = {len(history)}.")
-        logger.info(f"Knowledge base session ID = {kb_session_id}.")
+        logger.info(f"Knowledge base session ID = {bedrock_session_id}.")
         logger.debug(json.dumps([elem.model_dump() for elem in history]))
     else:
         logger.info(f"Session {record.data.sessionId} has not history yet.")
@@ -259,19 +261,36 @@ def handle_run(record: InputModel) -> None:
     loaded_cfg = json.loads(record.data.inferenceConfig)
     logger.info(loaded_cfg)
 
-    try:
-        config = KnowledgeBaseInferenceConfiguration(**loaded_cfg)
-    except ValidationError as err:
-        logger.error("Invalid configuration")
-        raise InvalidConfiguration() from err
-    logger.info(
-        f"Retrieve and generate configuration: {config.model_dump(mode="json", exclude_none=True)}"
-    )
-    caller = BedrockKnowledgeBaseCaller(
-        client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config
-    )
-    if kb_session_id:
-        caller.session_id = kb_session_id
+    if loaded_cfg.get("mode")=="knowledgebase":
+        try:
+            config = KnowledgeBaseInferenceConfiguration(**loaded_cfg)
+        except ValidationError as err:
+            logger.error("Invalid configuration")
+            raise InvalidConfiguration() from err
+        logger.info(
+            f"Retrieve and generate configuration: {config.model_dump(mode="json", exclude_none=True)}"
+        )
+        caller = BedrockKnowledgeBaseCaller(
+            client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config
+        )
+    elif loaded_cfg.get("mode")=="agent":
+        try:
+            config = AgentInferenceConfiguration(**loaded_cfg)
+        except ValidationError as err:
+            logger.error("Invalid configuration")
+            raise InvalidConfiguration() from err
+        logger.info(
+            f"Retrieve and generate configuration: {config.model_dump(mode="json", exclude_none=True)}"
+        )
+        caller = AgentBaseCaller(
+            client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config,
+        )
+    else:
+        raise LogosException("Invalid configuration mode")
+    
+
+    if bedrock_session_id:
+        caller.session_id = bedrock_session_id
 
     appsync_client = AppSyncClient(endpoint=GRAPHQL_ENDPOINT, logger=logger)
 
@@ -301,7 +320,7 @@ def handle_run(record: InputModel) -> None:
     history_handler.add_message_to_chat(
         message=user_prompt,
         render=True,
-        knowledge_base_id=caller.session_id,
+        bedrock_session_id=caller.session_id,
         configuration_name=record.data.inferenceConfigName,
         is_custom_config=record.data.isCustomConfig,
         inference_config_as_str=record.data.inferenceConfig,

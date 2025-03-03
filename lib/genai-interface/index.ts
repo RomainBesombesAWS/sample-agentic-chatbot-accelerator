@@ -28,6 +28,7 @@ interface GenAIConstructProps {
     readonly byUserIdIndex: string;
     readonly messagesTopic: sns.Topic;
     readonly knowledgeBase: bedrock.VectorKnowledgeBase
+    readonly agent: bedrock.Agent
     readonly api: appsync.GraphqlApi;
 }
 
@@ -69,8 +70,8 @@ export class GenAIInterface extends Construct {
 
         const lambdaTimeout = 3;
         const sampleFunction = createLambda(this, {
-            name: `${prefix}-bedrockKnowledgeBase-caller`,
-            asset: "rag",
+            name: `${prefix}-bedrockAgent-caller`,
+            asset: "agent",
             handler: "index.handler",
             timeout: lambdaTimeout,
             memorySize: 512,
@@ -80,12 +81,13 @@ export class GenAIInterface extends Construct {
                 SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 MESSAGE_TOPIC_ARN: props.messagesTopic.topicArn,
-                KNOWLEDGE_BASE_ID: props.knowledgeBase.knowledgeBaseId,
                 ACCOUNT_ID: cdk.Stack.of(this).account,
                 GRAPHQL_ENDPOINT: props.api.graphqlUrl,
             },
             dir: __dirname,
         });
+        props.agent.testAlias.grantInvoke(sampleFunction);
+
         bedrockPolicyStatements.forEach(statement => {
             sampleFunction.addToRolePolicy(statement);
         });

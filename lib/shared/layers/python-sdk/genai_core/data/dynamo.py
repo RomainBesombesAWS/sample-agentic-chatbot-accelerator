@@ -190,10 +190,10 @@ class ChatHistoryHandler:
         self._logger.info("Session has not conversation history yet.")
         return None
 
-    def load_knowledge_base_session(self) -> str:
+    def load_bedrock_session(self) -> str:
         items = self._get_items()
-        if items and "KnowledgeBaseSessionId" in items:
-            return items["KnowledgeBaseSessionId"]
+        if items and "BedrockSessionId" in items:
+            return items["BedrockSessionId"]
 
         self._logger.info("Session has not conversation history yet.")
         return None
@@ -221,7 +221,7 @@ class ChatHistoryHandler:
         self,
         message: ChatbotMessage,
         render: bool,
-        knowledge_base_id: Optional[str] = None,
+        bedrock_session_id: Optional[str] = None,
         references: Optional[List[Dict]] = None,
         inferenceConfig: Optional[Dict] = None,
         configuration_name: Optional[str] = None,
@@ -272,7 +272,7 @@ class ChatHistoryHandler:
                 "UserId": self._user_id,
                 "History": to_add,
                 "StartTime": datetime.now(timezone.utc).isoformat(),
-                "KnowledgeBaseSessionId": knowledge_base_id,
+                "BedrockSessionId": bedrock_session_id,
             }
             if configuration_name:
                 new_item_attributes["ConfigurationName"] = configuration_name

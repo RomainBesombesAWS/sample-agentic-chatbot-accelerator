@@ -199,12 +199,12 @@ class KnowledgeBaseWithNoIndexedDocuments(LogosException):
     Error code: 011
 
     Attributes:
-        knowledge_base_id (str): Identifier of the knowledge base that has no indexed documents
+        bedrock_session_id (str): Identifier of the knowledge base that has no indexed documents
     """
 
     __error_code__ = 11
 
-    knowledge_base_id: str
+    bedrock_session_id: str
 
     def __str__(self):
-        return f"[{self.get_error_code()}] No indexed documents found in knowledge base '{self.knowledge_base_id}'. Please sync your data sources to populate the knowledge base."
+        return f"[{self.get_error_code()}] No indexed documents found in knowledge base '{self.bedrock_session_id}'. Please sync your data sources to populate the knowledge base."

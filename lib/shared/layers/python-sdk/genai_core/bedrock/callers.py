@@ -5,8 +5,11 @@
 # -----------------------------------------------------------------------
 from __future__ import annotations
 
+from abc import abstractmethod, ABC
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Generator, Optional, Sequence, Union
+from typing import TYPE_CHECKING, Dict, Generator, Optional, Sequence, Union, List
+import uuid
+import datetime
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
@@ -26,12 +29,236 @@ from .types import (
     Citation,
     EGuardrailAction,
     EStreamEvent,
-    KnowledgeBaseGenerateResponse,
+    # KnowledgeBaseGenerateResponse,
     KnowledgeBaseInferenceConfiguration,
+    AgentInferenceConfiguration,
+    GenerateResponse,
+    KnowledgeBaseGenerateResponse,
 )
 
 
-class BedrockKnowledgeBaseCaller:
+def generate_random_session_id():
+    # Get current timestamp in ISO format
+    timestamp = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    # Generate a random UUID
+    random_uuid = str(uuid.uuid4())
+    # Combine them to create a unique session ID
+    session_id = f"{timestamp}-{random_uuid}"
+    return session_id
+
+
+class BaseCaller(ABC):
+    """A class for making calls to Amazon Bedrock service (stream mode)."""
+
+    __req_method__ = ("invoke_stream",)
+    _session_id: str
+    logger: Union[StdLogger, Logger]
+
+    @property
+    def session_id(self) -> Optional[str]:
+        """Get the current session ID.
+
+        Returns:
+            str: The current session ID, or None if no session is active.
+        """
+        return self._session_id
+
+    @session_id.setter
+    def session_id(self, value: str) -> None:
+        """Set the session ID.
+
+        Args:
+            value (str): The session ID to set.
+        """
+        self._session_id = value
+
+    @abstractmethod
+    def invoke(
+        self,
+        query: str,
+    ) -> GenerateResponse:
+        """See example of using the BaseCaller"""
+        pass
+
+    @abstractmethod
+    def invoke_stream(
+        self,
+        query: str,
+    ) -> Generator[Union[str, Citation, EGuardrailAction, EStreamEvent], None, None]:
+        """See example of using the BaseCaller"""
+        pass
+
+    def start_new_session(self) -> None:
+        """Resets the current session by clearing the session ID.
+
+        This method clears the session ID to start a fresh conversation context.
+        Any subsequent calls to retrieve_and_generate() will not include the previous
+        session information.
+
+        """
+        self._session_id = None
+        self._logger.info("Session reset")
+
+    ######################################################## Private ########################################################
+    def _check_client(self):
+        """Validates that required methods exist on the client.
+
+        Raises `BadClient` if any required methods are missing.
+        """
+
+        def is_valid_method(method_name: str) -> bool:
+            return hasattr(self._client, method_name) and callable(
+                getattr(self._client, method_name)
+            )
+
+        invalid_methods = [
+            method for method in self.__req_method__ if not is_valid_method(method)
+        ]
+
+        if invalid_methods:
+            raise BadClient(invalid_methods)
+
+
+class AgentBaseCaller(BaseCaller):
+    """A class for making calls to Amazon Bedrock Agent.
+
+    This class handles interactions with the Bedrock Agent service, providing methods
+    to retrieve (if a Knowledge Base is attached to the agent) and generate responses
+    based on queries against the agent's knowledge bases and action groups.
+
+    Attributes:
+        __req_method__ (tuple): Required methods that must exist on the client.
+
+    Args:
+        client (BaseClient): Boto3 client for making API calls to Bedrock.
+        config_kbs (AgentKnowledgeBaseConfiguration): KBs configuration for agent inference.
+        logger (Union[StdLogger, Logger]): Logger instance for tracking operations.
+    """
+
+    __req_method__ = ("invoke_agent",)
+
+    def __init__(
+        self,
+        client: BaseClient,
+        config: AgentInferenceConfiguration,
+        logger: Union[StdLogger, Logger],
+    ):
+        self._client = client
+        self._check_client()
+
+        self._config: AgentInferenceConfiguration = config
+        self._logger = logger
+        self._session_id = None
+
+    def invoke(
+        self,
+        query: str,
+    ):
+        # TODO: implement non-streaming invoke for agent
+        raise NotImplementedError("Not implemented")
+        
+    def invoke_stream(
+        self,
+        query: str,
+    ) -> Generator[Union[str, Citation, EGuardrailAction, EStreamEvent], None, None]:
+        """Retrieves information from the agent and generates a streaming response.
+
+        Makes a streaming call to the Bedrock Agent service to retrieve relevant information
+        based on the input query and generate responses as they become available.
+
+        Args:
+            query (str): The text query to send to the knowledge base.
+
+        Yields:
+            Union[str, Citation, EGuardrailAction, EStreamEvent]: A stream of:
+                - Text responses as strings
+                - Citations as Citation objects
+                - Guardrail actions as EGuardrailAction enums
+                - Stream completion event as EStreamEvent.STREAM_COMPLETE
+
+        Raises:
+            BedrockRuntimeValidationException: If the request parameters are invalid
+            BedrockRuntimeThrottlingException: If request rate exceeds service limits
+            ClientError: For other AWS service errors
+
+        Note:
+            If a session ID exists, it will be included in the request to maintain
+            conversation context across multiple queries.
+        """
+        if not self._session_id:
+            self._session_id = generate_random_session_id()
+
+        input_args = {
+            "sessionId": self._session_id,
+            "agentId": self._config.agentId,
+            "agentAliasId": self._config.agentAliasId,
+            "enableTrace": True,
+            "inputText": query,
+            "sessionState": {
+                "knowledgeBaseConfigurations": [
+                    x.model_dump(mode="json", exclude_none=True)
+                    for x in self._config.knowledgeBaseConfigurations
+                ]
+            },
+            "streamingConfigurations": {
+                "applyGuardrailInterval": 100,
+                "streamFinalResponse": True,
+            },
+        }
+
+        try:
+            response = self._client.invoke_agent(**input_args)
+
+            event_stream = response["completion"]
+
+            self._logger.info("Parsing streaming event")
+
+            for event in event_stream:
+                if "trace" in event:
+                    trace_l1 = event["trace"]
+                    # TODO: process trace
+                    # - agentAliasId
+                    # - agentId
+                    # - callerChain
+                    # - collaboratorName
+                    # - sessionId
+                    # - trace
+                    if "trace" in trace_l1:
+                        trace_l2 = trace_l1["trace"]
+                        # TODO: process trace
+                        # - customOrchestrationTrace
+                        # - failureTrace
+                        # - guardrailTrace
+                        if "guardrailTrace" in trace_l2:
+                            yield EGuardrailAction(trace_l2["guardrailTrace"]["action"])
+                        # - orchestrationTrace
+                        # - postProcessingTrace
+                        # - routingClassifierTrace
+
+                if "chunk" in event:
+                    chunk = event["chunk"]
+                    if "bytes" in chunk:
+                        yield chunk["bytes"].decode()
+                    if "attribution" in chunk and "citations" in chunk["attribution"]:
+                        for citation in chunk["attribution"]["citations"]:
+                            yield Citation(**citation)
+        except ClientError as err:
+            self._logger.exception(err)
+            if err.response["Error"]["Code"].lower() == "ValidationException".lower():
+                raise BedrockRuntimeValidationException(
+                    err.response["Error"]["Message"]
+                ) from err
+            elif err.response["Error"]["Code"].lower() == "ThrottlingException".lower():
+                raise BedrockRuntimeThrottlingException(
+                    self._config.modelArn, err.response["Error"]["Message"]
+                ) from err
+            else:
+                raise err
+
+        yield EStreamEvent.STREAM_COMPLETE
+
+
+class BedrockKnowledgeBaseCaller(BaseCaller):
     """A class for making calls to Amazon Bedrock Knowledge Base.
 
     This class handles interactions with the Bedrock Knowledge Base service, providing methods
@@ -64,25 +291,7 @@ class BedrockKnowledgeBaseCaller:
         self._logger = logger
         self._session_id = None
 
-    @property
-    def session_id(self) -> Optional[str]:
-        """Get the current session ID.
-
-        Returns:
-            str: The current session ID, or None if no session is active.
-        """
-        return self._session_id
-
-    @session_id.setter
-    def session_id(self, value: str) -> None:
-        """Set the session ID.
-
-        Args:
-            value (str): The session ID to set.
-        """
-        self._session_id = value
-
-    def retrieve_and_generate(self, query: str) -> KnowledgeBaseGenerateResponse:
+    def invoke(self, query: str) -> KnowledgeBaseGenerateResponse:
         """Retrieves information from the knowledge base and generates a response.
 
         Makes a call to the Bedrock Knowledge Base service to retrieve relevant information
@@ -134,7 +343,7 @@ class BedrockKnowledgeBaseCaller:
             else:
                 raise err
 
-    def retrieve_and_generate_stream(
+    def invoke_stream(
         self, query: str
     ) -> Generator[Union[str, Citation, EGuardrailAction, EStreamEvent], None, None]:
         """Retrieves information from the knowledge base and generates a streaming response.
@@ -205,36 +414,6 @@ class BedrockKnowledgeBaseCaller:
                 raise err
 
         yield EStreamEvent.STREAM_COMPLETE
-
-    def start_new_session(self) -> None:
-        """Resets the current session by clearing the session ID.
-
-        This method clears the session ID to start a fresh conversation context.
-        Any subsequent calls to retrieve_and_generate() will not include the previous
-        session information.
-
-        """
-        self._session_id = None
-        self._logger.info("Session reset")
-
-    ######################################################## Private ########################################################
-    def _check_client(self):
-        """Validates that required methods exist on the client.
-
-        Raises `BadClient` if any required methods are missing.
-        """
-
-        def is_valid_method(method_name: str) -> bool:
-            return hasattr(self._client, method_name) and callable(
-                getattr(self._client, method_name)
-            )
-
-        invalid_methods = [
-            method for method in self.__req_method__ if not is_valid_method(method)
-        ]
-
-        if invalid_methods:
-            raise BadClient(invalid_methods)
 
 
 class FormatCitations:

@@ -121,6 +121,8 @@ interface RetrievalConfiguration {
  * @property embeddingModel - Configuration for the embedding model
  * @property embeddingModel.modelId - ID of the embedding model to use
  * @property embeddingModel.vectorDimension - Dimension of the embedding vectors
+ * @property orchestratingModel - Configuration for the agent orchestration model
+ * @property orchestratingModel.modelId - ID of the orchestration model
  * @property inferenceConfig - Configuration for inference
  * @property inferenceConfig.knowledgeBaseId - ID of the knowledge base
  * @property inferenceConfig.modelArn - ARN of the model to use
@@ -151,6 +153,10 @@ export interface SystemConfig {
     embeddingModel: {
         modelId: string;
         vectorDimension: number;
+    }
+
+    orchestratingModel: {
+        modelId: string;
     }
 
     inferenceConfig: {
