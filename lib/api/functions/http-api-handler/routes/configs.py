@@ -13,7 +13,10 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from botocore.exceptions import ClientError
 from genai_core.api_helper.auth import fetch_user_id
-from genai_core.bedrock.types import KnowledgeBaseInferenceConfiguration
+from genai_core.bedrock.types import (
+    KnowledgeBaseInferenceConfiguration,
+    AgentInferenceConfiguration,
+)
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -153,8 +156,20 @@ def create_configuration(user_id: str, configName: str, configValue: str) -> boo
 
     try:
         loaded_cfg = json.loads(configValue)
-        KnowledgeBaseInferenceConfiguration(**loaded_cfg)
-        logger.info("The configuration is valid because it was successfully parsed")
+        mode = loaded_cfg["mode"]
+        if mode == "knowledgebase":
+            KnowledgeBaseInferenceConfiguration(**loaded_cfg)
+            logger.info(
+                "The knowledge base configuration is valid because it was successfully parsed"
+            )
+        elif mode == "agent":
+            AgentInferenceConfiguration(**loaded_cfg)
+            logger.info(
+                "The agent configuration is valid because it was successfully parsed"
+            )
+        else:
+            logger.error("Invalid configuration")
+            return False
     except (json.JSONDecodeError, pydantic.ValidationError):
         logger.error("Invalid configuration")
         return False
