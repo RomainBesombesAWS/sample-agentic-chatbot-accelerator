@@ -32,12 +32,6 @@ export class PublicWebsite extends Construct {
     const prefix = generatePrefix(this, props.config.prefix);
     const account = cdk.Stack.of(this).account;
 
-    const originAccessIdentity = new cf.OriginAccessIdentity(
-      this,
-      "S3OriginUser",
-    );
-    props.websiteBucket.grantRead(originAccessIdentity);
-
     const distributionLogsBucket = new s3.Bucket(this, "webDistributionLogs", {
       bucketName: `${prefix}-distribution-log-bucket-${account}`,
       objectOwnership: s3.ObjectOwnership.OBJECT_WRITER,
