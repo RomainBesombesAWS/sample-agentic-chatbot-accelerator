@@ -14,8 +14,8 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 # ------------------------- Lambda Powertools ------------------------ #
-logger = Logger(service="Logos-dataProcessing-readTranscribe")
-tracer = Tracer(service="Logos-dataProcessing-readTranscribe")
+logger = Logger(service="Logos-actionGroups")
+tracer = Tracer(service="Logos-actionGroups")
 # -------------------------------------------------------------------- #
 
 # ------------------------- Environment Variables -------------------- #
