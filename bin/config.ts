@@ -33,6 +33,9 @@ export function getConfig(): SystemConfig {
             modelId: "amazon.titan-embed-text-v2:0",
             vectorDimension: 1024,
         },
+        orchestratingModel:{
+            modelId: "anthropic.claude-3-haiku-20240307-v1:0"
+        },
         inferenceConfig: {
             knowledgeBaseId: "XXX",  // to be replaced at construct time
             modelArn: "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0",

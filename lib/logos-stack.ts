@@ -13,6 +13,8 @@ import { UserInterface } from "./user-interface";
 import { generatePrefix } from "./shared/utils";
 import { DataProcessing } from "./data-processing";
 import { VectorKnowledgeBase } from "./knowledge-base";
+import { ActionGroups } from "./action-groups";
+import { Agent } from "./agent";
 import { InferenceConfiguration} from "./configs";
 
 export interface LogosProps extends cdk.StackProps {
@@ -65,6 +67,19 @@ export class LogosStack extends cdk.Stack {
       },
     );
 
+    const actionGroups = new ActionGroups(this, "ActionGroupsConstruct", {
+      shared: shared,
+      config: props.config,
+    });
+
+    const agent = new Agent(this, "AgentConstruct", {
+      shared: shared,
+      config: props.config,
+      configTable: inferenceConfigTable,
+      knowledgeBases: [knowledgeBase.knowledgeBase],
+      actionGroups: [actionGroups.agDateTime],
+    });
+
     const auth = new Authentication(this, "Authentication", props.config);
 
     const api = new ChatbotApi(this, "ChatbotApi", {
@@ -82,6 +97,7 @@ export class LogosStack extends cdk.Stack {
       byUserIdIndex: api.byUserIndex,
       messagesTopic: api.messagesTopic,
       knowledgeBase: knowledgeBase.knowledgeBase,
+      agent: agent.agent,
       api: api.graphqlApi,
     });
     api.messagesTopic.addSubscription(
