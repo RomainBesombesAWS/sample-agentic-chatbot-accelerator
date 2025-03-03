@@ -1,21 +1,20 @@
 {
-    "functions": [
-      {
-        "description": "Returns the current date and time in the specified timezone",
-        "name": "getCurrentTime",
-        "parameters": {
-          "timezone": {
-            "type": "string",
-            "description": "The timezone to get the current date and time for (e.g., \"UTC\", \"America/New_York\")",
-            "required": true
-          },
-          "format": {
-            "type": "string",
-            "description": "Optional format for the date and time (e.g., %Y-%m-%d %H:%M:%S.%f)",
-            "required": false
-          }
+  "functions": [
+    {
+      "description": "Returns the current date and time in the specified timezone",
+      "name": "getCurrentTime",
+      "parameters": {
+        "timezone": {
+          "type": "string",
+          "description": "The timezone to get the current date and time for (e.g., \"UTC\", \"America/New_York\")",
+          "required": true
+        },
+        "format": {
+          "type": "string",
+          "description": "Optional format for the date and time (e.g., %Y-%m-%d %H:%M:%S.%f)",
+          "required": false
         }
       }
-    ]
-  }
-  
+    }
+  ]
+}

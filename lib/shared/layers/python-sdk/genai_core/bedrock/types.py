@@ -91,6 +91,7 @@ class TextOutput(BaseModel):
 
     text: str
 
+
 class EGuardrailAction(Enum):
     """Defines the possible guardrail actions taken during response generation.
 
@@ -101,7 +102,8 @@ class EGuardrailAction(Enum):
 
     INTERVENED = "INTERVENED"
     NONE = "NONE"
-    
+
+
 class GenerateResponse(BaseModel):
     """Response from a non-streaming generate operation containing citations and output.
 
@@ -127,6 +129,7 @@ class GenerateResponse(BaseModel):
     output: TextOutput
     sessionId: str
     guardrailAction: Optional[EGuardrailAction] = None
+
 
 # ----------------------------------------------------------------------------------- #
 #  Definition of Types for Bedrock Knowledge Bases retrieve and generate configuration
@@ -607,9 +610,6 @@ class KnowledgeBaseInferenceConfiguration(BaseModel):
 # ----------------------------------------------------------------------------------- #
 
 
-
-
-
 class Interval(BaseModel):
     """Represents an interval with start and end positions, typically used
     to identify spans of text or other sequential data.
@@ -1061,16 +1061,17 @@ class KnowledgeBaseGenerateResponse(GenerateResponse):
 #   >>> Inputs
 # ----------------------------------------------------------------------------------- #
 
+
 class AgentKnowledgeBaseConfiguration(BaseModel):
     knowledgeBaseId: str
     retrievalConfiguration: RetrievalConfiguration
+
 
 class AgentInferenceConfiguration(BaseModel):
     agentId: str
     agentAliasId: str
     knowledgeBaseConfigurations: Optional[List[AgentKnowledgeBaseConfiguration]]
 
-    
 
 # ----------------------------------------------------------------------------------- #
 #   >>> Outputs

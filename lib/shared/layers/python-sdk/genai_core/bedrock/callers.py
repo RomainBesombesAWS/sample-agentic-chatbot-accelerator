@@ -156,7 +156,7 @@ class AgentBaseCaller(BaseCaller):
     ):
         # TODO: implement non-streaming invoke for agent
         raise NotImplementedError("Not implemented")
-        
+
     def invoke_stream(
         self,
         query: str,

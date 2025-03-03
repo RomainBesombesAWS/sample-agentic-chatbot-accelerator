@@ -261,7 +261,7 @@ def handle_run(record: InputModel) -> None:
     loaded_cfg = json.loads(record.data.inferenceConfig)
     logger.info(loaded_cfg)
 
-    if loaded_cfg.get("mode")=="knowledgebase":
+    if loaded_cfg.get("mode") == "knowledgebase":
         try:
             config = KnowledgeBaseInferenceConfiguration(**loaded_cfg)
         except ValidationError as err:
@@ -273,7 +273,7 @@ def handle_run(record: InputModel) -> None:
         caller = BedrockKnowledgeBaseCaller(
             client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config
         )
-    elif loaded_cfg.get("mode")=="agent":
+    elif loaded_cfg.get("mode") == "agent":
         try:
             config = AgentInferenceConfiguration(**loaded_cfg)
         except ValidationError as err:
@@ -283,11 +283,12 @@ def handle_run(record: InputModel) -> None:
             f"Retrieve and generate configuration: {config.model_dump(mode="json", exclude_none=True)}"
         )
         caller = AgentBaseCaller(
-            client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config,
+            client=BEDROCK_AGENT_RUNTIME_CLIENT,
+            logger=logger,
+            config=config,
         )
     else:
         raise LogosException("Invalid configuration mode")
-    
 
     if bedrock_session_id:
         caller.session_id = bedrock_session_id

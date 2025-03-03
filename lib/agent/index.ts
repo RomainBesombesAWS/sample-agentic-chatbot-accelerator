@@ -58,7 +58,7 @@ export class Agent extends Construct {
     ) {
       throw new Error(
         `${props.config.embeddingModel.modelId} is not supported. ` +
-          `Valid options are ${VALID_ORCHESTRATING_MODELS.join(", ")}`,
+        `Valid options are ${VALID_ORCHESTRATING_MODELS.join(", ")}`,
       );
     }
 

@@ -33,7 +33,7 @@ export function getConfig(): SystemConfig {
             modelId: "amazon.titan-embed-text-v2:0",
             vectorDimension: 1024,
         },
-        orchestratingModel:{
+        orchestratingModel: {
             modelId: "anthropic.claude-3-haiku-20240307-v1:0"
         },
         inferenceConfig: {
