@@ -7,7 +7,6 @@ import * as cdk from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
-import { AgentActionGroup } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/bedrock";
 import { Construct } from "constructs";
 import { NagSuppressions } from "cdk-nag";
 import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
@@ -39,7 +38,7 @@ interface AgentBaseProps {
   readonly shared: Shared;
   readonly config: SystemConfig;
   readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
-  readonly actionGroups: AgentActionGroup[];
+  readonly actionGroups: bedrock.AgentActionGroup[];
   readonly configTable: dynamodb.Table;
 }
 

@@ -7,7 +7,6 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
-import { AgentActionGroup } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/bedrock";
 import { Construct } from "constructs";
 import { NagSuppressions } from "cdk-nag";
 
@@ -28,7 +27,7 @@ interface ActionGroupsProps {
 }
 
 export class ActionGroups extends Construct {
-  public readonly agDateTime: AgentActionGroup;
+  public readonly agDateTime: bedrock.AgentActionGroup;
   // ... define other action groups
 
   constructor(scope: Construct, id: string, props: ActionGroupsProps) {
@@ -51,7 +50,8 @@ export class ActionGroups extends Construct {
       dir: __dirname,
     });
 
-    this.agDateTime = new AgentActionGroup({
+
+    this.agDateTime = new bedrock.AgentActionGroup({
       name: `${prefix}-actiongroup-datetime`,
       description: "Use this functions to get information about the date-time.",
       executor: bedrock.ActionGroupExecutor.fromlambdaFunction(funcTime),
