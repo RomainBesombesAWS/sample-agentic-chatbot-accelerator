@@ -156,7 +156,7 @@ def create_configuration(user_id: str, configName: str, configValue: str) -> boo
 
     try:
         loaded_cfg = json.loads(configValue)
-        mode = loaded_cfg["mode"]
+        mode = loaded_cfg.get("mode", None)
         if mode == "knowledgebase":
             KnowledgeBaseInferenceConfiguration(**loaded_cfg)
             logger.info(
