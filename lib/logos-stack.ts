@@ -156,5 +156,4 @@ export class LogosStack extends cdk.Stack {
       ],
     );
   }
-   );
-    }
+}
