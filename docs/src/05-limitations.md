@@ -1,33 +1,8 @@
 # Known Limitations
 
-## Focused Scope: Knowledge Base Implementation
+## Focused Scope: Knowledge Base & Angets Implementation
 
-The project deliberately concentrates on Retrieval-Augmented Generation (RAG) without incorporating agent-based functionalities. While knowledge bases often serve as foundational components in agent-powered platforms, this focused approach was strategically chosen for several reasons:
-
-### Strategic Design Decisions
-
-1. **Knowledge Base Optimization**
-      - Enables dedicated focus on knowledge base configuration optimization
-      - Facilitates scientific approach to performance tuning
-      - Creates a robust foundation for potential agent integration
-      - Allows thorough validation of retrieval and generation capabilities
-
-2. **Project Manageability**
-      - Maintains clear project boundaries
-      - Ensures sustainable long-term maintenance
-      - Reduces complexity in implementation and testing
-      - Enables faster iteration and improvement cycles
-
-### Design Philosophy
-
-Rather than viewing this as a limitation, it represents a deliberate architectural choice that:
-
-- Prioritizes excellence in core RAG functionality
-- Establishes a solid foundation for future extensions
-- Ensures reliability and maintainability
-- Provides a clear path for integration with agent-based systems
-
-> **Note**: The focused scope allows users to optimize their knowledge base implementation before potentially incorporating it into more complex agent-based architectures.
+The project deliberately concentrates on Retrieval-Augmented Generation (RAG) and Agents. 
 
 ## Configuration
 
