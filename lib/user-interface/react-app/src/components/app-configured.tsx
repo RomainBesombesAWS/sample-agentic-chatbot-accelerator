@@ -16,12 +16,14 @@ import { StorageHelper } from "../common/helpers/storage-helper";
 import { Mode } from "@cloudscape-design/global-styles";
 import "@aws-amplify/ui-react/styles.css";
 import { CHATBOT_NAME } from "../common/constants";
+import { useTranslation } from 'react-i18next';
 
 export default function AppConfigured() {
     const { tokens } = useTheme();
     const [config, setConfig] = useState<AppConfig | null>(null);
     const [error, setError] = useState<boolean | null>(null);
     const [theme, setTheme] = useState(StorageHelper.getTheme());
+    const { t } = useTranslation("LOGOS");
 
     useEffect(() => {
         (async () => {
@@ -87,7 +89,7 @@ export default function AppConfigured() {
                     }}
                 >
                     <Alert header="Configuration error" type="error">
-                        Error loading configuration from "
+                        {t("COMMON.ERRORS.LOAD_ERROR_MSG")} "
                         <a
                             href="/aws-exports.json"
                             style={{ fontWeight: "600" }}
@@ -110,7 +112,7 @@ export default function AppConfigured() {
                     alignItems: "center",
                 }}
             >
-                <StatusIndicator type="loading">Loading</StatusIndicator>
+                <StatusIndicator type="loading">{t("COMMON.INFO.LOADING_MSG")}</StatusIndicator>
             </div>
         );
     }

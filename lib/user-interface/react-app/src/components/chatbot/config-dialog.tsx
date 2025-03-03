@@ -19,6 +19,7 @@ import {
 } from "@cloudscape-design/components";
 
 import { createConfiguration as createConfigurationMut } from "../../graphql/mutations";
+import { useTranslation } from 'react-i18next';
 
 export interface ConfigurationManagerProps {
     visible: boolean
@@ -30,6 +31,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
     const [configData, setConfigData] = useState<string | null>(null);
     const [file, setFile] = useState<File | null>(null);
     const [error, setError] = useState("");
+    const { t } = useTranslation("LOGOS");
 
     const client = generateClient();
 
@@ -110,14 +112,14 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                         alignItems="center"
                     >
                         <Button variant="link" onClick={cancelChanges}>
-                            Cancel
+                            {t("CHATBOT.CONFIGURATION.CANCEL_BUTTON")}
                         </Button>
                         <Button
                             variant="primary"
                             onClick={addConfiguration}
                             disabled={!configName || !configData}
-                        >
-                            Save configuration
+                            >
+                            {t("CHATBOT.CONFIGURATION.SAVE_BUTTON")}
                         </Button>
                     </SpaceBetween>
                 </Box>

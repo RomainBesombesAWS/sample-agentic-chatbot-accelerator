@@ -9,15 +9,18 @@ import { Header, HelpPanel } from "@cloudscape-design/components";
 import BaseAppLayout from "../../components/base-app-layout";
 import { useParams } from "react-router-dom";
 import Chat from "../../components/chatbot/chat";
+import { useTranslation } from 'react-i18next';
+
 export default function Playground() {
     const { sessionId } = useParams();
+    const { t } = useTranslation("LOGOS");
 
     return (
         <BaseAppLayout
             info={
-                <HelpPanel header={<Header variant="h3">User's Guide</Header>}>
+                <HelpPanel header={<Header variant="h3">{t('CHATBOT.PLAYGROUND.USER_GUIDE_MSG')}</Header>}>
                     <p>
-                        Build RAG with Bedrock Knowledge Base by customizing your configuration.
+                        {t('CHATBOT.PLAYGROUND.HELP_MSG')}
                     </p>
                 </HelpPanel>
             }

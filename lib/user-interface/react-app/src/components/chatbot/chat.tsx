@@ -25,6 +25,7 @@ import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
 import styles from "../../styles/chat.module.scss";
 import { getSession } from "../../graphql/queries";
+import { useTranslation } from 'react-i18next';
 
 
 /**
@@ -48,6 +49,7 @@ export default function Chat(props: { sessionId?: string }) {
     const [messageHistory, setMessageHistory] = useState<ChatBotHistoryItem[]>(
         []
     );
+    const { t } = useTranslation("LOGOS");
 
     useEffect(() => {
         if (!appContext) return;
@@ -140,7 +142,7 @@ export default function Chat(props: { sessionId?: string }) {
                 )}
                 {session?.loading && (
                     <StatusIndicator type="loading">
-                        Loading session
+                        {t("CHATBOT.PLAYGROUND.LOADING_MSG")}
                     </StatusIndicator>
                 )}
             </div>
@@ -162,7 +164,7 @@ export default function Chat(props: { sessionId?: string }) {
                         onClick={handleNewChat}
                         // iconAlign="right"
                     >
-                        New Thread
+                        {t("CHATBOT.PLAYGROUND.NEW_THREAD_MSG")}
                     </Button>
                 </SpaceBetween>
             </div>

@@ -15,9 +15,12 @@ import {
 import useOnFollow from "../common/hooks/use-on-follow";
 import { CHATBOT_NAME } from "../common/constants";
 import RouterButton from "../components/wrappers/router-button";
+import { useTranslation } from 'react-i18next';
+
 
 export default function Welcome() {
     const onFollow = useOnFollow();
+    const { t } = useTranslation("LOGOS");
 
     return (
         <BaseAppLayout
@@ -46,11 +49,11 @@ export default function Welcome() {
                                     variant="primary"
                                     href="/chatbot/playground"
                                 >
-                                    Get started!
+                                    {t("COMMON.INFO.GET_STARTED_MSG")}
                                 </RouterButton>
                             }
                         >
-                            Home
+                            {t("COMMON.INFO.HOME_BUTTON")}
                         </Header>
                     }
                 >
@@ -72,10 +75,10 @@ export default function Welcome() {
                                 variant="h1"
                                 description="AWS Generative AI Innovation Center"
                             >
-                                Create bedtime stories with Amazon Bedrock
+                                {t("COMMON.INFO.APP_DESCRIPTION")}
                             </Header>
                             <p>
-                                Lorem Ipsum...
+                                {t("COMMON.INFO.DUMMY_MSG")}
                             </p>
                         </Container>
                     </SpaceBetween>

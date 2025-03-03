@@ -32,6 +32,8 @@ import { deleteConfiguration as deleteConfigurationMut } from "../../graphql/mut
 
 
 import ConfigurationManager from "./config-dialog";
+import { useTranslation } from 'react-i18next';
+
 
 export interface ConfigurationsProps {
     readonly toolsOpen: boolean;
@@ -59,6 +61,8 @@ export default function Configurations(props: ConfigurationsProps) {
 
     const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
     const [configDialogVisible, setConfigDialogVisible] = useState(false);
+    const { t } = useTranslation("LOGOS");
+
 
     const apiClient = generateClient();
 
@@ -73,7 +77,7 @@ export default function Configurations(props: ConfigurationsProps) {
                         color="inherit"
                     >
                         <SpaceBetween size="m">
-                            <b>No matching configurations found</b>
+                            <b>{t("CHATBOT.CONFIGURATION.NO_MATCH_MSG")}</b>
                         </SpaceBetween>
                     </Box>
                 ),
@@ -156,13 +160,13 @@ export default function Configurations(props: ConfigurationsProps) {
                                 variant="link"
                                 onClick={() => setShowModalDelete(false)}
                             >
-                                Cancel
+                                {t("CHATBOT.CONFIGURATION.CANCEL_BUTTON")}
                             </Button>
                             <Button
                                 variant="primary"
                                 onClick={deleteSelectedConfigurations}
-                            >
-                                OK
+                                >
+                                {t("CHATBOT.CONFIGURATION.OK_BUTTON")}
                             </Button>
                         </SpaceBetween>
                     </Box>
@@ -229,7 +233,7 @@ export default function Configurations(props: ConfigurationsProps) {
                         color="inherit"
                     >
                         <SpaceBetween size="m">
-                            <b>No configurations</b>
+                            <b>{t("CHATBOT.CONFIGURATION.EMPTY_MSG")}</b>
                         </SpaceBetween>
                     </Box>
                 }
@@ -286,7 +290,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                     variant="inline-link"
                                     onClick={() => setConfigDialogVisible(true)}
                                 >
-                                    New configuration
+                                    {t("CHATBOT.CONFIGURATION.NEW_BUTTON")}
                                 </Button>
                                 <Button
                                     iconAlt="Refresh list"
@@ -294,7 +298,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                     variant="inline-link"
                                     onClick={() => listConfigurations()}
                                 >
-                                    Refresh
+                                    {t("CHATBOT.CONFIGURATION.REFRESH_BUTTON")}
                                 </Button>
                                 <Button
                                     iconAlt="View config"
@@ -316,7 +320,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                             });
                                     }}
                                 >
-                                    View
+                                    {t("CHATBOT.CONFIGURATION.VIEW_BUTTON")}
                                 </Button>
                                 <Button
                                     disabled={
@@ -334,7 +338,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                             setShowModalDelete(true);
                                     }}
                                 >
-                                    Delete
+                                    {t("CHATBOT.CONFIGURATION.DELETE_BUTTON")}
                                 </Button>
                             </SpaceBetween>
                         }

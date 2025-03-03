@@ -32,6 +32,7 @@ import {
     deleteSession as deleteSessionMut,
     deleteUserSessions as deleteUserSessionsMut,
 } from "../../graphql/mutations";
+import { useTranslation } from 'react-i18next';
 
 export interface SessionsProps {
     readonly toolsOpen: boolean;
@@ -49,6 +50,8 @@ export default function Sessions(props: SessionsProps) {
         undefined
     );
 
+    const { t } = useTranslation("LOGOS");
+
     const { items, collectionProps, paginationProps } = useCollection(
         sessions,
         {
@@ -60,7 +63,7 @@ export default function Sessions(props: SessionsProps) {
                         color="inherit"
                     >
                         <SpaceBetween size="m">
-                            <b>No sessions</b>
+                            <b>{t("CHATBOT.SESSIONS.EMPTY_MSG")}</b>
                         </SpaceBetween>
                     </Box>
                 ),
@@ -147,13 +150,13 @@ export default function Sessions(props: SessionsProps) {
                                 variant="link"
                                 onClick={() => setShowModalDelete(false)}
                             >
-                                Cancel
+                                {t("CHATBOT.SESSIONS.CANCEL_BUTTON")}
                             </Button>
                             <Button
                                 variant="primary"
                                 onClick={deleteSelectedSessions}
                             >
-                                Ok
+                                {t("CHATBOT.SESSIONS.OK_BUTTON")}
                             </Button>
                         </SpaceBetween>{" "}
                     </Box>
@@ -162,7 +165,7 @@ export default function Sessions(props: SessionsProps) {
                     "Delete session" + (selectedItems.length > 1 ? "s" : "")
                 }
             >
-                Do you want to delete{" "}
+                {t("CHATBOT.SESSIONS.DELETE_MSG")}{" "}
                 {selectedItems.length == 1
                     ? `session ${selectedItems[0].id}?`
                     : `${selectedItems.length} sessions?`}
@@ -178,20 +181,20 @@ export default function Sessions(props: SessionsProps) {
                                 variant="link"
                                 onClick={() => setDeleteAllSessions(false)}
                             >
-                                Cancel
+                                {t("CHATBOT.SESSIONS.CANCEL_BUTTON")}
                             </Button>
                             <Button
                                 variant="primary"
                                 onClick={deleteUserSessions}
-                            >
-                                Ok
+                                >
+                                {t("CHATBOT.SESSIONS.OK_BUTTON")}
                             </Button>
                         </SpaceBetween>{" "}
                     </Box>
                 }
                 header={"Delete all sessions"}
             >
-                {`Do you want to delete ${sessions.length} sessions?`}
+                {`${t("CHATBOT.SESSIONS.DELETE_MSG")} ${sessions.length} sessions?`}
             </Modal>
             {globalError && (
                 <Alert
@@ -220,7 +223,7 @@ export default function Sessions(props: SessionsProps) {
                         color="inherit"
                     >
                         <SpaceBetween size="m">
-                            <b>No sessions</b>
+                            <b>{t("CHATBOT.SESSIONS.EMPTY_MSG")}</b>
                         </SpaceBetween>
                     </Box>
                 }
@@ -272,15 +275,15 @@ export default function Sessions(props: SessionsProps) {
                                     href={`/${uuidv4()}`}
                                     variant="inline-link"
                                 >
-                                    New session
+                                    {t("CHATBOT.SESSIONS.NEW_BUTTON")}
                                 </RouterButton>
                                 <Button
                                     iconAlt="Refresh list"
                                     iconName="refresh"
                                     variant="inline-link"
                                     onClick={() => listSessions()}
-                                >
-                                    Refresh
+                                    >
+                                    {t("CHATBOT.SESSIONS.REFRESH")}
                                 </Button>
                                 <Button
                                     disabled={selectedItems.length == 0}
@@ -291,8 +294,8 @@ export default function Sessions(props: SessionsProps) {
                                         if (selectedItems.length > 0)
                                             setShowModalDelete(true);
                                     }}
-                                >
-                                    Delete
+                                    >
+                                    {t("CHATBOT.SESSIONS.DELETE")}
                                 </Button>
                                 <Button
                                     iconAlt="Delete all sessions"
@@ -300,12 +303,12 @@ export default function Sessions(props: SessionsProps) {
                                     variant="inline-link"
                                     onClick={() => setDeleteAllSessions(true)}
                                 >
-                                    Delete all sessions
+                                    {t("CHATBOT.SESSIONS.DELETE_ALL_MSG")}
                                 </Button>
                             </SpaceBetween>
                         }
                     >
-                        Session History
+                        {t("CHATBOT.SESSIONS.PAGE_TITLE")}
                     </Header>
                 }
                 columnDefinitions={

@@ -19,6 +19,7 @@ import {
     SpaceBetween,
 } from "@cloudscape-design/components";
 import { getPresignedUrl as getPresignedUrlQuery } from "../../graphql/queries";
+import { useTranslation } from 'react-i18next';
 
 export interface ChatMessageProps {
     message: ChatBotHistoryItem;
@@ -35,6 +36,7 @@ export default function ChatMessage(props: ChatMessageProps) {
         content: "",
         title: "",
     });
+    const { t } = useTranslation("LOGOS");
     const client = generateClient();
 
     if (props.message.content && props.message.content.length > 0) {
@@ -186,7 +188,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                             })
                                                         }
                                                     >
-                                                        View chunk
+                                                        {t("CHATBOT.PLAYGROUND.VIEW_CHUNK_MSG")}
                                                     </Button>
                                                 </SpaceBetween>
                                             </li>

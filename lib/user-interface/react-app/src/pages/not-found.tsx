@@ -16,9 +16,11 @@ import {
 } from "@cloudscape-design/components";
 import BaseAppLayout from "../components/base-app-layout";
 import { CHATBOT_NAME } from "../common/constants";
+import { useTranslation } from 'react-i18next';
 
 export default function NotFound() {
   const onFollow = useOnFollow();
+  const { t } = useTranslation("LOGOS");
 
   return (
     <BaseAppLayout
@@ -46,7 +48,7 @@ export default function NotFound() {
           <SpaceBetween size="l">
             <Container>
               <Alert type="error" header="404. Page Not Found">
-                The page you are looking for does not exist.
+                {t("COMMON.ERRORS.NOT_FOUND_MSG")}
               </Alert>
             </Container>
           </SpaceBetween>

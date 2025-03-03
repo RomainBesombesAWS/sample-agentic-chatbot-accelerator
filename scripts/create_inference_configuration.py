@@ -41,6 +41,7 @@ def save_to_json(model: CliModel):
         with open(
             model.config.orchestrationConfiguration.promptTemplate.textPromptTemplate,
             "r",
+            encoding="utf-8",
         ) as fid:
             model.config.orchestrationConfiguration.promptTemplate.textPromptTemplate = (
                 fid.read()
@@ -56,12 +57,13 @@ def save_to_json(model: CliModel):
         with open(
             model.config.generationConfiguration.promptTemplate.textPromptTemplate,
             "r",
+            encoding="utf-8",
         ) as fid:
             model.config.generationConfiguration.promptTemplate.textPromptTemplate = (
                 fid.read()
             )
 
-    with open(f"{DESTINATION_FOLDER / model.name}.json", "w") as fid:
+    with open(f"{DESTINATION_FOLDER / model.name}.json", "w", encoding="utf-8") as fid:
         fid.write(
             model.config.model_dump_json(
                 indent=2,
