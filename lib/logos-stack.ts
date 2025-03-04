@@ -15,7 +15,7 @@ import { DataProcessing } from "./data-processing";
 import { VectorKnowledgeBase } from "./knowledge-base";
 import { ActionGroups } from "./action-groups";
 import { Agent } from "./agent";
-import { InferenceConfiguration } from "./configurations-table";
+import { InferenceConfiguration } from "./inference-configurations";
 
 export interface LogosProps extends cdk.StackProps {
   readonly config: SystemConfig;
