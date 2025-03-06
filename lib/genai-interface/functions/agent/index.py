@@ -382,11 +382,11 @@ def record_handler(record: SQSRecord) -> None:
     payload: str = record.body
     message = json.loads(payload)
     logger.info("Message in payload successfully parsed.")
-    logger.info(message)
-    logger.info(json.loads(message["Message"]))
+    logger.debug(message)
+    logger.debug(json.loads(message["Message"]))
     detail: InputModel = parse(json.loads(message["Message"]), InputModel)
     logger.info("Message's details successfully parsed.")
-    logger.info(detail)
+    logger.debug(detail)
 
     try:
         if detail.action == ChatbotAction.RUN:
