@@ -259,18 +259,30 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         }
     }, [props.messageHistory]);
 
+    /* Generate messageId */
+    const generateMessageId = (messageNumber: number): string => {
+        // Generate a UUID using the crypto API
+        const uuid = crypto.randomUUID();
+        
+        // Combine message number with UUID
+        return `msg-${messageNumber}-${uuid}`;
+    };
+
     /* Responsible for sending a message in the chat application */
     const handleSendMessage = async (): Promise<void> => {
         if (props.running) return;
         if (readyState !== ReadyState.OPEN) return;
         ChatScrollState.userHasScrolled = false;
         const value = state.value.trim();
+        const message_id = generateMessageId(messageHistoryRef.current.length)
+
 
         const request: ChatBotRunRequest = {
             action: ChatBotAction.Run,
             data: {
                 text: value,
                 sessionId: props.session.id,
+                messageId: message_id,
                 inferenceConfig: props.configuration?.value,
                 inferenceConfigName: props.configuration?.label,
             },
@@ -286,10 +298,12 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             ...messageHistoryRef.current,
             {
                 type: ChatBotMessageType.Human,
+                messageId: message_id,
                 content: value,
             },
             {
                 type: ChatBotMessageType.AI,
+                messageId: message_id,
                 content: "",
             },
         ];

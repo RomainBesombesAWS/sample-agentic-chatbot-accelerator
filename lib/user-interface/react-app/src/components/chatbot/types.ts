@@ -40,6 +40,7 @@ export interface ChatBotHistoryItem {
     content: string;
     tokens?: LLMToken[];
     references?: string;
+    messageId: string;
 }
 
 export interface Reference {
@@ -62,6 +63,7 @@ export interface ChatBotMessageResponse {
         content?: string;
         token?: LLMToken;
         references?: string;
+        messageId: string;
     };
 }
 
@@ -76,6 +78,7 @@ export interface ChatBotRunRequest {
     action: ChatBotAction.Run;
     data: {
         sessionId: string;
+        messageId: string;
         text: string;
         inferenceConfig?: string;
         inferenceConfigName?: string;

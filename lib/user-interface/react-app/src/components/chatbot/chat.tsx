@@ -85,6 +85,7 @@ export default function Chat(props: { sessionId?: string }) {
                                 references: x!.references
                                     ? x!.references
                                     : undefined,
+                                messageId: x.messageId
                             }))
                     );
                     console.log("Configuration", result.data.getSession.configuration);
@@ -162,7 +163,7 @@ export default function Chat(props: { sessionId?: string }) {
                         // iconName="refresh"
                         // variant="icon"
                         onClick={handleNewChat}
-                        // iconAlign="right"
+                    // iconAlign="right"
                     >
                         {t("CHATBOT.PLAYGROUND.NEW_THREAD_MSG")}
                     </Button>

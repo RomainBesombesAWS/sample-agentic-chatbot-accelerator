@@ -35,6 +35,7 @@ export type SessionHistoryItem = {
   type: string,
   content: string,
   references?: string | null,
+  messageId: string,
 };
 
 export type Configuration = {
@@ -125,6 +126,7 @@ export type ListSessionsQuery = {
       type: string,
       content: string,
       references?: string | null,
+      messageId: string,
     } | null > | null,
     configuration?:  {
       __typename: "Configuration",
@@ -150,6 +152,7 @@ export type GetSessionQuery = {
       type: string,
       content: string,
       references?: string | null,
+      messageId: string,
     } | null > | null,
     configuration?:  {
       __typename: "Configuration",

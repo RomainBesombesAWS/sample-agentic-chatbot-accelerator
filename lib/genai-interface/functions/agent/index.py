@@ -79,11 +79,13 @@ class CallArguments(BaseModel):
 
     Attributes:
         sessionId (str): Unique identifier for the conversation session
+        messageId (str): Unique identifier for the message in the context of the conversation session
         text (Optional[str]): The input text to be processed by the LLM, if any
         inferenceConfig (Optional[str]): JSON string containing configuration parameters for model inference
     """
 
     sessionId: str
+    messageId: Optional[str] = None
     text: Optional[str] = None
     inferenceConfigName: Optional[str] = None
     isCustomConfig: Optional[bool] = None
@@ -317,7 +319,9 @@ def handle_run(record: InputModel) -> None:
 
     logger.info(f"Knowledge base session: {caller.session_id}")
 
-    user_prompt = ChatbotMessage.init_from_string(record.data.text)
+    user_prompt = ChatbotMessage.init_from_string(
+        messageId=record.data.messageId, message=record.data.text
+    )
     history_handler.add_message_to_chat(
         message=user_prompt,
         render=True,
@@ -326,8 +330,11 @@ def handle_run(record: InputModel) -> None:
         is_custom_config=record.data.isCustomConfig,
         inference_config_as_str=record.data.inferenceConfig,
     )
+    assitant_response = ChatbotMessage.init_from_string(
+        messageId=record.data.messageId, message=generated_answer, role=ERole.ASSISTANT
+    )
     history_handler.add_message_to_chat(
-        message=ChatbotMessage.init_from_string(generated_answer, role=ERole.ASSISTANT),
+        message=assitant_response,
         render=True,
         references=references,
         inferenceConfig=config.model_dump(mode="json", exclude_none=True),
@@ -344,6 +351,7 @@ def handle_run(record: InputModel) -> None:
         "data": {
             "content": generated_answer,
             "sessionId": record.data.sessionId,
+            "messageId": record.data.messageId,
             "type": "text",
             "references": json.dumps(references),
             "citations": json.dumps(fmt_citations),
@@ -374,11 +382,11 @@ def record_handler(record: SQSRecord) -> None:
     payload: str = record.body
     message = json.loads(payload)
     logger.info("Message in payload successfully parsed.")
-    logger.debug(message)
-    logger.debug(json.loads(message["Message"]))
+    logger.info(message)
+    logger.info(json.loads(message["Message"]))
     detail: InputModel = parse(json.loads(message["Message"]), InputModel)
     logger.info("Message's details successfully parsed.")
-    logger.debug(detail)
+    logger.info(detail)
 
     try:
         if detail.action == ChatbotAction.RUN:

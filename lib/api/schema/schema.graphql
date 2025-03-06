@@ -8,6 +8,7 @@ type SessionHistoryItem @aws_cognito_user_pools {
     type: String!
     content: String!
     references: String
+    messageId: String!
 }
 
 type Configuration @aws_cognito_user_pools {

@@ -252,6 +252,7 @@ class ChatHistoryHandler:
         to_add = [
             {
                 "data": message_data,
+                "messageId": message.messageId,
                 "type": message.role.value,
                 "render": render,
             }
@@ -305,10 +306,11 @@ class ChatHistoryHandler:
     def _items_to_messages(items: List) -> List[ChatbotMessage]:
         return [
             ChatbotMessage.init_from_string(
+                messageId=item.get("data", {}).get("messageId", f"msg-{i}-orphan"),
                 message=item.get("data", {}).get("content", "???"),
                 role=ERole(item.get("type", "assistant")),
             )
-            for item in items
+            for i, item in enumerate(items)
         ]
 
     @classmethod

@@ -58,12 +58,17 @@ class ChatbotMessage(BaseModel):
         >>> message = ChatbotMessage(role=Role.USER, content=[{"text": "Hello, how are you?"}])
     """
 
+    messageId: str
     role: ERole
     content: List[Dict[str, Union[str, Dict]]]
 
     @staticmethod
-    def init_from_string(message: str, role: ERole = ERole.USER) -> ChatbotMessage:
-        return ChatbotMessage(role=role, content=[{"text": message}])
+    def init_from_string(
+        message: str, messageId: str, role: ERole = ERole.USER
+    ) -> ChatbotMessage:
+        return ChatbotMessage(
+            messageId=messageId, role=role, content=[{"text": message}]
+        )
 
     @field_serializer("role")
     def serialize_role(self, role: ERole):

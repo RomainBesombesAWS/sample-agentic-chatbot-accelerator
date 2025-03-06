@@ -71,6 +71,7 @@ export function updateMessageHistoryRef(
                 const tokens = hasToken ? [token] : [];
                 messageHistory.push({
                     type: ChatBotMessageType.AI,
+                    messageId: response.data.messageId,
                     content: content,
                     references: references,
                     tokens: tokens,
@@ -78,6 +79,7 @@ export function updateMessageHistoryRef(
             } else if (typeof token !== "undefined"){
                 messageHistory.push({
                     type: ChatBotMessageType.AI,
+                    messageId: response.data.messageId,
                     content: token.value,
                     references: references,
                     tokens: [token],
