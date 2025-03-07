@@ -88,6 +88,7 @@ export default function Chat(props: { sessionId?: string }) {
                                     : undefined,
                                 messageId: x.messageId,
                                 feedback: x!.feedback ? JSON.parse(x!.feedback) as Feedback : undefined,
+                                complete: true
                             }))
                     );
                     console.log("Configuration", result.data.getSession.configuration);
