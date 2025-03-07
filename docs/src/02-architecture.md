@@ -49,6 +49,7 @@ The following write operations are available through the GraphQL API:
 - `publishResponse`: Handles the publication of model-generated content in two modes: 1) **Streaming Tokens**: Directly published to the API for real-time streaming; 2) **Complete Responses**: Routed through the message broker and outbound queue for guaranteed delivery. This mutation uses `aws_iam` authorization and is exclusively called by backend Lambda functions. The dual-path approach ensures optimal streaming performance while maintaining fault tolerance for final responses.
 - `createConfiguration`: Establishes user-specific custom configurations for Bedrock Knowledge Base. These configurations are private and accessible only to the creating user.
 - `deleteConfiguration`: Removes custom configurations. Protected shared configurations cannot be deleted through this mutation.
+- `publishFeedback`: Publish feedback to the respective *session*-*message*. The message has to exist in the DynamoDB sessions table. 
 
 ### Subscriptions
 
