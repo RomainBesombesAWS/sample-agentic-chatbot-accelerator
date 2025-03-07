@@ -34,8 +34,9 @@ export type SessionHistoryItem = {
   __typename: "SessionHistoryItem",
   type: string,
   content: string,
-  references?: string | null,
   messageId: string,
+  references?: string | null,
+  feedback?: string | null,
 };
 
 export type Configuration = {
@@ -112,6 +113,17 @@ export type CreateConfigurationMutation = {
   createConfiguration?: boolean | null,
 };
 
+export type PublishFeedbackMutationVariables = {
+  feedback: string,
+  messageId: string,
+  messageType: string,
+  sessionId: string,
+};
+
+export type PublishFeedbackMutation = {
+  publishFeedback?: boolean | null,
+};
+
 export type ListSessionsQueryVariables = {
 };
 
@@ -125,8 +137,9 @@ export type ListSessionsQuery = {
       __typename: "SessionHistoryItem",
       type: string,
       content: string,
-      references?: string | null,
       messageId: string,
+      references?: string | null,
+      feedback?: string | null,
     } | null > | null,
     configuration?:  {
       __typename: "Configuration",
@@ -151,8 +164,9 @@ export type GetSessionQuery = {
       __typename: "SessionHistoryItem",
       type: string,
       content: string,
-      references?: string | null,
       messageId: string,
+      references?: string | null,
+      feedback?: string | null,
     } | null > | null,
     configuration?:  {
       __typename: "Configuration",

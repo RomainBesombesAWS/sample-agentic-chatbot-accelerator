@@ -67,3 +67,20 @@ export const createConfiguration = /* GraphQL */ `mutation CreateConfiguration($
   APITypes.CreateConfigurationMutationVariables,
   APITypes.CreateConfigurationMutation
 >;
+export const publishFeedback = /* GraphQL */ `mutation PublishFeedback(
+  $feedback: String!
+  $messageId: String!
+  $messageType: String!
+  $sessionId: String!
+) {
+  publishFeedback(
+    feedback: $feedback
+    messageId: $messageId
+    messageType: $messageType
+    sessionId: $sessionId
+  )
+}
+` as GeneratedMutation<
+  APITypes.PublishFeedbackMutationVariables,
+  APITypes.PublishFeedbackMutation
+>;

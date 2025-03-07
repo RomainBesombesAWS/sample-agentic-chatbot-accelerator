@@ -16,8 +16,9 @@ export const listSessions = /* GraphQL */ `query ListSessions {
     history {
       type
       content
-      references
       messageId
+      references
+      feedback
       __typename
     }
     configuration {
@@ -41,8 +42,9 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
     history {
       type
       content
-      references
       messageId
+      references
+      feedback
       __typename
     }
     configuration {
