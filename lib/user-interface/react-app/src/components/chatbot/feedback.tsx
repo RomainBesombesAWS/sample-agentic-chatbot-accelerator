@@ -92,6 +92,13 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
                         setSentiment(new_sentiment);
                         saveSentiment(new_sentiment);
                     };
+                    if (detail.id === "copy") {
+                        navigator.clipboard.writeText(props.message.content)
+                            .catch(err => {
+                                console.error('Failed to copy text: ', err);
+                            });
+                    }
+            
 
 
                 }
