@@ -330,11 +330,11 @@ def handle_run(record: InputModel) -> None:
         is_custom_config=record.data.isCustomConfig,
         inference_config_as_str=record.data.inferenceConfig,
     )
-    assitant_response = ChatbotMessage.init_from_string(
+    assistant_response = ChatbotMessage.init_from_string(
         messageId=record.data.messageId, message=generated_answer, role=ERole.ASSISTANT
     )
     history_handler.add_message_to_chat(
-        message=assitant_response,
+        message=assistant_response,
         render=True,
         references=references,
         inferenceConfig=config.model_dump(mode="json", exclude_none=True),
