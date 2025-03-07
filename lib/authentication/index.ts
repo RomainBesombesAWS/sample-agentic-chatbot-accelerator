@@ -5,6 +5,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 import * as cdk from "aws-cdk-lib";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as cognitoIdentityPool from "@aws-cdk/aws-cognito-identitypool-alpha";
+import * as iam from "aws-cdk-lib/aws-iam";
 import { Construct } from "constructs";
 import { NagSuppressions } from "cdk-nag";
 import { SystemConfig } from "../shared/types";
@@ -68,6 +69,27 @@ export class Authentication extends Construct {
                 ],
             },
         });
+
+        // Add the Polly policy to the authenticated role
+        identityPool.authenticatedRole.addToPrincipalPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: [
+                    "polly:SynthesizeSpeech",
+                    // 'polly:DescribeVoices'
+                ],
+                resources: ["*"],
+            })
+        );
+
+        identityPool.authenticatedRole.addToPrincipalPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["transcribe:StartStreamTranscriptionWebSocket"],
+                resources: ["*"],
+            })
+        );
+
         this.userPool = userPool;
         this.userPoolClient = userPoolClient;
         this.identityPool = identityPool;
@@ -116,5 +138,19 @@ export class Authentication extends Construct {
                 reason: "IAM role implicitly created by CDK.",
             },
         ]);
+        // Add suppressions for the wildcard permissions
+        NagSuppressions.addResourceSuppressions(
+            identityPool.authenticatedRole,
+            [
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason:
+                        "Polly and Transcribe services require * resource permissions " +
+                        " as they do not support resource-level permissions for these specific actions",
+                    appliesTo: ["Resource::*"],
+                },
+            ],
+            true
+        );
     }
 }
