@@ -38,7 +38,9 @@ export class ChatbotDynamoDBTables extends Construct {
             billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
             encryption: dynamodb.TableEncryption.AWS_MANAGED,
             removalPolicy: cdk.RemovalPolicy.DESTROY,
-            pointInTimeRecovery: true,
+            pointInTimeRecoverySpecification: {
+                pointInTimeRecoveryEnabled: true,
+            },
         });
 
         sessionsTable.addGlobalSecondaryIndex({
