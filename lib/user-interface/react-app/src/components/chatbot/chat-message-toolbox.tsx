@@ -17,17 +17,31 @@ import {
 import { ChatBotHistoryItem } from "./types";
 import { publishFeedback as publishFeedbackMut } from "../../graphql/mutations";
 
-export interface MessageFeedbackProps {
+import { fetchAuthSession } from "aws-amplify/auth";
+import {
+    PollyClient,
+    SynthesizeSpeechCommand,
+    SynthesizeSpeechCommandInput,
+} from "@aws-sdk/client-polly";
+
+export interface MessageToolboxProps {
     message: ChatBotHistoryItem;
     sessionId: string;
 }
 
-export default function MessageFeedback(props: MessageFeedbackProps) {
+// Voice config: speech transcription and synthesis
+const LANGUAGECODE = "en-US";
+const VOICEID = "Danielle";
+
+export default function MessageToolbox(props: MessageToolboxProps) {
+    // ===============================================================
+    //                        Feedback
+    // ===============================================================
+    const client = generateClient();
+
     const [sentiment, setSentiment] = useState(props.message?.feedback?.sentiment || "");
     const [notes, setNotes] = useState(props.message?.feedback?.notes || "");
     const [showNotes, setShowNotes] = useState(false);
-
-    const client = generateClient();
 
     const saveSentiment = (new_sentiment: string) => {
         console.log("@saveSentiment start");
@@ -81,6 +95,79 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
         console.log("@publishFeedback succesful");
     };
 
+    // ===============================================================
+    //                        Speech Synthesis
+    // ===============================================================
+    const [speaker, setSpeaker] = useState(false);
+
+    const getPollyClient = async () => {
+        const { credentials } = await fetchAuthSession();
+        return new PollyClient({
+            region: "us-east-1",
+            credentials: credentials,
+        });
+    };
+
+    // Synthesize Speech
+    async function synthesizeSpeech(text: string): Promise<void> {
+        setSpeaker(true);
+        try {
+            console.log("Synthesize Speech", text);
+            if (text == "") {
+                console.warn("Empty text provided for speech synthesis");
+                return;
+            }
+
+            const params: SynthesizeSpeechCommandInput = {
+                Engine: "neural",
+                LanguageCode: LANGUAGECODE,
+                OutputFormat: "mp3",
+                VoiceId: VOICEID,
+                Text: text, // required
+                TextType: "text",
+            };
+
+            const command = new SynthesizeSpeechCommand(params);
+            const pollyClient = await getPollyClient();
+            const pollyRes = await pollyClient.send(command);
+
+            if (!pollyRes.AudioStream) {
+                throw new Error("No audio stream returned from Polly");
+            }
+
+            // Convert to Uint8Array
+            const audioData = await pollyRes.AudioStream.transformToByteArray();
+
+            const blob = new Blob([audioData], { type: "audio/mpeg" });
+
+            // Create a new Audio element
+            const audio = new Audio();
+            const audioUrl = URL.createObjectURL(blob);
+            audio.src = audioUrl;
+
+            // Add event handlers
+            audio.onended = () => {
+                setSpeaker(false);
+                URL.revokeObjectURL(audioUrl);
+            };
+
+            audio.onerror = () => {
+                setSpeaker(false);
+                URL.revokeObjectURL(audioUrl);
+            };
+
+            // Play the audio
+            audio.play();
+        } catch (error) {
+            console.error("Error in speech synthesis:", error);
+            setSpeaker(false);
+            if (error instanceof Error) {
+                throw new Error(`Speech synthesis failed: ${error.message}`);
+            } else {
+                throw new Error("Speech synthesis failed with unknown error");
+            }
+        }
+    }
     return (
         <SpaceBetween size="s">
             <ButtonGroup
@@ -93,10 +180,8 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
                         setSentiment(new_sentiment);
                         saveSentiment(new_sentiment);
                     }
-                    if (detail.id === "copy") {
-                        navigator.clipboard.writeText(props.message.content).catch((err) => {
-                            console.error("Failed to copy text: ", err);
-                        });
+                    if (["speakerToggle"].includes(detail.id)) {
+                        synthesizeSpeech(props.message.content);
                     }
                 }}
                 ariaLabel="Chat actions"
@@ -140,6 +225,24 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
                                 text: "Copy",
                                 popoverFeedback: (
                                     <StatusIndicator type="success">Message copied</StatusIndicator>
+                                ),
+                            },
+                        ],
+                    },
+                    {
+                        type: "group",
+                        text: "audio",
+                        items: [
+                            {
+                                type: "icon-button",
+                                id: "speakerToggle",
+                                loading: speaker,
+                                iconName: "audio-full",
+                                text: "Start Speaker",
+                                popoverFeedback: (
+                                    <StatusIndicator type="success">
+                                        "Speaker Started"
+                                    </StatusIndicator>
                                 ),
                             },
                         ],

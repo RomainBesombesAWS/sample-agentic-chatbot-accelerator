@@ -15,7 +15,7 @@ import { StorageHelper } from "../../common/helpers/storage-helper";
 import { Button, ExpandableSection, Modal, SpaceBetween } from "@cloudscape-design/components";
 import { getPresignedUrl as getPresignedUrlQuery } from "../../graphql/queries";
 import { useTranslation } from "react-i18next";
-import MessageFeedback from "./feedback";
+import MessageToolbox from "./chat-message-toolbox";
 
 export interface ChatMessageProps {
     message: ChatBotHistoryItem;
@@ -88,7 +88,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                 >
                     {content.length > 0 ? renderContent(content) : "Generating an answer..."}{" "}
                     {props.message.complete && (
-                        <MessageFeedback message={props.message} sessionId={props.sessionId} />
+                        <MessageToolbox message={props.message} sessionId={props.sessionId} />
                     )}
                     {props.message.references &&
                         JSON.parse(props.message.references).length > 0 && (
