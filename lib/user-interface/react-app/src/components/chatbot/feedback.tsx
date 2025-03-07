@@ -1,3 +1,8 @@
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
 import { generateClient } from "aws-amplify/api";
 import { useState } from "react";
 import {
