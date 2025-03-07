@@ -119,7 +119,6 @@ export class Agent extends Construct {
         );
 
         const updatedConfig = {
-            mode: "agent",
             agentId: agent.agentId,
             agentAliasId: agent.testAlias.aliasId,
             knowledgeBaseConfigurations: agent.knowledgeBases.map((KB) => {
@@ -134,11 +133,12 @@ export class Agent extends Construct {
                 UserId: "shared",
                 ConfigName: "defaultAgent001",
                 IsCustom: false,
+                AgentMode: true,
                 Value: JSON.stringify(updatedConfig),
             },
         ];
 
-        new DynamoDBSeeder(this, "AgentDefaultConfigsSeeder", {
+        new DynamoDBSeeder(this, "AgentModeSeeder", {
             table: props.configTable,
             seeds: Seeds.fromInline(seeds),
         });

@@ -138,13 +138,13 @@ export class VectorKnowledgeBase extends Construct {
         const updatedConfig = {
             ...props.config.inferenceConfig,
             knowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
-            mode: "knowledgebase",
         };
         let seeds = [
             {
                 UserId: "shared",
                 ConfigName: "default",
                 IsCustom: false,
+                AgentMode: false,
                 Value: JSON.stringify(updatedConfig),
             },
         ];
@@ -181,11 +181,12 @@ export class VectorKnowledgeBase extends Construct {
                 UserId: "shared",
                 ConfigName: "defaultWithGuardrail",
                 IsCustom: false,
+                AgentMode: false,
                 Value: JSON.stringify(configWithGuardrail),
             });
         }
 
-        new DynamoDBSeeder(this, "KbDefaultConfigsSeeder", {
+        new DynamoDBSeeder(this, "KBModeSeeder", {
             table: props.configTable,
             seeds: Seeds.fromInline(seeds),
         });
