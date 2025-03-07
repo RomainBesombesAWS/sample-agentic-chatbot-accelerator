@@ -322,23 +322,60 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     useEffect(() => {
         const loadOptions = async () => {
             const configurations = await fetchConfigurations();
+            console.log(configurations);
 
-            const customConfigs = configurations.filter((config) => config.isCustom);
-            const standardConfigs = configurations.filter((config) => !config.isCustom);
+            const standardKBConfigs = configurations.filter(
+                (config) => !config.isCustom && !config.agentMode
+            );
+            const standardAgentConfigs = configurations.filter(
+                (config) => !config.isCustom && config.agentMode
+            );
+            const customKBConfigs = configurations.filter(
+                (config) => config.isCustom && !config.agentMode
+            );
+            const customAgentConfigs = configurations.filter(
+                (config) => config.isCustom && config.agentMode
+            );
 
             setOptions([
                 {
-                    label: "Custom Configurations",
-                    options: customConfigs.map((config) => ({
+                    label: "Standard KB Configurations",
+                    options: standardKBConfigs.map((config) => ({
                         label: config.id,
-                        value: config.value,
+                        value: JSON.stringify({
+                            ...JSON.parse(config.value),
+                            mode: "knowledgebase",
+                        }),
                     })),
                 },
                 {
-                    label: "Standard Configurations",
-                    options: standardConfigs.map((config) => ({
+                    label: "Standard Agent Configurations",
+                    options: standardAgentConfigs.map((config) => ({
                         label: config.id,
-                        value: config.value,
+                        value: JSON.stringify({
+                            ...JSON.parse(config.value),
+                            mode: "agent",
+                        }),
+                    })),
+                },
+                {
+                    label: "Custom KB Configurations",
+                    options: customKBConfigs.map((config) => ({
+                        label: config.id,
+                        value: JSON.stringify({
+                            ...JSON.parse(config.value),
+                            mode: "knowledgebase",
+                        }),
+                    })),
+                },
+                {
+                    label: "Custom Agent Configurations",
+                    options: customAgentConfigs.map((config) => ({
+                        label: config.id,
+                        value: JSON.stringify({
+                            ...JSON.parse(config.value),
+                            mode: "agent",
+                        }),
                     })),
                 },
             ]);

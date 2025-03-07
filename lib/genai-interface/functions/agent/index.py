@@ -263,7 +263,7 @@ def handle_run(record: InputModel) -> None:
     loaded_cfg = json.loads(record.data.inferenceConfig)
     logger.info(loaded_cfg)
 
-    if loaded_cfg.get("mode") == "knowledgebase":
+    if loaded_cfg.get("mode", "missing").lower() == "knowledgebase":
         try:
             config = KnowledgeBaseInferenceConfiguration(**loaded_cfg)
         except ValidationError as err:
@@ -275,7 +275,7 @@ def handle_run(record: InputModel) -> None:
         caller = BedrockKnowledgeBaseCaller(
             client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config
         )
-    elif loaded_cfg.get("mode") == "agent":
+    elif loaded_cfg.get("mode", "missing").lower() == "agent":
         try:
             config = AgentInferenceConfiguration(**loaded_cfg)
         except ValidationError as err:

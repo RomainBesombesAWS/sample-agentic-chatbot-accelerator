@@ -44,6 +44,7 @@ export type Configuration = {
   id: string,
   isCustom?: boolean | null,
   value: string,
+  agentMode?: boolean | null,
 };
 
 export type SendQueryMutationVariables = {
@@ -146,6 +147,7 @@ export type ListSessionsQuery = {
       id: string,
       isCustom?: boolean | null,
       value: string,
+      agentMode?: boolean | null,
     } | null,
   } >,
 };
@@ -173,6 +175,7 @@ export type GetSessionQuery = {
       id: string,
       isCustom?: boolean | null,
       value: string,
+      agentMode?: boolean | null,
     } | null,
   } | null,
 };
@@ -195,6 +198,7 @@ export type ListConfigurationsQuery = {
     id: string,
     isCustom?: boolean | null,
     value: string,
+    agentMode?: boolean | null,
   } >,
 };
 

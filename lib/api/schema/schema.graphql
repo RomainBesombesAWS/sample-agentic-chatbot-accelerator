@@ -16,6 +16,7 @@ type Configuration @aws_cognito_user_pools {
     id: String!
     isCustom: Boolean
     value: String!
+    agentMode: Boolean
 }
 
 type Session @aws_cognito_user_pools {

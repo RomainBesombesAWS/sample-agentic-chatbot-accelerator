@@ -51,7 +51,7 @@ def list_configurations(user_id: str):
         list: A list of dictionaries containing configuration details with the following keys:
             - id (str): The name/identifier of the configuration
             - isCustom (bool): Whether the configuration is custom
-            - value (any): The actual configuration value/content
+            - value (str): The actual configuration value/content
 
     Raises:
         ClientError: If there is an error accessing DynamoDB. Resource not found errors
@@ -87,12 +87,14 @@ def list_configurations(user_id: str):
             logger.warning("No record found for user id: %s", user_id)
         else:
             logger.exception(error)
+    logger.info(configurations)
 
     return [
         {
             "id": cfg.get("ConfigName"),
             "isCustom": cfg.get("IsCustom"),
             "value": cfg.get("Value"),  # the content of the configuration
+            "agentMode": cfg.get("AgentMode", False),
         }
         for cfg in configurations
     ]
