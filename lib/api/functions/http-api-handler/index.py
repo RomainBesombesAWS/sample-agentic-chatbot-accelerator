@@ -13,6 +13,7 @@ from aws_lambda_powertools.logging import correlation_paths
 from routes.configs import router as configs_router
 from routes.presigned_url import router as presigned_url_router
 from routes.sessions import router as sessions_router
+from routes.feedback import router as feedback_router
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -28,6 +29,7 @@ app = AppSyncResolver()
 app.include_router(sessions_router)
 app.include_router(presigned_url_router)
 app.include_router(configs_router)
+app.include_router(feedback_router)
 # -------------------------------------------- #
 
 

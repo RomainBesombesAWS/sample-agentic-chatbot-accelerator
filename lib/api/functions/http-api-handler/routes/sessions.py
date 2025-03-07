@@ -54,10 +54,14 @@ def get_session(user_id: str, id: str):
         history_item = {
             "type": item.get("type"),
             "content": data.get("content"),
+            "messageId": item.get("messageId"),
         }
         if "references" in data:
             logger.info(data.get("references"))
             history_item["references"] = json.dumps(data.get("references"))
+        if "feedback" in data:
+            logger.info(data.get("feedback"))
+            history_item["feedback"] = json.dumps(data.get("feedback"))
         history.append(history_item)
 
     return {
