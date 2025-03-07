@@ -71,18 +71,13 @@ export class Layer extends Construct {
             args.push("--upgrade");
         }
 
-        const ecr =
-            runtime.bundlingImage.image + `:latest-${architecture.toString()}`;
+        const ecr = runtime.bundlingImage.image + `:latest-${architecture.toString()}`;
         const layerAsset = new s3assets.Asset(this, "LayerAsset", {
             path,
             bundling: {
                 image: new cdk.DockerImage(ecr),
                 platform: architecture.dockerPlatform,
-                command: [
-                    "bash",
-                    "-c",
-                    `pip install -r requirements.txt ${args.join(" ")}`,
-                ],
+                command: ["bash", "-c", `pip install -r requirements.txt ${args.join(" ")}`],
                 outputType: cdk.BundlingOutput.AUTO_DISCOVER,
                 securityOpt: "no-new-privileges:true",
                 network: "host",
@@ -90,10 +85,7 @@ export class Layer extends Construct {
         });
 
         this.layer = new lambda.LayerVersion(this, "Layer", {
-            code: lambda.Code.fromBucket(
-                layerAsset.bucket,
-                layerAsset.s3ObjectKey
-            ),
+            code: lambda.Code.fromBucket(layerAsset.bucket, layerAsset.s3ObjectKey),
             compatibleRuntimes: [runtime],
             compatibleArchitectures: [architecture],
             removalPolicy: cdk.RemovalPolicy.DESTROY,

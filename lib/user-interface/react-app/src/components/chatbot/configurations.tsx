@@ -30,10 +30,8 @@ import { listConfigurations as listConfigurationsQuery } from "../../graphql/que
 
 import { deleteConfiguration as deleteConfigurationMut } from "../../graphql/mutations";
 
-
 import ConfigurationManager from "./config-dialog";
-import { useTranslation } from 'react-i18next';
-
+import { useTranslation } from "react-i18next";
 
 export interface ConfigurationsProps {
     readonly toolsOpen: boolean;
@@ -45,9 +43,7 @@ export default function Configurations(props: ConfigurationsProps) {
     const [selectedItems, setSelectedItems] = useState<Configuration[]>([]);
     const [preferences, setPreferences] = useState({ pageSize: 20 });
     const [isLoading, setIsLoading] = useState(true);
-    const [globalError, setGlobalError] = useState<string | undefined>(
-        undefined
-    );
+    const [globalError, setGlobalError] = useState<string | undefined>(undefined);
     const [showModalDelete, setShowModalDelete] = useState(false);
     const [showModalView, setShowModalView] = useState<{
         visible: boolean;
@@ -63,48 +59,40 @@ export default function Configurations(props: ConfigurationsProps) {
     const [configDialogVisible, setConfigDialogVisible] = useState(false);
     const { t } = useTranslation("LOGOS");
 
-
     const apiClient = generateClient();
 
-    const { items, collectionProps, paginationProps } = useCollection(
-        configurations,
-        {
-            filtering: {
-                empty: (
-                    <Box
-                        margin={{ vertical: "xs" }}
-                        textAlign="center"
-                        color="inherit"
-                    >
-                        <SpaceBetween size="m">
-                            <b>{t("CHATBOT.CONFIGURATION.NO_MATCH_MSG")}</b>
-                        </SpaceBetween>
-                    </Box>
-                ),
-                filteringFunction: (item) => {
-                    if (!selectedFilter) return true;
+    const { items, collectionProps, paginationProps } = useCollection(configurations, {
+        filtering: {
+            empty: (
+                <Box margin={{ vertical: "xs" }} textAlign="center" color="inherit">
+                    <SpaceBetween size="m">
+                        <b>{t("CHATBOT.CONFIGURATION.NO_MATCH_MSG")}</b>
+                    </SpaceBetween>
+                </Box>
+            ),
+            filteringFunction: (item) => {
+                if (!selectedFilter) return true;
 
-                    if (selectedFilter === "custom") {
-                        return item.isCustom === true;
-                    }
-                    if (selectedFilter === "default") {
-                        return item.isCustom === false;
-                    }
-                    return true;
-                },
+                if (selectedFilter === "custom") {
+                    return item.isCustom === true;
+                }
+                if (selectedFilter === "default") {
+                    return item.isCustom === false;
+                }
+                return true;
             },
-            pagination: { pageSize: preferences.pageSize },
-            selection: {},
-            sorting: {
-                defaultState: {
-                    sortingColumn: {
-                        sortingField: "id", // Default sort by name
-                    },
-                    isDescending: true,
+        },
+        pagination: { pageSize: preferences.pageSize },
+        selection: {},
+        sorting: {
+            defaultState: {
+                sortingColumn: {
+                    sortingField: "id", // Default sort by name
                 },
+                isDescending: true,
             },
-        }
-    );
+        },
+    });
 
     const listConfigurations = useCallback(async () => {
         if (!appContext) return;
@@ -156,16 +144,10 @@ export default function Configurations(props: ConfigurationsProps) {
                     <Box float="right">
                         <SpaceBetween direction="horizontal" size="xs">
                             {" "}
-                            <Button
-                                variant="link"
-                                onClick={() => setShowModalDelete(false)}
-                            >
+                            <Button variant="link" onClick={() => setShowModalDelete(false)}>
                                 {t("CHATBOT.CONFIGURATION.CANCEL_BUTTON")}
                             </Button>
-                            <Button
-                                variant="primary"
-                                onClick={deleteSelectedConfigurations}
-                                >
+                            <Button variant="primary" onClick={deleteSelectedConfigurations}>
                                 {t("CHATBOT.CONFIGURATION.OK_BUTTON")}
                             </Button>
                         </SpaceBetween>
@@ -220,18 +202,12 @@ export default function Configurations(props: ConfigurationsProps) {
                 {...collectionProps}
                 variant="full-page"
                 items={items}
-                onSelectionChange={({ detail }) =>
-                    setSelectedItems(detail.selectedItems)
-                }
+                onSelectionChange={({ detail }) => setSelectedItems(detail.selectedItems)}
                 selectedItems={selectedItems}
                 selectionType="single"
                 trackBy="id"
                 empty={
-                    <Box
-                        margin={{ vertical: "xs" }}
-                        textAlign="center"
-                        color="inherit"
-                    >
+                    <Box margin={{ vertical: "xs" }} textAlign="center" color="inherit">
                         <SpaceBetween size="m">
                             <b>{t("CHATBOT.CONFIGURATION.EMPTY_MSG")}</b>
                         </SpaceBetween>
@@ -275,11 +251,7 @@ export default function Configurations(props: ConfigurationsProps) {
                         description="List of inference configurations"
                         variant="awsui-h1-sticky"
                         actions={
-                            <SpaceBetween
-                                direction="horizontal"
-                                size="m"
-                                alignItems="center"
-                            >
+                            <SpaceBetween direction="horizontal" size="m" alignItems="center">
                                 <ConfigurationManager
                                     visible={configDialogVisible}
                                     setVisible={setConfigDialogVisible}
@@ -310,12 +282,8 @@ export default function Configurations(props: ConfigurationsProps) {
                                             setShowModalView({
                                                 visible: true,
                                                 content: selectedItems[0].value,
-                                                title: `${
-                                                    selectedItems[0].id
-                                                }-${
-                                                    selectedItems[0].isCustom
-                                                        ? "Custom"
-                                                        : "Default"
+                                                title: `${selectedItems[0].id}-${
+                                                    selectedItems[0].isCustom ? "Custom" : "Default"
                                                 }`,
                                             });
                                     }}
@@ -325,17 +293,14 @@ export default function Configurations(props: ConfigurationsProps) {
                                 <Button
                                     disabled={
                                         selectedItems.length == 0 ||
-                                        selectedItems.some(
-                                            (item) => !item.isCustom
-                                        )
+                                        selectedItems.some((item) => !item.isCustom)
                                     }
                                     disabledReason="Default configurations cannot be deleted."
                                     iconAlt="Delete"
                                     iconName="remove"
                                     variant="inline-link"
                                     onClick={() => {
-                                        if (selectedItems.length > 0)
-                                            setShowModalDelete(true);
+                                        if (selectedItems.length > 0) setShowModalDelete(true);
                                     }}
                                 >
                                     {t("CHATBOT.CONFIGURATION.DELETE_BUTTON")}
@@ -350,18 +315,13 @@ export default function Configurations(props: ConfigurationsProps) {
                             selectedOption={
                                 selectedFilter
                                     ? {
-                                          label:
-                                              selectedFilter === "custom"
-                                                  ? "Custom"
-                                                  : "Default",
+                                          label: selectedFilter === "custom" ? "Custom" : "Default",
                                           value: selectedFilter,
                                       }
                                     : null
                             }
                             onChange={({ detail }) =>
-                                setSelectedFilter(
-                                    detail.selectedOption?.value || null
-                                )
+                                setSelectedFilter(detail.selectedOption?.value || null)
                             }
                             options={[
                                 { label: "All", value: "" },
@@ -386,8 +346,7 @@ export default function Configurations(props: ConfigurationsProps) {
                             id: "type",
                             header: "Type",
                             sortingField: "isCustom",
-                            cell: (e: Configuration) =>
-                                e.isCustom ? "Custom" : "Default",
+                            cell: (e: Configuration) => (e.isCustom ? "Custom" : "Default"),
                             isRowHeader: true,
                         },
                         {
@@ -419,9 +378,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                                 setShowModalView({
                                                     visible: true,
                                                     title: `${e.id}-${
-                                                        e.isCustom
-                                                            ? "Custom"
-                                                            : "Default"
+                                                        e.isCustom ? "Custom" : "Default"
                                                     }`,
                                                     content: e.value,
                                                 });

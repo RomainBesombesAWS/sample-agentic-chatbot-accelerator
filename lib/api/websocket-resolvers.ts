@@ -50,10 +50,7 @@ export class WebsocketResolvers extends Construct {
             typeName: "Mutation",
             fieldName: "publishResponse",
             code: appsync.Code.fromAsset(
-                path.join(
-                    __dirname,
-                    "functions/resolvers/publish-response-resolver.js"
-                )
+                path.join(__dirname, "functions/resolvers/publish-response-resolver.js")
             ),
             runtime: appsync.FunctionRuntime.JS_1_0_0,
             dataSource: noneDataSource,
@@ -62,10 +59,7 @@ export class WebsocketResolvers extends Construct {
             typeName: "Subscription",
             fieldName: "receiveMessages",
             code: appsync.Code.fromAsset(
-                path.join(
-                    __dirname,
-                    "functions/resolvers/subscribe-resolver.js"
-                )
+                path.join(__dirname, "functions/resolvers/subscribe-resolver.js")
             ),
             runtime: appsync.FunctionRuntime.JS_1_0_0,
             dataSource: noneDataSource,
@@ -78,26 +72,19 @@ export class WebsocketResolvers extends Construct {
     ): appsync.Resolver {
         const api = props.api;
         const snsTopic = props.topic;
-        const resolverFunction = new lambda.Function(
-            this,
-            "sendQueryLambdaResolver",
-            {
-                functionName: `${prefix}-sendQueryLambdaResolver`,
-                code: lambda.Code.fromAsset(
-                    path.join(
-                        __dirname,
-                        "functions/resolvers/send-query-lambda-resolver"
-                    )
-                ),
-                handler: "index.handler",
-                environment: {
-                    SNS_TOPIC_ARN: snsTopic.topicArn,
-                },
-                layers: [props.shared.powerToolsLayer],
-                runtime: lambda.Runtime.PYTHON_3_13,
-                timeout: cdk.Duration.minutes(1),
-            }
-        );
+        const resolverFunction = new lambda.Function(this, "sendQueryLambdaResolver", {
+            functionName: `${prefix}-sendQueryLambdaResolver`,
+            code: lambda.Code.fromAsset(
+                path.join(__dirname, "functions/resolvers/send-query-lambda-resolver")
+            ),
+            handler: "index.handler",
+            environment: {
+                SNS_TOPIC_ARN: snsTopic.topicArn,
+            },
+            layers: [props.shared.powerToolsLayer],
+            runtime: lambda.Runtime.PYTHON_3_13,
+            timeout: cdk.Duration.minutes(1),
+        });
         snsTopic.grantPublish(resolverFunction);
         const functionDataSource = api.addLambdaDataSource(
             "realtimeResolverFunction",

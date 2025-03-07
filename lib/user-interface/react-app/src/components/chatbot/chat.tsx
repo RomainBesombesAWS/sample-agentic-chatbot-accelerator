@@ -7,27 +7,16 @@ This is AWS Content subject to the terms of the Customer Agreement
 import { generateClient } from "aws-amplify/api";
 import { useContext, useState, useEffect } from "react";
 import { v4 as uuidv4 } from "uuid";
-import {
-    Alert,
-    Button,
-    SpaceBetween,
-    StatusIndicator,
-} from "@cloudscape-design/components";
+import { Alert, Button, SpaceBetween, StatusIndicator } from "@cloudscape-design/components";
 
 import { AppContext } from "../../common/app-context";
 import { CHATBOT_NAME } from "../../common/constants";
-import {
-    InferenceConfiguration,
-    ChatBotHistoryItem,
-    ChatBotMessageType,
-    Feedback,
-} from "./types";
+import { InferenceConfiguration, ChatBotHistoryItem, ChatBotMessageType, Feedback } from "./types";
 import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
 import styles from "../../styles/chat.module.scss";
 import { getSession } from "../../graphql/queries";
-import { useTranslation } from 'react-i18next';
-
+import { useTranslation } from "react-i18next";
 
 /**
  * Chat Component
@@ -47,9 +36,7 @@ export default function Chat(props: { sessionId?: string }) {
     });
     const [initError, setInitError] = useState<string | undefined>(undefined);
     const [configuration, setConfiguration] = useState<InferenceConfiguration | null>(null);
-    const [messageHistory, setMessageHistory] = useState<ChatBotHistoryItem[]>(
-        []
-    );
+    const [messageHistory, setMessageHistory] = useState<ChatBotHistoryItem[]>([]);
     const { t } = useTranslation("LOGOS");
 
     useEffect(() => {
@@ -83,19 +70,23 @@ export default function Chat(props: { sessionId?: string }) {
                             .map((x) => ({
                                 type: x!.type as ChatBotMessageType,
                                 content: x!.content,
-                                references: x!.references
-                                    ? x!.references
-                                    : undefined,
+                                references: x!.references ? x!.references : undefined,
                                 messageId: x.messageId,
-                                feedback: x!.feedback ? JSON.parse(x!.feedback) as Feedback : undefined,
-                                complete: true
+                                feedback: x!.feedback
+                                    ? (JSON.parse(x!.feedback) as Feedback)
+                                    : undefined,
+                                complete: true,
                             }))
                     );
                     console.log("Configuration", result.data.getSession.configuration);
 
                     setConfiguration({
-                        label: result.data.getSession.configuration ? result.data.getSession.configuration.id : "",
-                        value: result.data.getSession.configuration ? result.data.getSession.configuration.value : "",
+                        label: result.data.getSession.configuration
+                            ? result.data.getSession.configuration.id
+                            : "",
+                        value: result.data.getSession.configuration
+                            ? result.data.getSession.configuration.value
+                            : "",
                     });
                     window.scrollTo({
                         top: 0,
@@ -141,9 +132,7 @@ export default function Chat(props: { sessionId?: string }) {
                 ))}
             </SpaceBetween>
             <div className={styles.welcome_text}>
-                {messageHistory.length == 0 && !session?.loading && (
-                    <center>{CHATBOT_NAME}</center>
-                )}
+                {messageHistory.length == 0 && !session?.loading && <center>{CHATBOT_NAME}</center>}
                 {session?.loading && (
                     <StatusIndicator type="loading">
                         {t("CHATBOT.PLAYGROUND.LOADING_MSG")}
@@ -166,7 +155,7 @@ export default function Chat(props: { sessionId?: string }) {
                         // iconName="refresh"
                         // variant="icon"
                         onClick={handleNewChat}
-                    // iconAlign="right"
+                        // iconAlign="right"
                     >
                         {t("CHATBOT.PLAYGROUND.NEW_THREAD_MSG")}
                     </Button>

@@ -8,7 +8,6 @@ import * as cdk from "aws-cdk-lib";
 import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
-import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -73,9 +72,7 @@ export class HttpApiBackend extends Construct {
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
 
-        const schema = parse(
-            readFileSync("lib/api/schema/schema.graphql", "utf8")
-        );
+        const schema = parse(readFileSync("lib/api/schema/schema.graphql", "utf8"));
 
         const functionDataSource = props.api.addLambdaDataSource(
             "proxyResolverFunction",
@@ -93,10 +90,7 @@ export class HttpApiBackend extends Construct {
 
             for (const fieldName of fieldNames) {
                 // These resolvers are added by the Realtime API
-                if (
-                    fieldName == "sendQuery" ||
-                    fieldName == "publishResponse"
-                ) {
+                if (fieldName == "sendQuery" || fieldName == "publishResponse") {
                     continue;
                 }
                 props.api.createResolver(`${fieldName}-resolver`, {

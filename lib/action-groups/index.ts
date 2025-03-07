@@ -22,61 +22,57 @@ import { Shared } from "../shared";
  */
 
 interface ActionGroupsProps {
-  readonly shared: Shared;
-  readonly config: SystemConfig;
+    readonly shared: Shared;
+    readonly config: SystemConfig;
 }
 
 export class ActionGroups extends Construct {
-  public readonly agDateTime: bedrock.AgentActionGroup;
-  // ... define other action groups
+    public readonly agDateTime: bedrock.AgentActionGroup;
+    // ... define other action groups
 
-  constructor(scope: Construct, id: string, props: ActionGroupsProps) {
-    super(scope, id);
+    constructor(scope: Construct, id: string, props: ActionGroupsProps) {
+        super(scope, id);
 
-    const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this, props.config.prefix);
 
-    // TODO - separate the action Group From the Agent
-    const lambdaTimeout = 3;
-    const funcTime = createLambda(this, {
-      name: `${prefix}-actiongroup-datetime`,
-      asset: "ag-datetime",
-      handler: "index.handler",
-      timeout: lambdaTimeout,
-      memorySize: 512,
-      shared: props.shared,
-      envs: {
-        DEFAULT_TIME_ZONE: "UTC",
-      },
-      dir: __dirname,
-    });
+        // TODO - separate the action Group From the Agent
+        const lambdaTimeout = 3;
+        const funcTime = createLambda(this, {
+            name: `${prefix}-actiongroup-datetime`,
+            asset: "ag-datetime",
+            handler: "index.handler",
+            timeout: lambdaTimeout,
+            memorySize: 512,
+            shared: props.shared,
+            envs: {
+                DEFAULT_TIME_ZONE: "UTC",
+            },
+            dir: __dirname,
+        });
 
+        this.agDateTime = new bedrock.AgentActionGroup({
+            name: `${prefix}-actiongroup-datetime`,
+            description: "Use this functions to get information about the date-time.",
+            executor: bedrock.ActionGroupExecutor.fromlambdaFunction(funcTime),
+            enabled: true,
+            functionSchema: JSON.parse(
+                fs.readFileSync(path.join(__dirname, "schemas/ag-datetime.json"), "utf8")
+            ),
+        });
 
-    this.agDateTime = new bedrock.AgentActionGroup({
-      name: `${prefix}-actiongroup-datetime`,
-      description: "Use this functions to get information about the date-time.",
-      executor: bedrock.ActionGroupExecutor.fromlambdaFunction(funcTime),
-      enabled: true,
-      functionSchema: JSON.parse(
-        fs.readFileSync(
-          path.join(__dirname, "schemas/ag-datetime.json"),
-          "utf8",
-        ),
-      ),
-    });
-
-    NagSuppressions.addResourceSuppressions(
-      funcTime,
-      [
-        {
-          id: "AwsSolutions-IAM4",
-          reason: "IAM role implicitly created by CDK.",
-        },
-        {
-          id: "AwsSolutions-IAM5",
-          reason: "IAM role implicitly created by CDK.",
-        },
-      ],
-      true,
-    );
-  }
+        NagSuppressions.addResourceSuppressions(
+            funcTime,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true
+        );
+    }
 }

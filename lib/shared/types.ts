@@ -23,9 +23,9 @@ export enum Direction {
  */
 export enum ChunkingStrategyType {
     FIXED_SIZE = "FIXED_SIZE",
-    HIERARCHICAL = 'HIERARCHICAL',
-    SEMANTIC = 'SEMANTIC',
-    NONE = 'NONE',
+    HIERARCHICAL = "HIERARCHICAL",
+    SEMANTIC = "SEMANTIC",
+    NONE = "NONE",
 }
 
 /**
@@ -47,7 +47,7 @@ interface FixedChunkingProps {
  * @property maxChildTokenSize - Maximum number of tokens allowed in child chunks
  *
  * @note Maximum numbed of tokens for Titan and Cohere models are 8192 and 512 respectively
-*/
+ */
 interface HierarchicalChunkingProps {
     overlapTokens: number;
     maxParentTokenSize: number;
@@ -89,8 +89,8 @@ interface TextInferenceConfiguration {
 }
 
 interface GuardrailConfiguration {
-    guardrailId: string,
-    guardrailVersion: string,
+    guardrailId: string;
+    guardrailVersion: string;
 }
 interface InferenceConfiguration {
     textInferenceConfig: TextInferenceConfiguration;
@@ -146,30 +146,30 @@ export interface SystemConfig {
         dataSourcePrefix: string;
         extractedTextPrefix: string;
         languageCode: string;
-    }
+    };
 
     chunkingStrategy: ChunkingStrategyProps;
 
     embeddingModel: {
         modelId: string;
         vectorDimension: number;
-    }
+    };
 
     orchestratingModel: {
         modelId: string;
-    }
+    };
 
     inferenceConfig: {
-        knowledgeBaseId: string,
-        modelArn: string,
-        generationConfiguration: GenerationConfiguration,
-        retrievalConfiguration: RetrievalConfiguration,
-        name?: string | null
-    }
+        knowledgeBaseId: string;
+        modelArn: string;
+        generationConfiguration: GenerationConfiguration;
+        retrievalConfiguration: RetrievalConfiguration;
+        name?: string | null;
+    };
 
     guardrailParameters?: {
         version: string;
         relevanceThreshold: number;
         groundingThreshold: number;
-    }
+    };
 }

@@ -27,8 +27,8 @@ interface GenAIConstructProps {
     readonly sessionsTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly messagesTopic: sns.Topic;
-    readonly knowledgeBase: bedrock.VectorKnowledgeBase
-    readonly agent: bedrock.Agent
+    readonly knowledgeBase: bedrock.VectorKnowledgeBase;
+    readonly agent: bedrock.Agent;
     readonly api: appsync.GraphqlApi;
 }
 
@@ -42,30 +42,26 @@ export class GenAIInterface extends Construct {
 
         const bedrockPolicyStatements = [
             new iam.PolicyStatement({
-                actions: [
-                    "bedrock:RetrieveAndGenerate",
-                    "bedrock:Retrieve"
-                ],
-                resources: [props.knowledgeBase.knowledgeBaseArn]
+                actions: ["bedrock:RetrieveAndGenerate", "bedrock:Retrieve"],
+                resources: [props.knowledgeBase.knowledgeBaseArn],
             }),
             new iam.PolicyStatement({
-                actions: [
-                    "bedrock:InvokeModel",
-                    "bedrock:InvokeModelWithResponseStream",
-                ],
+                actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
                 resources: [
                     `arn:aws:bedrock:*::foundation-model/*`,
-                    `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`
-                ]
+                    `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`,
+                ],
             }),
             new iam.PolicyStatement({
                 actions: ["bedrock:GetInferenceProfile"],
-                resources: [`arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`]
+                resources: [
+                    `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`,
+                ],
             }),
             new iam.PolicyStatement({
                 actions: ["bedrock:ApplyGuardrail", "bedrock:Rerank"],
-                resources: ["*"]
-            })
+                resources: ["*"],
+            }),
         ];
 
         const lambdaTimeout = 3;
@@ -88,7 +84,7 @@ export class GenAIInterface extends Construct {
         });
         props.agent.testAlias.grantInvoke(sampleFunction);
 
-        bedrockPolicyStatements.forEach(statement => {
+        bedrockPolicyStatements.forEach((statement) => {
             sampleFunction.addToRolePolicy(statement);
         });
         props.sessionsTable.grantReadWriteData(sampleFunction);

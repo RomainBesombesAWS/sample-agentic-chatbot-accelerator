@@ -20,7 +20,6 @@ import { generatePrefix, createLambda, createQueue } from "../shared/utils";
 import { SfnSteps } from "./steps";
 import { NagSuppressions } from "cdk-nag";
 
-
 /**
  * Properties for the DataProcessing construct
  * @interface DataProcessingProps
@@ -78,7 +77,6 @@ export class DataProcessing extends Construct {
                 queueStartTranscribeJob: steps.queueTranscribeStart.queueUrl,
                 prefixDataSource: props.config.dataProcessing.dataSourcePrefix,
                 prefixExtractedText: props.config.dataProcessing.extractedTextPrefix,
-
             },
             "data-processing"
         );
@@ -92,8 +90,8 @@ export class DataProcessing extends Construct {
             shared: props.shared,
             dir: __dirname,
             envs: {
-                "STATE_MACHINE_ARN": this.stateMachine.stateMachineArn,
-            }
+                STATE_MACHINE_ARN: this.stateMachine.stateMachineArn,
+            },
         });
         const queueStartPipeline = createQueue(this, {
             name: `${prefix}-startPipeline`,
@@ -108,24 +106,25 @@ export class DataProcessing extends Construct {
             })
         );
 
-
         // Permissions
         this.dataBucket.grantReadWrite(this.stateMachine);
         this.documentTable.grantReadWriteData(this.stateMachine);
         steps.queueTranscribeStart.grantSendMessages(this.stateMachine);
         steps.funcCreateMetadataFile.grantInvoke(this.stateMachine);
         steps.funcAddRecord.grantInvoke(this.stateMachine);
-        funcStartPipeline.addToRolePolicy(new iam.PolicyStatement({
-            actions: ['states:StartExecution'],
-            resources: [this.stateMachine.stateMachineArn]
-        }));
+        funcStartPipeline.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ["states:StartExecution"],
+                resources: [this.stateMachine.stateMachineArn],
+            })
+        );
 
         // Events
         this.dataBucket.addEventNotification(
             s3.EventType.OBJECT_CREATED,
             new s3n.SqsDestination(queueStartPipeline),
             { prefix: `${props.config.dataProcessing.inputPrefix}/` }
-        )
+        );
 
         NagSuppressions.addResourceSuppressions(
             funcStartPipeline,
@@ -226,7 +225,6 @@ export class DataProcessing extends Construct {
             // Enable access logging
             serverAccessLogsBucket: loggingBucket,
             serverAccessLogsPrefix: `/aws/${prefix}/data-bucket/logs`,
-
         });
     }
 
@@ -239,7 +237,10 @@ export class DataProcessing extends Construct {
      *
      * @private
      */
-    private createDocumentTable(prefix: string, removalCondition: cdk.RemovalPolicy): dynamodb.Table {
+    private createDocumentTable(
+        prefix: string,
+        removalCondition: cdk.RemovalPolicy
+    ): dynamodb.Table {
         return new dynamodb.Table(this, "DataProcessingStateTable", {
             tableName: `${prefix}-document-state`,
             billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -248,6 +249,6 @@ export class DataProcessing extends Construct {
                 type: dynamodb.AttributeType.STRING,
             },
             removalPolicy: removalCondition,
-        })
+        });
     }
 }

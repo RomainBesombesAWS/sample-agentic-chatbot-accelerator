@@ -8,9 +8,7 @@ import { existsSync, readFileSync } from "fs";
 
 export function getConfig(): SystemConfig {
     if (existsSync("./bin/config.json")) {
-        return JSON.parse(
-            readFileSync("./bin/config.json").toString("utf8")
-        ) as SystemConfig;
+        return JSON.parse(readFileSync("./bin/config.json").toString("utf8")) as SystemConfig;
     }
     return {
         prefix: "dev",
@@ -18,7 +16,8 @@ export function getConfig(): SystemConfig {
         allowedGeoRegions: [],
         dataProcessing: {
             inputPrefix: "inputs",
-            dataSourcePrefix: "knowledge-base-data-source", extractedTextPrefix: "processing/text",
+            dataSourcePrefix: "knowledge-base-data-source",
+            extractedTextPrefix: "processing/text",
             languageCode: "en-US",
         },
         chunkingStrategy: {
@@ -27,39 +26,39 @@ export function getConfig(): SystemConfig {
                 overlapTokens: 60,
                 maxParentTokenSize: 1500,
                 maxChildTokenSize: 300,
-            }
+            },
         },
         embeddingModel: {
             modelId: "amazon.titan-embed-text-v2:0",
             vectorDimension: 1024,
         },
         orchestratingModel: {
-            modelId: "anthropic.claude-3-haiku-20240307-v1:0"
+            modelId: "anthropic.claude-3-haiku-20240307-v1:0",
         },
         inferenceConfig: {
-            knowledgeBaseId: "XXX",  // to be replaced at construct time
-            modelArn: "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0",
+            knowledgeBaseId: "XXX", // to be replaced at construct time
+            modelArn:
+                "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0",
             generationConfiguration: {
                 inferenceConfig: {
-                    textInferenceConfig:
-                    {
+                    textInferenceConfig: {
                         maxTokens: 1500,
                         temperature: 0.2,
                         topP: 0.999,
-                    }
-                }
+                    },
+                },
             },
             retrievalConfiguration: {
-                vectorSearchConfiguration: { numberOfResults: 10 }
+                vectorSearchConfiguration: { numberOfResults: 10 },
             },
-            name: "default"
+            name: "default",
         },
 
         guardrailParameters: {
             version: "default",
             groundingThreshold: 0.7,
             relevanceThreshold: 0.7,
-        }
+        },
     };
 }
 

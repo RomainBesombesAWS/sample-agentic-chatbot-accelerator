@@ -32,7 +32,8 @@ i18n.use(initReactI18next).init({
                 "CHATBOT.SESSIONS.DELETE": "Delete",
                 //
                 "CHATBOT.PLAYGROUND.USER_GUIDE_MSG": "User's Guide",
-                "CHATBOT.PLAYGROUND.HELP_MSG": "Build RAG with Bedrock Knowledge Base by customizing your configuration.",
+                "CHATBOT.PLAYGROUND.HELP_MSG":
+                    "Build RAG with Bedrock Knowledge Base by customizing your configuration.",
                 "CHATBOT.PLAYGROUND.VIEW_CHUNK_MSG": "View chunk",
                 "CHATBOT.PLAYGROUND.LOADING_MSG": "Loading session",
                 "CHATBOT.PLAYGROUND.NEW_THREAD_MSG": "New Thread",

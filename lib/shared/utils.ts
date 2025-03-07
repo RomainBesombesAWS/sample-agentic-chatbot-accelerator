@@ -80,7 +80,7 @@ interface LambdaProps {
     readonly memorySize: number;
     readonly shared: Shared;
     readonly envs: Record<string, string>;
-    readonly dir: string,
+    readonly dir: string;
     readonly createQueue?: boolean;
 }
 
@@ -95,7 +95,6 @@ export function createLambda(construct: Construct, props: LambdaProps) {
         });
     }
 
-
     const lambdaFunc = new lambda.Function(construct, props.name, {
         functionName: props.name,
         handler: props.handler,
@@ -107,10 +106,7 @@ export function createLambda(construct: Construct, props: LambdaProps) {
         timeout: cdk.Duration.minutes(props.timeout),
         memorySize: props.memorySize,
         logRetention: logs.RetentionDays.ONE_WEEK,
-        layers: [
-            props.shared.powerToolsLayer,
-            props.shared.boto3Layer,
-        ],
+        layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
         environment: props.envs,
         tracing: lambda.Tracing.ACTIVE,
         deadLetterQueue: dlq,

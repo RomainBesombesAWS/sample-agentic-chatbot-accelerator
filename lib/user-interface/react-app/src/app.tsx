@@ -4,7 +4,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
-import { BrowserRouter, Route, Routes} from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import GlobalHeader from "./components/global-header";
 import "./styles/app.scss";
 import Playground from "./pages/chatbot/playground";
@@ -21,9 +21,7 @@ function App() {
         <div style={{ height: "100%" }}>
             <Router>
                 <GlobalHeader />
-                <div style={{ height: "56px", backgroundColor: "#000716" }}>
-                    &nbsp;
-                </div>
+                <div style={{ height: "56px", backgroundColor: "#000716" }}>&nbsp;</div>
                 <div>
                     <Routes>
                         <Route index path="/" element={<Playground />} />

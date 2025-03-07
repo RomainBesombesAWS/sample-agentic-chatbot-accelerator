@@ -69,17 +69,11 @@ export class ChatbotApi extends Construct {
             },
         });
 
-        const chatTables = new ChatbotDynamoDBTables(
-            this,
-            "ChatTables",
-            props.config
-        );
+        const chatTables = new ChatbotDynamoDBTables(this, "ChatTables", props.config);
 
         const api = new appsync.GraphqlApi(this, "ChatbotApi", {
             name: "ChatbotGraphqlApi",
-            definition: appsync.Definition.fromFile(
-                path.join(__dirname, "schema/schema.graphql")
-            ),
+            definition: appsync.Definition.fromFile(path.join(__dirname, "schema/schema.graphql")),
             authorizationConfig: {
                 defaultAuthorization: {
                     authorizationType: appsync.AuthorizationType.USER_POOL,
@@ -110,14 +104,10 @@ export class ChatbotApi extends Construct {
             dataBucket: props.dataBucket,
         });
 
-        const realtimeBackend = new WebsocketApiBackend(
-            this,
-            "RealtimeBackend",
-            {
-                ...props,
-                api: api,
-            }
-        );
+        const realtimeBackend = new WebsocketApiBackend(this, "RealtimeBackend", {
+            ...props,
+            api: api,
+        });
 
         // CDK outputs
         new cdk.CfnOutput(this, "GraphQLApiUrl", { value: api.graphqlUrl });

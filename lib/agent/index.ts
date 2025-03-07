@@ -16,12 +16,12 @@ import { SystemConfig } from "../shared/types";
 import { Shared } from "../shared";
 
 const VALID_ORCHESTRATING_MODELS = [
-  "anthropic.claude-3-haiku-20240307-v1:0",
-  "anthropic.claude-3-sonnet-20240229-v1:0",
-  "anthropic.claude-3-5-haiku-20241022-v1:0",
-  "anthropic.claude-3-5-sonnet-20240620-v1:0",
-  "anthropic.claude-3-5-sonnet-20241022-v2:0",
-  "anthropic.claude-3-7-sonnet-20250219-v1:0",
+    "anthropic.claude-3-haiku-20240307-v1:0",
+    "anthropic.claude-3-sonnet-20240229-v1:0",
+    "anthropic.claude-3-5-haiku-20241022-v1:0",
+    "anthropic.claude-3-5-sonnet-20240620-v1:0",
+    "anthropic.claude-3-5-sonnet-20241022-v2:0",
+    "anthropic.claude-3-7-sonnet-20250219-v1:0",
 ];
 
 /**
@@ -35,139 +35,133 @@ const VALID_ORCHESTRATING_MODELS = [
  */
 
 interface AgentBaseProps {
-  readonly shared: Shared;
-  readonly config: SystemConfig;
-  readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
-  readonly actionGroups: bedrock.AgentActionGroup[];
-  readonly configTable: dynamodb.Table;
+    readonly shared: Shared;
+    readonly config: SystemConfig;
+    readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
+    readonly actionGroups: bedrock.AgentActionGroup[];
+    readonly configTable: dynamodb.Table;
 }
 
 export class Agent extends Construct {
-  public readonly agent: bedrock.Agent;
+    public readonly agent: bedrock.Agent;
 
-  constructor(scope: Construct, id: string, props: AgentBaseProps) {
-    super(scope, id);
+    constructor(scope: Construct, id: string, props: AgentBaseProps) {
+        super(scope, id);
 
-    const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this, props.config.prefix);
 
-    const orchestratingModelConfig = props.config.orchestratingModel;
+        const orchestratingModelConfig = props.config.orchestratingModel;
 
-    if (
-      !VALID_ORCHESTRATING_MODELS.includes(orchestratingModelConfig.modelId)
-    ) {
-      throw new Error(
-        `${props.config.embeddingModel.modelId} is not supported. ` +
-        `Valid options are ${VALID_ORCHESTRATING_MODELS.join(", ")}`,
-      );
-    }
+        if (!VALID_ORCHESTRATING_MODELS.includes(orchestratingModelConfig.modelId)) {
+            throw new Error(
+                `${orchestratingModelConfig.modelId} is not supported. ` +
+                    `Valid options are ${VALID_ORCHESTRATING_MODELS.join(", ")}`
+            );
+        }
 
-    const orchestratingModel = new bedrock.BedrockFoundationModel(
-      orchestratingModelConfig.modelId,
-      {
-        supportsKnowledgeBase: false,
-      },
-    );
+        const orchestratingModel = new bedrock.BedrockFoundationModel(
+            orchestratingModelConfig.modelId,
+            {
+                supportsKnowledgeBase: false,
+            }
+        );
 
-    // create agent
-    const agent = new bedrock.Agent(this, "DefaultAgent", {
-      name: `${prefix}-defaultAgent`,
-      foundationModel: orchestratingModel,
-      instruction:
-        "You are a helpful assistant that answers questions " +
-        "based on the provided knowledge base and Action Group functions.",
-      userInputEnabled: true,
-      shouldPrepareAgent: true,
-    });
+        // create agent
+        const agent = new bedrock.Agent(this, "DefaultAgent", {
+            name: `${prefix}-defaultAgent`,
+            foundationModel: orchestratingModel,
+            instruction:
+                "You are a helpful assistant that answers questions " +
+                "based on the provided knowledge base and Action Group functions.",
+            userInputEnabled: true,
+            shouldPrepareAgent: true,
+        });
 
-    const knowledgeBases = props.knowledgeBases;
-    knowledgeBases.forEach((kb) => {
-      agent.addKnowledgeBase(kb);
-    });
+        const knowledgeBases = props.knowledgeBases;
+        knowledgeBases.forEach((kb) => {
+            agent.addKnowledgeBase(kb);
+        });
 
-    const actionGroups = props.actionGroups;
-    actionGroups.forEach((ag) => {
-      agent.addActionGroup(ag);
-    });
+        const actionGroups = props.actionGroups;
+        actionGroups.forEach((ag) => {
+            agent.addActionGroup(ag);
+        });
 
-    agent.role.addToPrincipalPolicy(
-      new iam.PolicyStatement({
-        actions: ["lambda:InvokeFunction"],
-        resources: actionGroups
-          .map((ag) => ag.executor?.lambdaFunction?.functionArn)
-          .filter((arn): arn is string => arn !== undefined),
-      }),
-    );
+        agent.role.addToPrincipalPolicy(
+            new iam.PolicyStatement({
+                actions: ["lambda:InvokeFunction"],
+                resources: actionGroups
+                    .map((ag) => ag.executor?.lambdaFunction?.functionArn)
+                    .filter((arn): arn is string => arn !== undefined),
+            })
+        );
 
-    agent.role.addToPrincipalPolicy(
-      new iam.PolicyStatement({
-        actions: [
-          "bedrock:InvokeModel",
-          "bedrock:InvokeModelWithResponseStream",
-        ],
-        resources: [orchestratingModel.modelArn],
-      }),
-    );
+        agent.role.addToPrincipalPolicy(
+            new iam.PolicyStatement({
+                actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+                resources: [orchestratingModel.modelArn],
+            })
+        );
 
-    // Add the NagSuppression for the specific IAM policy
-    NagSuppressions.addResourceSuppressions(
-      agent.role,
-      [
-        {
-          id: "AwsSolutions-IAM5",
-          reason:
-            "The Bedrock agent requires permissions to invoke the Lambda function " +
-            "for the action group. The resource pattern is generated by the CDK " +
-            "construct and cannot be more specific.",
-        },
-      ],
-      true,
-    );
+        // Add the NagSuppression for the specific IAM policy
+        NagSuppressions.addResourceSuppressions(
+            agent.role,
+            [
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason:
+                        "The Bedrock agent requires permissions to invoke the Lambda function " +
+                        "for the action group. The resource pattern is generated by the CDK " +
+                        "construct and cannot be more specific.",
+                },
+            ],
+            true
+        );
 
-    const updatedConfig = {
-      mode: "agent",
-      agentId: agent.agentId,
-      agentAliasId: agent.testAlias.aliasId,
-      knowledgeBaseConfigurations: agent.knowledgeBases.map((KB) => {
-        return {
-          knowledgeBaseId: KB.knowledgeBaseId,
-          retrievalConfiguration:
-            props.config.inferenceConfig.retrievalConfiguration,
+        const updatedConfig = {
+            mode: "agent",
+            agentId: agent.agentId,
+            agentAliasId: agent.testAlias.aliasId,
+            knowledgeBaseConfigurations: agent.knowledgeBases.map((KB) => {
+                return {
+                    knowledgeBaseId: KB.knowledgeBaseId,
+                    retrievalConfiguration: props.config.inferenceConfig.retrievalConfiguration,
+                };
+            }),
         };
-      }),
-    };
-    let seeds = [
-      {
-        UserId: "shared",
-        ConfigName: "defaultAgent001",
-        IsCustom: false,
-        Value: JSON.stringify(updatedConfig),
-      },
-    ];
+        let seeds = [
+            {
+                UserId: "shared",
+                ConfigName: "defaultAgent001",
+                IsCustom: false,
+                Value: JSON.stringify(updatedConfig),
+            },
+        ];
 
-    new DynamoDBSeeder(this, "AgentDefaultConfigsSeeder", {
-      table: props.configTable,
-      seeds: Seeds.fromInline(seeds),
-    });
+        new DynamoDBSeeder(this, "AgentDefaultConfigsSeeder", {
+            table: props.configTable,
+            seeds: Seeds.fromInline(seeds),
+        });
 
-    const stack = cdk.Stack.of(this);
-    NagSuppressions.addResourceSuppressionsByPath(
-      stack,
-      [
-        `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/ServiceRole/Resource`,
-        `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/Resource`,
-      ],
-      [
-        {
-          id: "AwsSolutions-IAM4",
-          reason: "IAM role implicitly created by CDK.",
-        },
-        {
-          id: "AwsSolutions-L1",
-          reason: "Lambda implicitly created by DynamoDBSeeder.",
-        },
-      ],
-    );
+        const stack = cdk.Stack.of(this);
+        NagSuppressions.addResourceSuppressionsByPath(
+            stack,
+            [
+                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/ServiceRole/Resource`,
+                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/Resource`,
+            ],
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-L1",
+                    reason: "Lambda implicitly created by DynamoDBSeeder.",
+                },
+            ]
+        );
 
-    this.agent = agent;
-  }
+        this.agent = agent;
+    }
 }

@@ -19,11 +19,11 @@ import {
 } from "@cloudscape-design/components";
 
 import { createConfiguration as createConfigurationMut } from "../../graphql/mutations";
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from "react-i18next";
 
 export interface ConfigurationManagerProps {
-    visible: boolean
-    setVisible: (visible: boolean) => void
+    visible: boolean;
+    setVisible: (visible: boolean) => void;
 }
 
 export default function ConfigurationManager(props: ConfigurationManagerProps) {
@@ -44,7 +44,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
         }
     }, [props.visible]);
 
-    const handleFileUpload: FileUploadProps['onChange'] = ({ detail}) => {
+    const handleFileUpload: FileUploadProps["onChange"] = ({ detail }) => {
         setError("");
         const [uploadedFile] = detail.value;
 
@@ -53,7 +53,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
             reader.onload = (e) => {
                 try {
                     const jsonData = JSON.parse(e.target?.result as string);
-                    const jsonString = JSON.stringify(jsonData, null)
+                    const jsonString = JSON.stringify(jsonData, null);
                     setConfigData(jsonString);
                     setFile(uploadedFile);
                 } catch (err) {
@@ -83,7 +83,6 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
             if (!mutationSuccessful) {
                 setError("Configuration is not valid");
             }
-
         } catch (err) {
             console.error("Mutation error:", err);
         }
@@ -99,18 +98,13 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
         props.setVisible(false);
     };
 
-
     return (
         <Modal
             onDismiss={() => props.setVisible(false)}
             visible={props.visible}
             footer={
                 <Box float="right">
-                    <SpaceBetween
-                        direction="horizontal"
-                        size="xs"
-                        alignItems="center"
-                    >
+                    <SpaceBetween direction="horizontal" size="xs" alignItems="center">
                         <Button variant="link" onClick={cancelChanges}>
                             {t("CHATBOT.CONFIGURATION.CANCEL_BUTTON")}
                         </Button>
@@ -118,14 +112,13 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                             variant="primary"
                             onClick={addConfiguration}
                             disabled={!configName || !configData}
-                            >
+                        >
                             {t("CHATBOT.CONFIGURATION.SAVE_BUTTON")}
                         </Button>
                     </SpaceBetween>
                 </Box>
             }
             header="Configuration"
-
         >
             <Container header="Configuration Manager">
                 <SpaceBetween size="m">
@@ -140,8 +133,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                         onChange={handleFileUpload}
                         value={file ? [file] : []}
                         i18nStrings={{
-                            uploadButtonText: (e) =>
-                                e ? "Choose files" : "Choose file",
+                            uploadButtonText: (e) => (e ? "Choose files" : "Choose file"),
                             dropzoneText: (e) =>
                                 e ? "Drop files to upload" : "Drop file to upload",
                             removeFileAriaLabel: (e) => `Remove file ${e + 1}`,

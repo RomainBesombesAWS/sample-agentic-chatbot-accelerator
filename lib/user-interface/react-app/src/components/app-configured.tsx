@@ -16,7 +16,7 @@ import { StorageHelper } from "../common/helpers/storage-helper";
 import { Mode } from "@cloudscape-design/global-styles";
 import "@aws-amplify/ui-react/styles.css";
 import { CHATBOT_NAME } from "../common/constants";
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from "react-i18next";
 
 export default function AppConfigured() {
     const { tokens } = useTheme();
@@ -30,9 +30,7 @@ export default function AppConfigured() {
             try {
                 const result = await fetch("/aws-exports.json");
                 const awsExports = await result.json();
-                Amplify.configure(
-                    awsExports
-                );
+                Amplify.configure(awsExports);
 
                 const currentConfig = awsExports;
 
@@ -49,14 +47,9 @@ export default function AppConfigured() {
     useEffect(() => {
         const observer = new MutationObserver((mutations) => {
             mutations.forEach((mutation) => {
-                if (
-                    mutation.type === "attributes" &&
-                    mutation.attributeName === "style"
-                ) {
+                if (mutation.type === "attributes" && mutation.attributeName === "style") {
                     const newValue =
-                        document.documentElement.style.getPropertyValue(
-                            "--app-color-scheme"
-                        );
+                        document.documentElement.style.getPropertyValue("--app-color-scheme");
 
                     const mode = newValue === "dark" ? Mode.Dark : Mode.Light;
                     if (mode !== theme) {
@@ -90,10 +83,7 @@ export default function AppConfigured() {
                 >
                     <Alert header="Configuration error" type="error">
                         {t("COMMON.ERRORS.LOAD_ERROR_MSG")} "
-                        <a
-                            href="/aws-exports.json"
-                            style={{ fontWeight: "600" }}
-                        >
+                        <a href="/aws-exports.json" style={{ fontWeight: "600" }}>
                             /aws-exports.json
                         </a>
                         "

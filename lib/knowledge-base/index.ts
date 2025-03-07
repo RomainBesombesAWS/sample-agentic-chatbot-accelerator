@@ -48,12 +48,16 @@ export class VectorKnowledgeBase extends Construct {
 
         if (!VALID_EMBEDDING_MODELS.includes(embeddingModelConfig.modelId)) {
             throw new Error(
-                `${props.config.embeddingModel.modelId} is not supported. Valid options are ${VALID_EMBEDDING_MODELS.join(", ")}`,
+                `${
+                    props.config.embeddingModel.modelId
+                } is not supported. Valid options are ${VALID_EMBEDDING_MODELS.join(", ")}`
             );
         }
         if (!VALID_DIMENSIONS.includes(embeddingModelConfig.vectorDimension)) {
             throw new Error(
-                `${embeddingModelConfig.vectorDimension} is not supported. Valid options are ${VALID_DIMENSIONS.join(", ")}`,
+                `${
+                    embeddingModelConfig.vectorDimension
+                } is not supported. Valid options are ${VALID_DIMENSIONS.join(", ")}`
             );
         }
 
@@ -64,24 +68,17 @@ export class VectorKnowledgeBase extends Construct {
             throw new Error("Cohere embedding models only support 1024 dimensions");
         }
 
-        const embeddingModel = new bedrock.BedrockFoundationModel(
-            embeddingModelConfig.modelId,
-            {
-                supportsKnowledgeBase: true,
-                vectorDimensions: embeddingModelConfig.vectorDimension,
-            },
-        );
+        const embeddingModel = new bedrock.BedrockFoundationModel(embeddingModelConfig.modelId, {
+            supportsKnowledgeBase: true,
+            vectorDimensions: embeddingModelConfig.vectorDimension,
+        });
 
-        this.knowledgeBase = new bedrock.VectorKnowledgeBase(
-            this,
-            "DefaultKnowledgeBase",
-            {
-                embeddingsModel: embeddingModel,
-                name: `${prefix}-defaultKnowledgeBase`,
-                description:
-                    "Default Vector Knowledge Base that the Logos stack creates at deployment.",
-            },
-        );
+        this.knowledgeBase = new bedrock.VectorKnowledgeBase(this, "DefaultKnowledgeBase", {
+            embeddingsModel: embeddingModel,
+            name: `${prefix}-defaultKnowledgeBase`,
+            description:
+                "Default Vector Knowledge Base that the Logos stack creates at deployment.",
+        });
 
         // TODO - evaluate whether it is relevant to add advanced parsing Strategy as deployment option
         // const parsingStrategy = bedrock.ParsingStategy.foundationModel({
@@ -91,9 +88,7 @@ export class VectorKnowledgeBase extends Construct {
         let chunkingStrategy = undefined;
         let chunkingStrategyProps = undefined;
 
-        if (
-            props.config.chunkingStrategy.type === ChunkingStrategyType.FIXED_SIZE
-        ) {
+        if (props.config.chunkingStrategy.type === ChunkingStrategyType.FIXED_SIZE) {
             chunkingStrategyProps = props.config.chunkingStrategy.fixedChunkingProps;
             if (chunkingStrategyProps === undefined) {
                 throw new Error("Missing mandatory properties for fixed chunking");
@@ -103,51 +98,39 @@ export class VectorKnowledgeBase extends Construct {
                 maxTokens: chunkingStrategyProps.maxTokens,
                 overlapPercentage: chunkingStrategyProps.overlapPercentage,
             });
-        } else if (
-            props.config.chunkingStrategy.type === ChunkingStrategyType.HIERARCHICAL
-        ) {
-            chunkingStrategyProps =
-                props.config.chunkingStrategy.hierarchicalChunkingProps;
+        } else if (props.config.chunkingStrategy.type === ChunkingStrategyType.HIERARCHICAL) {
+            chunkingStrategyProps = props.config.chunkingStrategy.hierarchicalChunkingProps;
             if (chunkingStrategyProps === undefined) {
-                throw new Error(
-                    "Missing mandatory properties for hierarchical chunking",
-                );
+                throw new Error("Missing mandatory properties for hierarchical chunking");
             }
             chunkingStrategy = bedrock.ChunkingStrategy.hierarchical({
                 overlapTokens: chunkingStrategyProps.overlapTokens,
                 maxParentTokenSize: chunkingStrategyProps.maxParentTokenSize,
                 maxChildTokenSize: chunkingStrategyProps.maxChildTokenSize,
             });
-        } else if (
-            props.config.chunkingStrategy.type === ChunkingStrategyType.SEMANTIC
-        ) {
-            chunkingStrategyProps =
-                props.config.chunkingStrategy.semanticChunkingProps;
+        } else if (props.config.chunkingStrategy.type === ChunkingStrategyType.SEMANTIC) {
+            chunkingStrategyProps = props.config.chunkingStrategy.semanticChunkingProps;
             if (chunkingStrategyProps === undefined) {
                 throw new Error("Missing mandatory properties for semantic chunking");
             }
 
             chunkingStrategy = bedrock.ChunkingStrategy.semantic({
                 bufferSize: chunkingStrategyProps.bufferSize,
-                breakpointPercentileThreshold:
-                    chunkingStrategyProps.breakpointPercentileThreshold,
+                breakpointPercentileThreshold: chunkingStrategyProps.breakpointPercentileThreshold,
                 maxTokens: chunkingStrategyProps.maxTokens,
             });
-        } else if (
-            props.config.chunkingStrategy.type === ChunkingStrategyType.NONE
-        ) {
+        } else if (props.config.chunkingStrategy.type === ChunkingStrategyType.NONE) {
             chunkingStrategy = bedrock.ChunkingStrategy.NONE;
         } else {
             throw new Error(
-                `Add implementation for chunking strategy type ${props.config.chunkingStrategy.type}`,
+                `Add implementation for chunking strategy type ${props.config.chunkingStrategy.type}`
             );
         }
         new bedrock.S3DataSource(this, "DefaultDataSource", {
             bucket: props.dataSourceBucket,
             knowledgeBase: this.knowledgeBase,
             dataSourceName: `${prefix}-defaultDataSource`,
-            description:
-                "Default S3 Data Source that the Logos stack creates at deployment.",
+            description: "Default S3 Data Source that the Logos stack creates at deployment.",
             inclusionPrefixes: [props.dataSourcePrefix],
             chunkingStrategy: chunkingStrategy,
         });
@@ -223,7 +206,7 @@ export class VectorKnowledgeBase extends Construct {
                     id: "AwsSolutions-L1",
                     reason: "Lambda implicitly created by DynamoDBSeeder.",
                 },
-            ],
+            ]
         );
     }
 }

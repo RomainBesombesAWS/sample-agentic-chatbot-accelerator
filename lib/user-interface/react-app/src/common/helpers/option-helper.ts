@@ -45,9 +45,7 @@ export abstract class OptionsHelper {
         return options;
     }
 
-    static getSelectOptionGroups<T extends { provider: string; name: string }>(
-        data: T[]
-    ) {
+    static getSelectOptionGroups<T extends { provider: string; name: string }>(data: T[]) {
         const modelsMap = new Map<string, T[]>();
         data.forEach((item) => {
             let items = modelsMap.get(item.provider);

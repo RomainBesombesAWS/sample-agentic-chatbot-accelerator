@@ -20,7 +20,6 @@ import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
 import { NagSuppressions } from "cdk-nag";
 
-
 /**
  * Properties for the SfnSteps construct
  * @interface SfnStepsProps
@@ -69,8 +68,8 @@ export class SfnSteps extends Construct {
             memorySize: 128,
             shared: props.shared,
             envs: {
-                "PREFIX": props.config.dataProcessing.inputPrefix,
-                "TABLE_NAME": props.documentTable.tableName
+                PREFIX: props.config.dataProcessing.inputPrefix,
+                TABLE_NAME: props.documentTable.tableName,
             },
             dir: __dirname,
             createQueue: true,
@@ -86,8 +85,8 @@ export class SfnSteps extends Construct {
             memorySize: 128,
             shared: props.shared,
             envs: {
-                "TABLE_NAME": props.documentTable.tableName,
-                "DATA_SOURCE_PREFIX": props.config.dataProcessing.dataSourcePrefix,
+                TABLE_NAME: props.documentTable.tableName,
+                DATA_SOURCE_PREFIX: props.config.dataProcessing.dataSourcePrefix,
             },
             dir: __dirname,
             createQueue: true,
@@ -96,22 +95,18 @@ export class SfnSteps extends Construct {
         props.dataBucket.grantWrite(this.funcCreateMetadataFile);
 
         /* Transcribe - Start */
-        this.queueTranscribeStart = createQueue(this,
-            {
-                maxReceiverCount: 3,
-                visibilityTimeout: 3,
-                name: `${prefix}-transcribeStart`
-            }
-        );
-        this.queueTranscribeRead = createQueue(this,
-            {
-                maxReceiverCount: 3,
-                visibilityTimeout: 3,
-                name: `${prefix}-transcribeRead`
-            }
-        );
+        this.queueTranscribeStart = createQueue(this, {
+            maxReceiverCount: 3,
+            visibilityTimeout: 3,
+            name: `${prefix}-transcribeStart`,
+        });
+        this.queueTranscribeRead = createQueue(this, {
+            maxReceiverCount: 3,
+            visibilityTimeout: 3,
+            name: `${prefix}-transcribeRead`,
+        });
         const stack = cdk.Stack.of(this);
-        const stackName = stack.stackName.toLowerCase()
+        const stackName = stack.stackName.toLowerCase();
         new events.Rule(this, "transcribe-rule", {
             ruleName: `${prefix}-transcribe-event-rule`,
             targets: [new targets.SqsQueue(this.queueTranscribeRead)],
@@ -138,12 +133,12 @@ export class SfnSteps extends Construct {
             shared: props.shared,
             dir: __dirname,
             envs: {
-                "STACK_NAME": stackName,
-                "IN_PREFIX": props.config.dataProcessing.inputPrefix,
-                "OUT_PREFIX": props.config.dataProcessing.extractedTextPrefix,
-                "LANGUAGE_CODE": props.config.dataProcessing.languageCode,
-                "TABLE_NAME": props.documentTable.tableName,
-            }
+                STACK_NAME: stackName,
+                IN_PREFIX: props.config.dataProcessing.inputPrefix,
+                OUT_PREFIX: props.config.dataProcessing.extractedTextPrefix,
+                LANGUAGE_CODE: props.config.dataProcessing.languageCode,
+                TABLE_NAME: props.documentTable.tableName,
+            },
         });
         props.dataBucket.grantReadWrite(funcStartTranscribe);
         props.documentTable.grantReadWriteData(funcStartTranscribe);
@@ -151,10 +146,7 @@ export class SfnSteps extends Construct {
         funcStartTranscribe.addToRolePolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
-                actions: [
-                    "transcribe:StartTranscriptionJob",
-                    "transcribe:TagResource",
-                ],
+                actions: ["transcribe:StartTranscriptionJob", "transcribe:TagResource"],
                 resources: [
                     `arn:aws:transcribe:${stack.region}:${stack.account}:transcription-job/${stackName}-*`,
                 ],
@@ -179,10 +171,10 @@ export class SfnSteps extends Construct {
             shared: props.shared,
             dir: __dirname,
             envs: {
-                "STACK_NAME": stackName,
-                "OUT_PREFIX": props.config.dataProcessing.extractedTextPrefix,
-                "TABLE_NAME": props.documentTable.tableName,
-            }
+                STACK_NAME: stackName,
+                OUT_PREFIX: props.config.dataProcessing.extractedTextPrefix,
+                TABLE_NAME: props.documentTable.tableName,
+            },
         });
         props.documentTable.grantReadWriteData(funcReadTranscribe);
         props.dataBucket.grantReadWrite(funcReadTranscribe);

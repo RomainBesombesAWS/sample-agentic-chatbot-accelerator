@@ -15,8 +15,7 @@ import {
 import useOnFollow from "../common/hooks/use-on-follow";
 import { CHATBOT_NAME } from "../common/constants";
 import RouterButton from "../components/wrappers/router-button";
-import { useTranslation } from 'react-i18next';
-
+import { useTranslation } from "react-i18next";
 
 export default function Welcome() {
     const onFollow = useOnFollow();
@@ -61,25 +60,15 @@ export default function Welcome() {
                     <SpaceBetween size="l">
                         <Container
                             media={{
-                                content: (
-                                    <img
-                                        src="/images/amazon-bedrock.png"
-                                        alt="placeholder"
-                                    />
-                                ),
+                                content: <img src="/images/amazon-bedrock.png" alt="placeholder" />,
                                 width: 250,
                                 position: "side",
                             }}
                         >
-                            <Header
-                                variant="h1"
-                                description="AWS Generative AI Innovation Center"
-                            >
+                            <Header variant="h1" description="AWS Generative AI Innovation Center">
                                 {t("COMMON.INFO.APP_DESCRIPTION")}
                             </Header>
-                            <p>
-                                {t("COMMON.INFO.DUMMY_MSG")}
-                            </p>
+                            <p>{t("COMMON.INFO.DUMMY_MSG")}</p>
                         </Container>
                     </SpaceBetween>
                 </ContentLayout>

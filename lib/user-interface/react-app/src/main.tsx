@@ -4,18 +4,15 @@ import ReactDOM from "react-dom/client";
 import AppConfigured from "./components/app-configured";
 import { StorageHelper } from "./common/helpers/storage-helper";
 import "@cloudscape-design/global-styles/index.css";
-import './i18n';
+import "./i18n";
 
-
-const root = ReactDOM.createRoot(
-  document.getElementById("root") as HTMLElement
-);
+const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 
 const theme = StorageHelper.getTheme();
 StorageHelper.applyTheme(theme);
 
 root.render(
-  <React.StrictMode>
-    <AppConfigured />
-  </React.StrictMode>
+    <React.StrictMode>
+        <AppConfigured />
+    </React.StrictMode>
 );

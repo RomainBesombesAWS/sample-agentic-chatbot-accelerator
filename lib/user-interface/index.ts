@@ -10,10 +10,7 @@ import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 
-import {
-    execSync,
-    ExecSyncOptionsWithBufferEncoding,
-} from "node:child_process";
+import { execSync, ExecSyncOptionsWithBufferEncoding } from "node:child_process";
 import * as path from "node:path";
 
 import { ChatbotApi } from "../api";
@@ -78,8 +75,7 @@ export class UserInterface extends Construct {
             websiteBucket: websiteBucket,
         });
         const distribution = publicWebsite.distribution;
-        this.publishedDomain =
-            publicWebsite.distribution.distributionDomainName;
+        this.publishedDomain = publicWebsite.distribution.distributionDomainName;
         const redirectSignIn = `https://${this.publishedDomain}`;
 
         const exportsAsset = s3deploy.Source.jsonData("aws-exports.json", {
@@ -113,9 +109,7 @@ export class UserInterface extends Construct {
 
         const asset = s3deploy.Source.asset(pathToApp, {
             bundling: {
-                image: cdk.DockerImage.fromRegistry(
-                    "public.ecr.aws/sam/build-nodejs18.x:latest"
-                ),
+                image: cdk.DockerImage.fromRegistry("public.ecr.aws/sam/build-nodejs18.x:latest"),
                 command: [
                     "sh",
                     "-c",
@@ -136,14 +130,8 @@ export class UserInterface extends Construct {
                             };
 
                             // Safe because the command is not user provided
-                            execSync(
-                                `npm --silent --prefix "${pathToApp}" ci`,
-                                options
-                            ); //NOSONAR Needed for the build process.
-                            execSync(
-                                `npm --silent --prefix "${pathToApp}" run build`,
-                                options
-                            ); //NOSONAR
+                            execSync(`npm --silent --prefix "${pathToApp}" ci`, options); //NOSONAR Needed for the build process.
+                            execSync(`npm --silent --prefix "${pathToApp}" run build`, options); //NOSONAR
                             Utils.copyDirRecursive(pathToBuild, outputDir);
                         } catch (e) {
                             console.error(e);

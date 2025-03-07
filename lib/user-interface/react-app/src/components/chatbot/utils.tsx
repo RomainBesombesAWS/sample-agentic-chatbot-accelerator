@@ -10,7 +10,7 @@ export function updateMessageHistoryRef(
     sessionId: string,
     messageHistory: ChatBotHistoryItem[],
     response: ChatBotMessageResponse,
-    messageTokens: { [key: string]: LLMToken[] },
+    messageTokens: { [key: string]: LLMToken[] }
 ) {
     if (response.data.sessionId !== sessionId) return;
 
@@ -27,13 +27,10 @@ export function updateMessageHistoryRef(
         const hasContent = typeof content !== "undefined";
         const hasToken = typeof token !== "undefined";
 
-        if (
-            messageHistory.length > 0 &&
-            messageHistory.at(-1)?.type !== ChatBotMessageType.Human
-        ) {
+        if (messageHistory.length > 0 && messageHistory.at(-1)?.type !== ChatBotMessageType.Human) {
             const lastMessageId = messageHistory.length - 1;
             const lastMessage = messageHistory[lastMessageId];
-            lastMessage.complete = response.action === ChatBotAction.FinalResponse
+            lastMessage.complete = response.action === ChatBotAction.FinalResponse;
 
             if (messageTokens[lastMessageId] === undefined) {
                 messageTokens[lastMessageId] = [];
@@ -47,7 +44,9 @@ export function updateMessageHistoryRef(
             if (lastMessage.tokens.length > 0) {
                 const lastRunId = lastMessage.tokens[lastMessage.tokens.length - 1].runId;
                 if (lastRunId) {
-                    lastMessage.tokens = lastMessage.tokens.filter( (lambda) => lambda.runId === lastRunId);
+                    lastMessage.tokens = lastMessage.tokens.filter(
+                        (lambda) => lambda.runId === lastRunId
+                    );
                 }
             }
 
@@ -78,7 +77,7 @@ export function updateMessageHistoryRef(
                     tokens: tokens,
                     complete: response.action === ChatBotAction.FinalResponse,
                 });
-            } else if (typeof token !== "undefined"){
+            } else if (typeof token !== "undefined") {
                 messageHistory.push({
                     type: ChatBotMessageType.AI,
                     messageId: response.data.messageId,
@@ -86,7 +85,7 @@ export function updateMessageHistoryRef(
                     references: references,
                     tokens: [token],
                     complete: response.action === ChatBotAction.FinalResponse,
-                  });
+                });
             }
         }
     } else {

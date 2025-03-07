@@ -9,7 +9,6 @@ import * as path from "path";
 import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as cdk from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
-import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
@@ -114,31 +113,21 @@ export class WebsocketApiBackend extends Construct {
             }:094274105915:layer:AWSLambdaPowertoolsTypeScriptV2:17`
         );
 
-        const outgoingMessageHandler = new NodejsFunction(
-            this,
-            "outgoing-message-handler",
-            {
-                entry: path.join(
-                    __dirname,
-                    "functions/outgoing-message-handler/index.ts"
-                ),
-                layers: [powertoolsLayerJS],
-                handler: "index.handler",
-                runtime: Runtime.NODEJS_22_X,
-                loggingFormat: LoggingFormat.JSON,
-                environment: {
-                    GRAPHQL_ENDPOINT: props.api.graphqlUrl,
-                },
-            }
-        );
+        const outgoingMessageHandler = new NodejsFunction(this, "outgoing-message-handler", {
+            entry: path.join(__dirname, "functions/outgoing-message-handler/index.ts"),
+            layers: [powertoolsLayerJS],
+            handler: "index.handler",
+            runtime: Runtime.NODEJS_22_X,
+            loggingFormat: LoggingFormat.JSON,
+            environment: {
+                GRAPHQL_ENDPOINT: props.api.graphqlUrl,
+            },
+        });
         queue.grantConsumeMessages(outgoingMessageHandler);
         outgoingMessageHandler.addEventSource(
             new SqsEventSource(queue, { reportBatchItemFailures: true })
         );
-        outgoingMessageHandler.addEnvironment(
-            "GRAPHQL_ENDPOINT",
-            props.api.graphqlUrl
-        );
+        outgoingMessageHandler.addEnvironment("GRAPHQL_ENDPOINT", props.api.graphqlUrl);
         props.api.grantMutation(outgoingMessageHandler);
 
         this.resolvers = resolvers;

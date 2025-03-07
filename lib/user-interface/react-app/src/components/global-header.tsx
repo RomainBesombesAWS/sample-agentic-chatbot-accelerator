@@ -5,10 +5,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 File:
     React component written for a global header UI element
 */
-import {
-    ButtonDropdownProps,
-    TopNavigation,
-} from "@cloudscape-design/components";
+import { ButtonDropdownProps, TopNavigation } from "@cloudscape-design/components";
 import { Mode } from "@cloudscape-design/global-styles";
 import { useEffect, useState } from "react";
 import { StorageHelper } from "../common/helpers/storage-helper";
@@ -49,11 +46,7 @@ export default function GlobalHeader() {
     };
 
     // user profile dropdown
-    const onUserProfileClick = ({
-        detail,
-    }: {
-        detail: ButtonDropdownProps.ItemClickDetails;
-    }) => {
+    const onUserProfileClick = ({ detail }: { detail: ButtonDropdownProps.ItemClickDetails }) => {
         if (detail.id === "signout") {
             StorageHelper.setUserName("");
             StorageHelper.setUserInitials("XX");
@@ -84,8 +77,7 @@ export default function GlobalHeader() {
                 utilities={[
                     {
                         type: "button",
-                        text:
-                            theme === Mode.Dark ? "Light Mode" : "Dark Mode",
+                        text: theme === Mode.Dark ? "Light Mode" : "Dark Mode",
                         onClick: onChangeThemeClick,
                     },
                     {

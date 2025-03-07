@@ -5,20 +5,9 @@ This is AWS Content subject to the terms of the Customer Agreement
 
 */
 import { generateClient } from "aws-amplify/api";
-import {
-    SpaceBetween,
-    Select,
-    FormField,
-} from "@cloudscape-design/components";
+import { SpaceBetween, Select, FormField } from "@cloudscape-design/components";
 import PromptInput from "@cloudscape-design/components/prompt-input";
-import {
-    Dispatch,
-    SetStateAction,
-    useEffect,
-    useLayoutEffect,
-    useRef,
-    useState,
-} from "react";
+import { Dispatch, SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReadyState } from "react-use-websocket";
 
 import { Utils } from "../../common/utils";
@@ -101,9 +90,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     const [state, setState] = useState<ChatInputState>({
         value: "",
     });
-    const [readyState, setReadyState] = useState<ReadyState>(
-        ReadyState.UNINSTANTIATED
-    );
+    const [readyState, setReadyState] = useState<ReadyState>(ReadyState.UNINSTANTIATED);
     const [options, setOptions] = useState<GroupedInferenceConfiguration[]>([]);
     console.debug("Configuration:");
     console.debug(props.configuration);
@@ -115,7 +102,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     useEffect(() => {
         messageHistoryRef.current = props.messageHistory;
         props.setConfiguration(props.configuration);
-
     }, [props.messageHistory]);
 
     /*  sets up a subscription to receive messages from an AppSync GraphQL API
@@ -142,8 +128,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                     next: (message) => {
                         const data = message.data!.receiveMessages?.data;
                         if (data !== undefined && data !== null) {
-                            const response: ChatBotMessageResponse =
-                                JSON.parse(data);
+                            const response: ChatBotMessageResponse = JSON.parse(data);
                             console.log("message data: ", response.data);
                             if (response.action === ChatBotAction.Heartbeat) {
                                 console.log("Heartbeat pong!");
@@ -158,16 +143,13 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                             );
 
                             if (
-                                response.action ===
-                                    ChatBotAction.FinalResponse ||
+                                response.action === ChatBotAction.FinalResponse ||
                                 response.action === ChatBotAction.Error
                             ) {
                                 console.log("Final message received");
                                 props.setRunning(false);
                             }
-                            props.setMessageHistory([
-                                ...messageHistoryRef.current,
-                            ]);
+                            props.setMessageHistory([...messageHistoryRef.current]);
                         }
                     },
                     error: (error) => console.warn(error),
@@ -221,9 +203,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
             const isScrollToTheEnd =
                 Math.abs(
-                    window.innerHeight +
-                        window.scrollY -
-                        document.documentElement.scrollHeight
+                    window.innerHeight + window.scrollY - document.documentElement.scrollHeight
                 ) <= 10;
 
             if (!isScrollToTheEnd) {
@@ -247,10 +227,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             return;
         }
 
-        if (
-            !ChatScrollState.userHasScrolled &&
-            props.messageHistory.length > 0
-        ) {
+        if (!ChatScrollState.userHasScrolled && props.messageHistory.length > 0) {
             ChatScrollState.skipNextScrollEvent = true;
             window.scrollTo({
                 top: document.documentElement.scrollHeight + 1000,
@@ -263,7 +240,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     const generateMessageId = (messageNumber: number): string => {
         // Generate a UUID using the crypto API
         const uuid = crypto.randomUUID();
-        
+
         // Combine message number with UUID
         return `msg-${messageNumber}-${uuid}`;
     };
@@ -274,8 +251,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         if (readyState !== ReadyState.OPEN) return;
         ChatScrollState.userHasScrolled = false;
         const value = state.value.trim();
-        const message_id = generateMessageId(messageHistoryRef.current.length)
-
+        const message_id = generateMessageId(messageHistoryRef.current.length);
 
         const request: ChatBotRunRequest = {
             action: ChatBotAction.Run,
@@ -319,11 +295,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         } catch (err) {
             console.log(Utils.getErrorMessage(err));
             props.setRunning(false);
-            messageHistoryRef.current[
-                messageHistoryRef.current.length - 1
-            ].content =
-                "**Error**, Unable to process the request: " +
-                Utils.getErrorMessage(err);
+            messageHistoryRef.current[messageHistoryRef.current.length - 1].content =
+                "**Error**, Unable to process the request: " + Utils.getErrorMessage(err);
             props.setMessageHistory(messageHistoryRef.current);
         }
     };
@@ -344,24 +317,24 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         const loadOptions = async () => {
             const configurations = await fetchConfigurations();
 
-            const customConfigs = configurations.filter(config => config.isCustom);
-            const standardConfigs = configurations.filter(config => !config.isCustom);
+            const customConfigs = configurations.filter((config) => config.isCustom);
+            const standardConfigs = configurations.filter((config) => !config.isCustom);
 
             setOptions([
                 {
                     label: "Custom Configurations",
-                    options: customConfigs.map(config => ({
+                    options: customConfigs.map((config) => ({
                         label: config.id,
-                        value: config.value
-                    }))
+                        value: config.value,
+                    })),
                 },
                 {
                     label: "Standard Configurations",
-                    options: standardConfigs.map(config => ({
+                    options: standardConfigs.map((config) => ({
                         label: config.id,
-                        value: config.value
-                    }))
-                }
+                        value: config.value,
+                    })),
+                },
             ]);
         };
         loadOptions();
@@ -386,7 +359,9 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 actionButtonIconName="send"
                 placeholder={"Ask a question"}
                 ariaLabel={
-                    props.running || props.configuration === null ? "Prompt input - suppressed" : "Prompt input"
+                    props.running || props.configuration === null
+                        ? "Prompt input - suppressed"
+                        : "Prompt input"
                 }
                 actionButtonAriaLabel={
                     props.running || props.configuration === null
@@ -398,7 +373,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             {/* description="Select the inference configuration for this thread" */}
             {/* <div className={styles.input_controls}> */}
             <SpaceBetween direction="vertical" size="s" alignItems="end">
-                <FormField label="Configuration" >
+                <FormField label="Configuration">
                     <Select
                         data-locator="select-configuration"
                         disabled={props.running || props.messageHistory.length > 0}
@@ -406,9 +381,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                         filteringType="auto"
                         selectedOption={props.configuration}
                         onChange={({ detail }) =>
-                            props.setConfiguration(
-                                detail.selectedOption as InferenceConfiguration
-                            )
+                            props.setConfiguration(detail.selectedOption as InferenceConfiguration)
                         }
                         options={options}
                         loadingText="Loading configurations..."

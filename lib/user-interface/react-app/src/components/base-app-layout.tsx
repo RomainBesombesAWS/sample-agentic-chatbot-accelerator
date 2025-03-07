@@ -10,11 +10,8 @@ import { useNavigationPanelState } from "../common/hooks/use-navigation-panel-st
 import NavigationPanel from "./navigation-panel";
 import { ReactElement, useState } from "react";
 
-export default function BaseAppLayout(
-    props: AppLayoutProps & { info?: ReactElement }
-) {
-    const [navigationPanelState, setNavigationPanelState] =
-        useNavigationPanelState();
+export default function BaseAppLayout(props: AppLayoutProps & { info?: ReactElement }) {
+    const [navigationPanelState, setNavigationPanelState] = useNavigationPanelState();
     const [toolsOpen, setToolsOpen] = useState(false);
 
     return (

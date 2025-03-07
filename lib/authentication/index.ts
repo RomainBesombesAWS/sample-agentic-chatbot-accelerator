@@ -45,7 +45,6 @@ export class Authentication extends Construct {
             signInAliases: {
                 email: true,
             },
-            advancedSecurityMode: cognito.AdvancedSecurityMode.ENFORCED,
         });
 
         // Create User Pool Client with various auth flows enabled
@@ -59,20 +58,16 @@ export class Authentication extends Construct {
         });
 
         // Create Identity Pool linked to the User Pool
-        const identityPool = new cognitoIdentityPool.IdentityPool(
-            this,
-            "IdentityPool",
-            {
-                authenticationProviders: {
-                    userPools: [
-                        new cognitoIdentityPool.UserPoolAuthenticationProvider({
-                            userPool,
-                            userPoolClient,
-                        }),
-                    ],
-                },
-            }
-        );
+        const identityPool = new cognitoIdentityPool.IdentityPool(this, "IdentityPool", {
+            authenticationProviders: {
+                userPools: [
+                    new cognitoIdentityPool.UserPoolAuthenticationProvider({
+                        userPool,
+                        userPoolClient,
+                    }),
+                ],
+            },
+        });
         this.userPool = userPool;
         this.userPoolClient = userPoolClient;
         this.identityPool = identityPool;
@@ -115,14 +110,11 @@ export class Authentication extends Construct {
                 reason: "Premium security features not required because this project is for demo only.",
             },
         ]);
-        NagSuppressions.addResourceSuppressions(
-            userPool.node.findChild("smsRole"),
-            [
-                {
-                    id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-            ]
-        );
+        NagSuppressions.addResourceSuppressions(userPool.node.findChild("smsRole"), [
+            {
+                id: "AwsSolutions-IAM5",
+                reason: "IAM role implicitly created by CDK.",
+            },
+        ]);
     }
 }

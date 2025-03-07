@@ -66,7 +66,6 @@ export interface ChatInputState {
     value: string;
 }
 
-
 export interface ChatBotMessageResponse {
     action: ChatBotAction;
     data: {

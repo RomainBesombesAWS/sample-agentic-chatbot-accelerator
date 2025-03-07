@@ -28,11 +28,7 @@ export class Shared extends Construct {
     readonly powerToolsLayer: lambda.ILayerVersion;
     readonly sharedCode: SharedAssetBundler;
 
-    constructor(
-        scope: Construct,
-        id: string,
-        lambdaArchitectureId: lambda.Architecture
-    ) {
+    constructor(scope: Construct, id: string, lambdaArchitectureId: lambda.Architecture) {
         super(scope, id);
 
         this.lambdaArchitecture = lambdaArchitectureId;

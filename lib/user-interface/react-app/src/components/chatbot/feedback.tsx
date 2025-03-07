@@ -7,11 +7,12 @@ import { generateClient } from "aws-amplify/api";
 import { useState } from "react";
 import {
     ButtonGroup,
-    SpaceBetween, Button,
+    SpaceBetween,
+    Button,
     FormField,
     Textarea,
     Container,
-    StatusIndicator
+    StatusIndicator,
 } from "@cloudscape-design/components";
 import { ChatBotHistoryItem } from "./types";
 import { publishFeedback as publishFeedbackMut } from "../../graphql/mutations";
@@ -22,29 +23,25 @@ export interface MessageFeedbackProps {
 }
 
 export default function MessageFeedback(props: MessageFeedbackProps) {
-    const [sentiment, setSentiment] = useState(
-        props.message?.feedback?.sentiment || ""
-    );
-    const [notes, setNotes] = useState(
-        props.message?.feedback?.notes || ""
-    );
-    const [showNotes, setShowNotes] = useState(false)
+    const [sentiment, setSentiment] = useState(props.message?.feedback?.sentiment || "");
+    const [notes, setNotes] = useState(props.message?.feedback?.notes || "");
+    const [showNotes, setShowNotes] = useState(false);
 
     const client = generateClient();
 
     const saveSentiment = (new_sentiment: string) => {
-        console.log("@saveSentiment start")
+        console.log("@saveSentiment start");
         if (!props.message.feedback) {
             props.message.feedback = { sentiment: "", notes: "" };
         }
 
         props.message.feedback.sentiment = new_sentiment;
-        publishFeedback()
-        console.log("@saveSentiment successful")
-    }
+        publishFeedback();
+        console.log("@saveSentiment successful");
+    };
 
     const saveNotes = async () => {
-        console.log("@saveNotes start")
+        console.log("@saveNotes start");
 
         // Ensure feedback object exists
         if (!props.message.feedback) {
@@ -54,12 +51,12 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
         // Update the message object directly
         props.message.feedback.notes = notes;
 
-        publishFeedback()
-        console.log("@saveNotes successful")
-    }
+        publishFeedback();
+        console.log("@saveNotes successful");
+    };
 
     const publishFeedback = async () => {
-        console.log("@publishFeedback start")
+        console.log("@publishFeedback start");
         let mutationSuccesful = false;
 
         try {
@@ -69,11 +66,11 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
                     feedback: JSON.stringify({ ...props.message.feedback }),
                     messageId: props.message.messageId,
                     messageType: props.message.type,
-                    sessionId: props.sessionId
-                }
+                    sessionId: props.sessionId,
+                },
             });
 
-            mutationSuccesful = response.data.publishFeedback
+            mutationSuccesful = response.data.publishFeedback;
 
             if (!mutationSuccesful) {
                 console.error("Feedback sentiment sending failed");
@@ -81,33 +78,27 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
         } catch (err) {
             console.error("Mutation error:", err);
         }
-        console.log("@publishFeedback succesful")
+        console.log("@publishFeedback succesful");
     };
 
     return (
         <SpaceBetween size="s">
             <ButtonGroup
                 onItemClick={({ detail }) => {
-                    ["showFeedbackToggle"].includes(detail.id) &&
-                        setShowNotes((state) => !state);
+                    ["showFeedbackToggle"].includes(detail.id) && setShowNotes((state) => !state);
 
                     if (["like", "dislike"].includes(detail.id)) {
-                        const new_sentiment = detail.pressed ? detail.id : ""
+                        const new_sentiment = detail.pressed ? detail.id : "";
                         setShowNotes(true);
                         setSentiment(new_sentiment);
                         saveSentiment(new_sentiment);
-                    };
-                    if (detail.id === "copy") {
-                        navigator.clipboard.writeText(props.message.content)
-                            .catch(err => {
-                                console.error('Failed to copy text: ', err);
-                            });
                     }
-            
-
-
-                }
-                }
+                    if (detail.id === "copy") {
+                        navigator.clipboard.writeText(props.message.content).catch((err) => {
+                            console.error("Failed to copy text: ", err);
+                        });
+                    }
+                }}
                 ariaLabel="Chat actions"
                 items={[
                     {
@@ -120,7 +111,7 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
                                 iconName: "thumbs-up",
                                 pressedIconName: "thumbs-up-filled",
                                 text: "Like",
-                                pressed: sentiment === "like"
+                                pressed: sentiment === "like",
                             },
                             {
                                 type: "icon-toggle-button",
@@ -128,15 +119,15 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
                                 iconName: "thumbs-down",
                                 pressedIconName: "thumbs-down-filled",
                                 text: "Dislike",
-                                pressed: sentiment === "dislike"
+                                pressed: sentiment === "dislike",
                             },
                             {
                                 type: "icon-button",
                                 id: "showFeedbackToggle",
                                 iconName: showNotes ? "angle-up" : "angle-down",
                                 text: "Additional Feedback",
-                            }
-                        ]
+                            },
+                        ],
                     },
                     {
                         type: "group",
@@ -148,20 +139,17 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
                                 iconName: "copy",
                                 text: "Copy",
                                 popoverFeedback: (
-                                    <StatusIndicator type="success">
-                                        Message copied
-                                    </StatusIndicator>
-                                )
-                            }
-                        ]
-                    }
+                                    <StatusIndicator type="success">Message copied</StatusIndicator>
+                                ),
+                            },
+                        ],
+                    },
                 ]}
                 variant="icon"
             />
-            {showNotes &&
+            {showNotes && (
                 <SpaceBetween size="s" direction="horizontal">
-                    <Container >
-
+                    <Container>
                         <FormField
                             label={
                                 <span>
@@ -169,10 +157,8 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
                                 </span>
                             }
                             stretch={true}
-
                             constraintText="Do not disclose any personal, commercially sensitive, or confidential information."
                         >
-
                             <Textarea
                                 value={notes}
                                 onChange={({ detail }) => setNotes(detail.value)}
@@ -192,13 +178,12 @@ export default function MessageFeedback(props: MessageFeedbackProps) {
                             variant="icon"
                             onClick={() => {
                                 setShowNotes(false);
-                                saveNotes()
+                                saveNotes();
                             }}
                         />
                     </SpaceBetween>
                 </SpaceBetween>
-
-            }
+            )}
         </SpaceBetween>
     );
 }

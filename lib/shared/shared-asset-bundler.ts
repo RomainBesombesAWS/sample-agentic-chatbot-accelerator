@@ -7,12 +7,7 @@ File:
 
 Credits for this file go to the author of https://github.com/aws-samples/aws-genai-llm-chatbot
 */
-import {
-    AssetHashType,
-    BundlingOutput,
-    DockerImage,
-    aws_s3_assets,
-} from "aws-cdk-lib";
+import { AssetHashType, BundlingOutput, DockerImage, aws_s3_assets } from "aws-cdk-lib";
 import { Code, S3Code } from "aws-cdk-lib/aws-lambda";
 import { Asset } from "aws-cdk-lib/aws-s3-assets";
 import { md5hash } from "aws-cdk-lib/core/lib/helpers-internal";
@@ -48,21 +43,15 @@ function calculateHash(paths: string[]): string {
         const dirs = fs.readdirSync(sanitizedPath);
         let hash = calculateHash(
             dirs
-                .filter((d) =>
-                    fs.statSync(path.join(sanitizedPath, d)).isDirectory()
-                )
+                .filter((d) => fs.statSync(path.join(sanitizedPath, d)).isDirectory())
                 .map((v) => path.join(sanitizedPath, v))
         );
         return md5hash(
             mh +
                 dirs
-                    .filter((d) =>
-                        fs.statSync(path.join(sanitizedPath, d)).isFile()
-                    )
+                    .filter((d) => fs.statSync(path.join(sanitizedPath, d)).isFile())
                     .reduce((h, f) => {
-                        return md5hash(
-                            h + fs.readFileSync(path.join(sanitizedPath, f))
-                        );
+                        return md5hash(h + fs.readFileSync(path.join(sanitizedPath, f)));
                     }, hash)
         );
     }, "");
@@ -99,35 +88,21 @@ export class SharedAssetBundler extends Construct {
      */
     bundleWithAsset(assetPath: string): Asset {
         console.log(`Bundling asset ${assetPath}`);
-        const asset = new aws_s3_assets.Asset(
-            this,
-            md5hash(assetPath).slice(0, 6),
-            {
-                path: assetPath,
-                bundling: {
-                    image: DockerImage.fromBuild(
-                        path.posix.join(__dirname, "./alpine-zip")
-                    ),
-                    command: [
-                        "zip",
-                        "-r",
-                        path.posix.join("/asset-output", "asset.zip"),
-                        ".",
-                    ],
-                    volumes: this.sharedAssets.map((f) => ({
-                        containerPath: path.posix.join(
-                            this.WORKING_PATH,
-                            path.basename(f)
-                        ),
-                        hostPath: f,
-                    })),
-                    workingDirectory: this.WORKING_PATH,
-                    outputType: BundlingOutput.ARCHIVED,
-                },
-                assetHash: calculateHash([assetPath, ...this.sharedAssets]),
-                assetHashType: AssetHashType.CUSTOM,
-            }
-        );
+        const asset = new aws_s3_assets.Asset(this, md5hash(assetPath).slice(0, 6), {
+            path: assetPath,
+            bundling: {
+                image: DockerImage.fromBuild(path.posix.join(__dirname, "./alpine-zip")),
+                command: ["zip", "-r", path.posix.join("/asset-output", "asset.zip"), "."],
+                volumes: this.sharedAssets.map((f) => ({
+                    containerPath: path.posix.join(this.WORKING_PATH, path.basename(f)),
+                    hostPath: f,
+                })),
+                workingDirectory: this.WORKING_PATH,
+                outputType: BundlingOutput.ARCHIVED,
+            },
+            assetHash: calculateHash([assetPath, ...this.sharedAssets]),
+            assetHashType: AssetHashType.CUSTOM,
+        });
         return asset;
     }
 

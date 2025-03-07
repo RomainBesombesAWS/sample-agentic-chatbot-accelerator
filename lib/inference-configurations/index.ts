@@ -4,10 +4,10 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
 import * as cdk from "aws-cdk-lib";
-import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { Construct } from "constructs";
 import { generatePrefix } from "../shared/utils";
-import { SystemConfig } from '../shared/types';
+import { SystemConfig } from "../shared/types";
 
 /**
  * Properties for initializing a VectorKnowledgeBase construct
@@ -19,10 +19,10 @@ interface VectorKnowledgeBaseProps {
 
 /**
  * A construct that creates and configures a DynamoDB table for storing inference configurations.
- * 
+ *
  * The table uses ConfigName as the partition key and UserId as the sort key.
  * It includes a global secondary index "byUserId" to enable querying by user ID.
- * 
+ *
  * The table is configured with:
  * - Pay per request billing
  * - AWS managed encryption
@@ -56,8 +56,8 @@ export class InferenceConfiguration extends Construct {
             indexName: "byUserId",
             partitionKey: {
                 name: "UserId",
-                type: dynamodb.AttributeType.STRING
-            }
+                type: dynamodb.AttributeType.STRING,
+            },
         });
     }
 }

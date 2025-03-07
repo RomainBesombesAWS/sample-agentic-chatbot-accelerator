@@ -32,7 +32,7 @@ import {
     deleteSession as deleteSessionMut,
     deleteUserSessions as deleteUserSessionsMut,
 } from "../../graphql/mutations";
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from "react-i18next";
 
 export interface SessionsProps {
     readonly toolsOpen: boolean;
@@ -46,40 +46,31 @@ export default function Sessions(props: SessionsProps) {
     const [preferences, setPreferences] = useState({ pageSize: 20 });
     const [showModalDelete, setShowModalDelete] = useState(false);
     const [deleteAllSessions, setDeleteAllSessions] = useState(false);
-    const [globalError, setGlobalError] = useState<string | undefined>(
-        undefined
-    );
+    const [globalError, setGlobalError] = useState<string | undefined>(undefined);
 
     const { t } = useTranslation("LOGOS");
 
-    const { items, collectionProps, paginationProps } = useCollection(
-        sessions,
-        {
-            filtering: {
-                empty: (
-                    <Box
-                        margin={{ vertical: "xs" }}
-                        textAlign="center"
-                        color="inherit"
-                    >
-                        <SpaceBetween size="m">
-                            <b>{t("CHATBOT.SESSIONS.EMPTY_MSG")}</b>
-                        </SpaceBetween>
-                    </Box>
-                ),
-            },
-            pagination: { pageSize: preferences.pageSize },
-            sorting: {
-                defaultState: {
-                    sortingColumn: {
-                        sortingField: "startTime",
-                    },
-                    isDescending: true,
+    const { items, collectionProps, paginationProps } = useCollection(sessions, {
+        filtering: {
+            empty: (
+                <Box margin={{ vertical: "xs" }} textAlign="center" color="inherit">
+                    <SpaceBetween size="m">
+                        <b>{t("CHATBOT.SESSIONS.EMPTY_MSG")}</b>
+                    </SpaceBetween>
+                </Box>
+            ),
+        },
+        pagination: { pageSize: preferences.pageSize },
+        sorting: {
+            defaultState: {
+                sortingColumn: {
+                    sortingField: "startTime",
                 },
+                isDescending: true,
             },
-            selection: {},
-        }
-    );
+        },
+        selection: {},
+    });
 
     const listSessions = useCallback(async () => {
         if (!appContext) return;
@@ -146,24 +137,16 @@ export default function Sessions(props: SessionsProps) {
                     <Box float="right">
                         <SpaceBetween direction="horizontal" size="xs">
                             {" "}
-                            <Button
-                                variant="link"
-                                onClick={() => setShowModalDelete(false)}
-                            >
+                            <Button variant="link" onClick={() => setShowModalDelete(false)}>
                                 {t("CHATBOT.SESSIONS.CANCEL_BUTTON")}
                             </Button>
-                            <Button
-                                variant="primary"
-                                onClick={deleteSelectedSessions}
-                            >
+                            <Button variant="primary" onClick={deleteSelectedSessions}>
                                 {t("CHATBOT.SESSIONS.OK_BUTTON")}
                             </Button>
                         </SpaceBetween>{" "}
                     </Box>
                 }
-                header={
-                    "Delete session" + (selectedItems.length > 1 ? "s" : "")
-                }
+                header={"Delete session" + (selectedItems.length > 1 ? "s" : "")}
             >
                 {t("CHATBOT.SESSIONS.DELETE_MSG")}{" "}
                 {selectedItems.length == 1
@@ -177,16 +160,10 @@ export default function Sessions(props: SessionsProps) {
                     <Box float="right">
                         <SpaceBetween direction="horizontal" size="xs">
                             {" "}
-                            <Button
-                                variant="link"
-                                onClick={() => setDeleteAllSessions(false)}
-                            >
+                            <Button variant="link" onClick={() => setDeleteAllSessions(false)}>
                                 {t("CHATBOT.SESSIONS.CANCEL_BUTTON")}
                             </Button>
-                            <Button
-                                variant="primary"
-                                onClick={deleteUserSessions}
-                                >
+                            <Button variant="primary" onClick={deleteUserSessions}>
                                 {t("CHATBOT.SESSIONS.OK_BUTTON")}
                             </Button>
                         </SpaceBetween>{" "}
@@ -217,11 +194,7 @@ export default function Sessions(props: SessionsProps) {
                 selectionType="multi"
                 trackBy="id"
                 empty={
-                    <Box
-                        margin={{ vertical: "xs" }}
-                        textAlign="center"
-                        color="inherit"
-                    >
+                    <Box margin={{ vertical: "xs" }} textAlign="center" color="inherit">
                         <SpaceBetween size="m">
                             <b>{t("CHATBOT.SESSIONS.EMPTY_MSG")}</b>
                         </SpaceBetween>
@@ -265,11 +238,7 @@ export default function Sessions(props: SessionsProps) {
                         description="List of past sessions"
                         variant="awsui-h1-sticky"
                         actions={
-                            <SpaceBetween
-                                direction="horizontal"
-                                size="m"
-                                alignItems="center"
-                            >
+                            <SpaceBetween direction="horizontal" size="m" alignItems="center">
                                 <RouterButton
                                     iconName="add-plus"
                                     href={`/${uuidv4()}`}
@@ -282,7 +251,7 @@ export default function Sessions(props: SessionsProps) {
                                     iconName="refresh"
                                     variant="inline-link"
                                     onClick={() => listSessions()}
-                                    >
+                                >
                                     {t("CHATBOT.SESSIONS.REFRESH")}
                                 </Button>
                                 <Button
@@ -291,10 +260,9 @@ export default function Sessions(props: SessionsProps) {
                                     iconName="remove"
                                     variant="inline-link"
                                     onClick={() => {
-                                        if (selectedItems.length > 0)
-                                            setShowModalDelete(true);
+                                        if (selectedItems.length > 0) setShowModalDelete(true);
                                     }}
-                                    >
+                                >
                                     {t("CHATBOT.SESSIONS.DELETE")}
                                 </Button>
                                 <Button
@@ -318,11 +286,7 @@ export default function Sessions(props: SessionsProps) {
                             header: "Title",
                             sortingField: "title",
                             width: 600,
-                            cell: (e) => (
-                                <Link to={`/${e.id}`}>
-                                    {e.title}
-                                </Link>
-                            ),
+                            cell: (e) => <Link to={`/${e.id}`}>{e.title}</Link>,
                             isRowHeader: true,
                         },
                         {
@@ -342,10 +306,10 @@ export default function Sessions(props: SessionsProps) {
                             },
                         },
                         {
-                            "id": "configurationName",
+                            id: "configurationName",
                             header: "Configuration",
                             cell: (e) => e.configuration?.id,
-                        }
+                        },
                     ] as TableProps.ColumnDefinition<Session>[]
                 }
             />

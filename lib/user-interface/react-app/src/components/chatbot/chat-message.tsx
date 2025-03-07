@@ -12,14 +12,9 @@ import { ChatBotHistoryItem, ChatBotMessageType, Reference } from "./types";
 import ChatBubble from "@cloudscape-design/chat-components/chat-bubble";
 import Avatar from "@cloudscape-design/chat-components/avatar";
 import { StorageHelper } from "../../common/helpers/storage-helper";
-import {
-    Button,
-    ExpandableSection,
-    Modal,
-    SpaceBetween,
-} from "@cloudscape-design/components";
+import { Button, ExpandableSection, Modal, SpaceBetween } from "@cloudscape-design/components";
 import { getPresignedUrl as getPresignedUrlQuery } from "../../graphql/queries";
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from "react-i18next";
 import MessageFeedback from "./feedback";
 
 export interface ChatMessageProps {
@@ -48,10 +43,7 @@ export default function ChatMessage(props: ChatMessageProps) {
     } else if (props.message.tokens && props.message.tokens.length > 0) {
         let currentSequence: number | undefined = undefined;
         for (const token of props.message.tokens) {
-            if (
-                currentSequence === undefined ||
-                currentSequence + 1 == token.sequenceNumber
-            ) {
+            if (currentSequence === undefined || currentSequence + 1 == token.sequenceNumber) {
                 currentSequence = token.sequenceNumber;
                 content += token.value;
             }
@@ -94,13 +86,10 @@ export default function ChatMessage(props: ChatMessageProps) {
                         />
                     }
                 >
-                    {content.length > 0
-                        ? renderContent(content)
-                        : "Generating an answer..."}{" "}
-
-                    {props.message.complete &&
-                        <MessageFeedback message={props.message} sessionId={props.sessionId} />}
-
+                    {content.length > 0 ? renderContent(content) : "Generating an answer..."}{" "}
+                    {props.message.complete && (
+                        <MessageFeedback message={props.message} sessionId={props.sessionId} />
+                    )}
                     {props.message.references &&
                         JSON.parse(props.message.references).length > 0 && (
                             <ExpandableSection headerText="Sources">
@@ -108,20 +97,13 @@ export default function ChatMessage(props: ChatMessageProps) {
                                     {JSON.parse(props.message.references).map(
                                         (reference: Reference) => (
                                             <li key={reference.referenceId}>
-                                                <SpaceBetween
-                                                    direction="horizontal"
-                                                    size="xs"
-                                                >
-                                                    {reference.uri?.startsWith(
-                                                        "s3://"
-                                                    ) ? (
+                                                <SpaceBetween direction="horizontal" size="xs">
+                                                    {reference.uri?.startsWith("s3://") ? (
                                                         <Button
                                                             variant="link"
                                                             loading={false}
                                                             iconAlign="left"
-                                                            onClick={async (
-                                                                event
-                                                            ) => {
+                                                            onClick={async (event) => {
                                                                 event.preventDefault();
                                                                 try {
                                                                     if (
@@ -136,20 +118,16 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                                             undefined;
                                                                     }
                                                                     const response =
-                                                                        await client.graphql(
-                                                                            {
-                                                                                query: getPresignedUrlQuery,
-                                                                                variables:
-                                                                                {
-                                                                                    s3Uri: reference.uri,
-                                                                                    pageNumber:
-                                                                                        reference.pageNumber,
-                                                                                },
-                                                                            }
-                                                                        );
+                                                                        await client.graphql({
+                                                                            query: getPresignedUrlQuery,
+                                                                            variables: {
+                                                                                s3Uri: reference.uri,
+                                                                                pageNumber:
+                                                                                    reference.pageNumber,
+                                                                            },
+                                                                        });
                                                                     window.open(
-                                                                        response
-                                                                            .data
+                                                                        response.data
                                                                             .getPresignedUrl!,
                                                                         "_blank"
                                                                     );
@@ -161,15 +139,11 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                                 }
                                                             }}
                                                         >
-                                                            [
-                                                            {
-                                                                reference.referenceId
-                                                            }
-                                                            ]{" "}
-                                                            {
-                                                                reference.documentTitle
-                                                            }
-                                                            {reference.pageNumber && ((reference.pageNumber as unknown) as string) !== "None" &&
+                                                            [{reference.referenceId}]{" "}
+                                                            {reference.documentTitle}
+                                                            {reference.pageNumber &&
+                                                                (reference.pageNumber as unknown as string) !==
+                                                                    "None" &&
                                                                 ` - page ${reference.pageNumber}`}{" "}
                                                         </Button>
                                                     ) : (
@@ -188,8 +162,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                         onClick={() =>
                                                             setSelectedContent({
                                                                 visible: true,
-                                                                content:
-                                                                    reference.content,
+                                                                content: reference.content,
                                                                 title: reference.documentTitle,
                                                             })
                                                         }
@@ -234,7 +207,6 @@ export default function ChatMessage(props: ChatMessageProps) {
                     {props.message.content}
                 </ChatBubble>
             )}
-
         </div>
     );
 }
