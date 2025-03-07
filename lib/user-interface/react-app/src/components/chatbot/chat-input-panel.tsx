@@ -105,8 +105,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         ReadyState.UNINSTANTIATED
     );
     const [options, setOptions] = useState<GroupedInferenceConfiguration[]>([]);
-    console.log("Configuration:");
-    console.log(props.configuration);
+    console.debug("Configuration:");
+    console.debug(props.configuration);
 
     const messageHistoryRef = useRef<ChatBotHistoryItem[]>([]);
 
