@@ -20,9 +20,11 @@ import {
 } from "@cloudscape-design/components";
 import { getPresignedUrl as getPresignedUrlQuery } from "../../graphql/queries";
 import { useTranslation } from 'react-i18next';
+import MessageFeedback from "./feedback";
 
 export interface ChatMessageProps {
     message: ChatBotHistoryItem;
+    sessionId: string;
 }
 
 export default function ChatMessage(props: ChatMessageProps) {
@@ -95,6 +97,10 @@ export default function ChatMessage(props: ChatMessageProps) {
                     {content.length > 0
                         ? renderContent(content)
                         : "Generating an answer..."}{" "}
+
+                    {props.message.complete &&
+                        <MessageFeedback message={props.message} sessionId={props.sessionId} />}
+
                     {props.message.references &&
                         JSON.parse(props.message.references).length > 0 && (
                             <ExpandableSection headerText="Sources">
@@ -134,11 +140,11 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                                             {
                                                                                 query: getPresignedUrlQuery,
                                                                                 variables:
-                                                                                    {
-                                                                                        s3Uri: reference.uri,
-                                                                                        pageNumber:
-                                                                                            reference.pageNumber,
-                                                                                    },
+                                                                                {
+                                                                                    s3Uri: reference.uri,
+                                                                                    pageNumber:
+                                                                                        reference.pageNumber,
+                                                                                },
                                                                             }
                                                                         );
                                                                     window.open(
@@ -228,6 +234,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                     {props.message.content}
                 </ChatBubble>
             )}
+
         </div>
     );
 }

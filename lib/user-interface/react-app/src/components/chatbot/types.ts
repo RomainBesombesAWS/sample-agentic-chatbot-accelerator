@@ -35,12 +35,23 @@ export interface LLMToken {
     value: string;
 }
 
+export interface Feedback {
+    sentiment: string;
+    notes: string;
+    // harmful?: boolean;
+    // incomplete?: boolean;
+    // inaccurate?: boolean;
+    // other?: boolean;
+}
+
 export interface ChatBotHistoryItem {
     type: ChatBotMessageType;
     content: string;
     tokens?: LLMToken[];
     references?: string;
+    feedback?: Feedback;
     messageId: string;
+    complete?: boolean;
 }
 
 export interface Reference {

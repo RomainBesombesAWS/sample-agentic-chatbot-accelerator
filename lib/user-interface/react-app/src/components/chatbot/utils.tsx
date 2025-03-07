@@ -10,11 +10,11 @@ export function updateMessageHistoryRef(
     sessionId: string,
     messageHistory: ChatBotHistoryItem[],
     response: ChatBotMessageResponse,
-    messageTokens: { [key: string]: LLMToken[] }
+    messageTokens: { [key: string]: LLMToken[] },
 ) {
     if (response.data.sessionId !== sessionId) return;
 
-    console.log(response.data);
+    // console.log(response.data);
 
     if (
         response.action === ChatBotAction.FinalResponse ||
@@ -33,6 +33,7 @@ export function updateMessageHistoryRef(
         ) {
             const lastMessageId = messageHistory.length - 1;
             const lastMessage = messageHistory[lastMessageId];
+            lastMessage.complete = response.action === ChatBotAction.FinalResponse
 
             if (messageTokens[lastMessageId] === undefined) {
                 messageTokens[lastMessageId] = [];
@@ -75,6 +76,7 @@ export function updateMessageHistoryRef(
                     content: content,
                     references: references,
                     tokens: tokens,
+                    complete: response.action === ChatBotAction.FinalResponse,
                 });
             } else if (typeof token !== "undefined"){
                 messageHistory.push({
@@ -83,6 +85,7 @@ export function updateMessageHistoryRef(
                     content: token.value,
                     references: references,
                     tokens: [token],
+                    complete: response.action === ChatBotAction.FinalResponse,
                   });
             }
         }

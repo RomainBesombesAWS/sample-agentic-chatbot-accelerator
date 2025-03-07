@@ -20,6 +20,7 @@ import {
     InferenceConfiguration,
     ChatBotHistoryItem,
     ChatBotMessageType,
+    Feedback,
 } from "./types";
 import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
@@ -85,7 +86,8 @@ export default function Chat(props: { sessionId?: string }) {
                                 references: x!.references
                                     ? x!.references
                                     : undefined,
-                                messageId: x.messageId
+                                messageId: x.messageId,
+                                feedback: x!.feedback ? JSON.parse(x!.feedback) as Feedback : undefined,
                             }))
                     );
                     console.log("Configuration", result.data.getSession.configuration);
@@ -134,7 +136,7 @@ export default function Chat(props: { sessionId?: string }) {
             )}
             <SpaceBetween direction="vertical" size="m">
                 {messageHistory.map((message, idx) => (
-                    <ChatMessage key={idx} message={message} />
+                    <ChatMessage key={idx} message={message} sessionId={session.id} />
                 ))}
             </SpaceBetween>
             <div className={styles.welcome_text}>
