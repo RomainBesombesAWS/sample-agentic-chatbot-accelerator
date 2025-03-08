@@ -390,11 +390,11 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 <SpaceBetween direction="horizontal" size="s" alignItems="end">
                     <SpeechToText callback={stt} />
                     <SpaceBetween direction="vertical" size="s" alignItems="start">
-                        <Button onClick={props.handleNewChat}>
+                        <Button onClick={props.handleNewChat} iconName={"refresh"}>
                             {t("CHATBOT.PLAYGROUND.NEW_THREAD_MSG")}
                         </Button>
                     </SpaceBetween>
-                    <FormField label="Configuration">
+                    <FormField label={undefined}>
                         <Select
                             data-locator="select-configuration"
                             disabled={props.running || props.messageHistory.length > 0}
