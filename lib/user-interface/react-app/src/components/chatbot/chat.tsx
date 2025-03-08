@@ -7,7 +7,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 import { generateClient } from "aws-amplify/api";
 import { useContext, useState, useEffect } from "react";
 import { v4 as uuidv4 } from "uuid";
-import { Alert, Button, SpaceBetween, StatusIndicator } from "@cloudscape-design/components";
+import { Alert, SpaceBetween, StatusIndicator } from "@cloudscape-design/components";
 
 import { AppContext } from "../../common/app-context";
 import { CHATBOT_NAME } from "../../common/constants";
@@ -149,17 +149,8 @@ export default function Chat(props: { sessionId?: string }) {
                     setInitErrorMessage={(error) => setInitError(error)}
                     configuration={configuration}
                     setConfiguration={setConfiguration}
+                    handleNewChat={handleNewChat}
                 />
-                <SpaceBetween direction="vertical" size="s" alignItems="start">
-                    <Button
-                        // iconName="refresh"
-                        // variant="icon"
-                        onClick={handleNewChat}
-                        // iconAlign="right"
-                    >
-                        {t("CHATBOT.PLAYGROUND.NEW_THREAD_MSG")}
-                    </Button>
-                </SpaceBetween>
             </div>
         </div>
     );

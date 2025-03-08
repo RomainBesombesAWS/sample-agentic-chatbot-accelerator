@@ -5,7 +5,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 
 */
 import { generateClient } from "aws-amplify/api";
-import { SpaceBetween, Select, FormField } from "@cloudscape-design/components";
+import { SpaceBetween, Select, FormField, Button } from "@cloudscape-design/components";
 import PromptInput from "@cloudscape-design/components/prompt-input";
 import { Dispatch, SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReadyState } from "react-use-websocket";
@@ -14,6 +14,7 @@ import { Utils } from "../../common/utils";
 import { receiveMessages } from "../../graphql/subscriptions";
 import { sendQuery } from "../../graphql/mutations";
 import { listConfigurations } from "../../graphql/queries";
+import { useTranslation } from "react-i18next";
 
 import {
     ChatBotAction,
@@ -29,6 +30,7 @@ import {
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
+import SpeechToText from "./speech-to-text";
 /**
  * Interface representing the props for the ChatInputPanel component
  *
@@ -43,6 +45,7 @@ import { updateMessageHistoryRef } from "./utils";
  * @property {InferenceConfiguration | null} configuration - Configuration settings for inference
  * @property {Dispatch<SetStateAction<InferenceConfiguration | null>>} setConfiguration - Function to update the configuration
  * @property {Function} [setInitErrorMessage] - Optional function to set initialization error messages
+ * @property {void} [handleNewChat] - Handles new Chat
  */
 export interface ChatInputPanelProps {
     running: boolean;
@@ -53,6 +56,7 @@ export interface ChatInputPanelProps {
     configuration: InferenceConfiguration | null;
     setConfiguration: Dispatch<SetStateAction<InferenceConfiguration | null>>;
     setInitErrorMessage?: (error?: string) => void;
+    handleNewChat: () => void;
 }
 
 export abstract class ChatScrollState {
@@ -87,6 +91,8 @@ export abstract class ChatScrollState {
  * 5. Message sending functionality
  */
 export default function ChatInputPanel(props: ChatInputPanelProps) {
+    const { t } = useTranslation("LOGOS");
+
     const [state, setState] = useState<ChatInputState>({
         value: "",
     });
@@ -340,6 +346,13 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         loadOptions();
     }, []);
 
+    const stt = (transcript: string): void => {
+        setState((state) => ({
+            ...state,
+            value: `${state.value} ${transcript}`.trim(),
+        }));
+    };
+
     return (
         <SpaceBetween direction="vertical" size="l">
             <PromptInput
@@ -370,24 +383,35 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 }
                 disabled={props.running || props.configuration === null}
             />
+
             {/* description="Select the inference configuration for this thread" */}
             {/* <div className={styles.input_controls}> */}
             <SpaceBetween direction="vertical" size="s" alignItems="end">
-                <FormField label="Configuration">
-                    <Select
-                        data-locator="select-configuration"
-                        disabled={props.running || props.messageHistory.length > 0}
-                        placeholder="Select an inference configuration"
-                        filteringType="auto"
-                        selectedOption={props.configuration}
-                        onChange={({ detail }) =>
-                            props.setConfiguration(detail.selectedOption as InferenceConfiguration)
-                        }
-                        options={options}
-                        loadingText="Loading configurations..."
-                        data-testid="configuration-select"
-                    />
-                </FormField>
+                <SpaceBetween direction="horizontal" size="s" alignItems="end">
+                    <SpeechToText callback={stt} />
+                    <SpaceBetween direction="vertical" size="s" alignItems="start">
+                        <Button onClick={props.handleNewChat}>
+                            {t("CHATBOT.PLAYGROUND.NEW_THREAD_MSG")}
+                        </Button>
+                    </SpaceBetween>
+                    <FormField label="Configuration">
+                        <Select
+                            data-locator="select-configuration"
+                            disabled={props.running || props.messageHistory.length > 0}
+                            placeholder="Select an inference configuration"
+                            filteringType="auto"
+                            selectedOption={props.configuration}
+                            onChange={({ detail }) =>
+                                props.setConfiguration(
+                                    detail.selectedOption as InferenceConfiguration
+                                )
+                            }
+                            options={options}
+                            loadingText="Loading configurations..."
+                            data-testid="configuration-select"
+                        />
+                    </FormField>
+                </SpaceBetween>
             </SpaceBetween>
         </SpaceBetween>
     );
