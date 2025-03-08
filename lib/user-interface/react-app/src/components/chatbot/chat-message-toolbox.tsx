@@ -16,6 +16,7 @@ import {
 } from "@cloudscape-design/components";
 import { ChatBotHistoryItem } from "./types";
 import { publishFeedback as publishFeedbackMut } from "../../graphql/mutations";
+<<<<<<< HEAD
 
 import { fetchAuthSession } from "aws-amplify/auth";
 import {
@@ -23,16 +24,22 @@ import {
     SynthesizeSpeechCommand,
     SynthesizeSpeechCommandInput,
 } from "@aws-sdk/client-polly";
+=======
+import TextToSpeech from "./text-to-speech"
+>>>>>>> ee09922 (🔧 separate text to speech)
 
 export interface MessageToolboxProps {
     message: ChatBotHistoryItem;
     sessionId: string;
 }
 
+<<<<<<< HEAD
 // Voice config: speech transcription and synthesis
 const LANGUAGECODE = "en-US";
 const VOICEID = "Danielle";
 
+=======
+>>>>>>> ee09922 (🔧 separate text to speech)
 export default function MessageToolbox(props: MessageToolboxProps) {
     // ===============================================================
     //                        Feedback
@@ -95,6 +102,7 @@ export default function MessageToolbox(props: MessageToolboxProps) {
         console.log("@publishFeedback succesful");
     };
 
+<<<<<<< HEAD
     // ===============================================================
     //                        Speech Synthesis
     // ===============================================================
@@ -251,6 +259,83 @@ export default function MessageToolbox(props: MessageToolboxProps) {
                 variant="icon"
             />
             {showNotes && (
+=======
+
+    return (
+        <SpaceBetween size="s">
+            <SpaceBetween direction="horizontal" size="s">
+                <ButtonGroup
+                    onItemClick={({ detail }) => {
+                        ["showFeedbackToggle"].includes(detail.id) &&
+                            setShowNotes((state) => !state);
+
+                        if (["like", "dislike"].includes(detail.id)) {
+                            const new_sentiment = detail.pressed ? detail.id : ""
+                            setShowNotes(true);
+                            setSentiment(new_sentiment);
+                            saveSentiment(new_sentiment);
+                        };
+                        if (detail.id === "copy") {
+                            navigator.clipboard.writeText(props.message.content)
+                                .catch(err => {
+                                    console.error('Failed to copy text: ', err);
+                                });
+                        }
+                    }}
+                    ariaLabel="Chat actions"
+                    items={[
+                        {
+                            type: "group",
+                            text: "Vote",
+                            items: [
+                                {
+                                    type: "icon-toggle-button",
+                                    id: "like",
+                                    iconName: "thumbs-up",
+                                    pressedIconName: "thumbs-up-filled",
+                                    text: "Like",
+                                    pressed: sentiment === "like"
+                                },
+                                {
+                                    type: "icon-toggle-button",
+                                    id: "dislike",
+                                    iconName: "thumbs-down",
+                                    pressedIconName: "thumbs-down-filled",
+                                    text: "Dislike",
+                                    pressed: sentiment === "dislike"
+                                },
+                                {
+                                    type: "icon-button",
+                                    id: "showFeedbackToggle",
+                                    iconName: showNotes ? "angle-up" : "angle-down",
+                                    text: "Additional Feedback",
+                                }
+                            ]
+                        },
+                        {
+                            type: "group",
+                            text: "copy",
+                            items: [
+                                {
+                                    type: "icon-button",
+                                    id: "copy",
+                                    iconName: "copy",
+                                    text: "Copy",
+                                    popoverFeedback: (
+                                        <StatusIndicator type="success">
+                                            Message copied
+                                        </StatusIndicator>
+                                    )
+                                }
+                            ]
+                        },
+                    ]}
+                    variant="icon"
+                />
+                <TextToSpeech text={props.message.content} />
+            </SpaceBetween>
+            {showNotes &&
+>>>>>>> ee09922 (🔧 separate text to speech)
                 <SpaceBetween size="s" direction="horizontal">
                     <Container>
                         <FormField
