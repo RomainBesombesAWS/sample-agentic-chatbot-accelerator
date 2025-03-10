@@ -17,7 +17,6 @@ import {
     TableProps,
     Modal,
     Select,
-    FormField,
 } from "@cloudscape-design/components";
 import CodeView from "@cloudscape-design/code-view/code-view";
 import JsonHighlightRules from "@cloudscape-design/code-view/highlight/json";
@@ -32,6 +31,7 @@ import { deleteConfiguration as deleteConfigurationMut } from "../../graphql/mut
 
 import ConfigurationManager from "./config-dialog";
 import { useTranslation } from "react-i18next";
+import styles from "../../styles/chat.module.scss";
 
 export interface ConfigurationsProps {
     readonly toolsOpen: boolean;
@@ -55,7 +55,9 @@ export default function Configurations(props: ConfigurationsProps) {
         title: "",
     });
 
-    const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
+    const [selectedType, setSelectedType] = useState<string | null>(null);
+    const [selectedMode, setSelectedMode] = useState<string | null>(null);
+    // const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
     const [configDialogVisible, setConfigDialogVisible] = useState(false);
     const { t } = useTranslation("LOGOS");
 
@@ -71,15 +73,18 @@ export default function Configurations(props: ConfigurationsProps) {
                 </Box>
             ),
             filteringFunction: (item) => {
-                if (!selectedFilter) return true;
+                // If no filters are selected, show all items
+                if (!selectedType && !selectedMode) return true;
 
-                if (selectedFilter === "custom") {
-                    return item.isCustom === true;
-                }
-                if (selectedFilter === "default") {
-                    return item.isCustom === false;
-                }
-                return true;
+                // Check type filter
+                const typeMatches = !selectedType || item.isCustom === (selectedType === "custom");
+
+                // Check mode filter
+                const modeMatches =
+                    !selectedMode || item.agentMode === (selectedMode === "agent-true");
+
+                // Item must match all active filters
+                return typeMatches && modeMatches;
             },
         },
         pagination: { pageSize: preferences.pageSize },
@@ -310,28 +315,60 @@ export default function Configurations(props: ConfigurationsProps) {
                     ></Header>
                 }
                 filter={
-                    <FormField>
-                        <Select
-                            selectedOption={
-                                selectedFilter
-                                    ? {
-                                          label: selectedFilter === "custom" ? "Custom" : "Default",
-                                          value: selectedFilter,
-                                      }
-                                    : null
-                            }
-                            onChange={({ detail }) =>
-                                setSelectedFilter(detail.selectedOption?.value || null)
-                            }
-                            options={[
-                                { label: "All", value: "" },
-                                { label: "Custom", value: "custom" },
-                                { label: "Default", value: "default" },
-                            ]}
-                            placeholder="Filter by type"
-                            selectedAriaLabel="Selected"
-                        />
-                    </FormField>
+                    <div className={styles.filter_input_container}>
+                        <div className={styles.select_filter}>
+                            <Select
+                                data-testid="type-filter"
+                                inlineLabelText="Filter by type"
+                                selectedOption={
+                                    selectedType
+                                        ? {
+                                              label:
+                                                  selectedType === "custom" ? "Custom" : "Default",
+                                              value: selectedType,
+                                          }
+                                        : null
+                                }
+                                onChange={({ detail }) =>
+                                    setSelectedType(detail.selectedOption?.value || null)
+                                }
+                                options={[
+                                    { label: "All", value: "" },
+                                    { label: "Custom", value: "custom" },
+                                    { label: "Default", value: "default" },
+                                ]}
+                                selectedAriaLabel="Selected"
+                                expandToViewport={true}
+                            />
+                        </div>
+                        <div className={styles.select_filter}>
+                            <Select
+                                data-testid="mode-filter"
+                                inlineLabelText="Filter by mode"
+                                selectedOption={
+                                    selectedMode
+                                        ? {
+                                              label:
+                                                  selectedMode === "agent-true"
+                                                      ? "Agent"
+                                                      : "Knowledge base",
+                                              value: selectedMode,
+                                          }
+                                        : null
+                                }
+                                onChange={({ detail }) =>
+                                    setSelectedMode(detail.selectedOption?.value || null)
+                                }
+                                options={[
+                                    { label: "All", value: "" },
+                                    { label: "Agent", value: "agent-true" },
+                                    { label: "Knowledge base", value: "agent-false" },
+                                ]}
+                                selectedAriaLabel="Selected"
+                                expandToViewport={true}
+                            />
+                        </div>
+                    </div>
                 }
                 columnDefinitions={
                     [
@@ -347,6 +384,13 @@ export default function Configurations(props: ConfigurationsProps) {
                             header: "Type",
                             sortingField: "isCustom",
                             cell: (e: Configuration) => (e.isCustom ? "Custom" : "Default"),
+                            isRowHeader: true,
+                        },
+                        {
+                            id: "mode",
+                            header: "Mode",
+                            sortingField: "agentMode",
+                            cell: (e: Configuration) => (e.agentMode ? "Agent" : "Knowledge base"),
                             isRowHeader: true,
                         },
                         {
