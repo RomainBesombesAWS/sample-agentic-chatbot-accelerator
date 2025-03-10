@@ -139,13 +139,16 @@ def delete_configuration(user_id: str, configName: str) -> Mapping:
 @router.resolver(field_name="createConfiguration")
 @tracer.capture_method
 @fetch_user_id(router)
-def create_configuration(user_id: str, configName: str, configValue: str) -> bool:
+def create_configuration(
+    user_id: str, configName: str, configValue: str, isAgenticMode: bool
+) -> bool:
     """Creates a new configuration for a given user.
 
     Args:
         user_id (str): The ID of the user creating the configuration
         configName (str): The name/identifier for the new configuration
         configValue (str): JSON string containing the configuration value/content
+        isAgenticMode (bool): Flag indicating if this is an agent configuration
 
     Returns:
         bool: True if configuration was created successfully, False otherwise
@@ -158,20 +161,16 @@ def create_configuration(user_id: str, configName: str, configValue: str) -> boo
 
     try:
         loaded_cfg = json.loads(configValue)
-        mode = loaded_cfg.get("mode", None)
-        if mode == "knowledgebase":
-            KnowledgeBaseInferenceConfiguration(**loaded_cfg)
-            logger.info(
-                "The knowledge base configuration is valid because it was successfully parsed"
-            )
-        elif mode == "agent":
+        if isAgenticMode:
             AgentInferenceConfiguration(**loaded_cfg)
             logger.info(
                 "The agent configuration is valid because it was successfully parsed"
             )
         else:
-            logger.error("Invalid configuration")
-            return False
+            KnowledgeBaseInferenceConfiguration(**loaded_cfg)
+            logger.info(
+                "The knowledge base configuration is valid because it was successfully parsed"
+            )
     except (json.JSONDecodeError, pydantic.ValidationError):
         logger.error("Invalid configuration")
         return False
@@ -183,6 +182,7 @@ def create_configuration(user_id: str, configName: str, configValue: str) -> boo
                 "UserId": user_id,
                 "Value": configValue,
                 "IsCustom": True,
+                "AgentMode": isAgenticMode,
             }
         )
         return True

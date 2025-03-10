@@ -16,6 +16,7 @@ import {
     Input,
     Modal,
     SpaceBetween,
+    Toggle,
 } from "@cloudscape-design/components";
 
 import { createConfiguration as createConfigurationMut } from "../../graphql/mutations";
@@ -29,6 +30,7 @@ export interface ConfigurationManagerProps {
 export default function ConfigurationManager(props: ConfigurationManagerProps) {
     const [configName, setConfigName] = useState<string>("");
     const [configData, setConfigData] = useState<string | null>(null);
+    const [agentModeActivated, setAgentModeActivated] = useState(false);
     const [file, setFile] = useState<File | null>(null);
     const [error, setError] = useState("");
     const { t } = useTranslation("LOGOS");
@@ -76,6 +78,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                 variables: {
                     configName: configName,
                     configValue: configData,
+                    isAgenticMode: agentModeActivated,
                 },
             });
             mutationSuccessful = response.data.createConfiguration;
@@ -128,6 +131,13 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                         onChange={({ detail }) => setConfigName(detail.value)}
                         placeholder="Enter configuration name"
                     />
+
+                    <Toggle
+                        onChange={({ detail }) => setAgentModeActivated(detail.checked)}
+                        checked={agentModeActivated}
+                    >
+                        Agentic mode
+                    </Toggle>
 
                     <FileUpload
                         onChange={handleFileUpload}

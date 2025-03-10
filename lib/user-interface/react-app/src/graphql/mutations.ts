@@ -60,8 +60,16 @@ export const deleteConfiguration = /* GraphQL */ `mutation DeleteConfiguration($
   APITypes.DeleteConfigurationMutationVariables,
   APITypes.DeleteConfigurationMutation
 >;
-export const createConfiguration = /* GraphQL */ `mutation CreateConfiguration($configName: String!, $configValue: String!) {
-  createConfiguration(configName: $configName, configValue: $configValue)
+export const createConfiguration = /* GraphQL */ `mutation CreateConfiguration(
+  $configName: String!
+  $configValue: String!
+  $isAgenticMode: Boolean
+) {
+  createConfiguration(
+    configName: $configName
+    configValue: $configValue
+    isAgenticMode: $isAgenticMode
+  )
 }
 ` as GeneratedMutation<
   APITypes.CreateConfigurationMutationVariables,

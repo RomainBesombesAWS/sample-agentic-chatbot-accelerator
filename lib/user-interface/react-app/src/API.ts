@@ -108,6 +108,7 @@ export type DeleteConfigurationMutation = {
 export type CreateConfigurationMutationVariables = {
   configName: string,
   configValue: string,
+  isAgenticMode?: boolean | null,
 };
 
 export type CreateConfigurationMutation = {
