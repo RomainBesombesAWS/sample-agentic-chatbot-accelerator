@@ -1,6 +1,6 @@
 # How to Manage Configurations
 
-Beyond the default configurations established during deployment, users have the flexibility to implement custom configurations as detailed in [Section 4](../04-application.md). To facilitate this process, we offer a dedicated [CLI script](../../../scripts/create_inference_configuration.py) for generating new configurations. Below is the command-line help documentation:
+Beyond the default configurations established during deployment, users have the flexibility to implement custom configurations as detailed in [Section 4](../04-application.md). To facilitate this process, we offer a dedicated [CLI script](../../../scripts/create_kb_inference_configuration.py) for generating new knowledge bases configurations. Below is the command-line help documentation:
 
 <details>
 <summary>CLI create configuration command</summary>
@@ -327,3 +327,7 @@ Note that the in the CLI command we provide the path to a file that contains the
   }
 }
 ```
+
+## Agent Configurations
+
+Use the [CLI script](../../../scripts/create_agent_inference_configuration.py) to create configurations for agent mode in a similar fashion than for knowledge bases. Note that this CLI allows to set configurations for a single knowledge base attached to the agent.
