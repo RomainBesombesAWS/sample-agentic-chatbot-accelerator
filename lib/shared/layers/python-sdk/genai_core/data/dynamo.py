@@ -190,12 +190,12 @@ class ChatHistoryHandler:
         self._logger.info("Session has not conversation history yet.")
         return None
 
-    def load_bedrock_session(self) -> str:
+    def load_bedrock_session(self) -> Optional[str]:
         items = self._get_items()
         if items and "BedrockSessionId" in items:
             return items["BedrockSessionId"]
 
-        self._logger.info("Session has not conversation history yet.")
+        self._logger.info("A new session ID will be created.")
         return None
 
     def load_references_from_history(self) -> Optional[Dict]:
@@ -225,7 +225,6 @@ class ChatHistoryHandler:
         references: Optional[List[Dict]] = None,
         inferenceConfig: Optional[Dict] = None,
         configuration_name: Optional[str] = None,
-        is_custom_config: Optional[bool] = None,
         inference_config_as_str: Optional[str] = None,
     ) -> None:
         """Adds a new message to the chat history.
@@ -277,8 +276,6 @@ class ChatHistoryHandler:
             }
             if configuration_name:
                 new_item_attributes["ConfigurationName"] = configuration_name
-            if is_custom_config is not None:
-                new_item_attributes["IsCustom"] = is_custom_config
             if inference_config_as_str:
                 new_item_attributes["ConfigurationValue"] = inference_config_as_str
             self._table.put_item(Item=new_item_attributes)

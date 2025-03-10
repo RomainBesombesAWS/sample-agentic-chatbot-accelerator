@@ -11,7 +11,13 @@ import { Alert, SpaceBetween, StatusIndicator } from "@cloudscape-design/compone
 
 import { AppContext } from "../../common/app-context";
 import { CHATBOT_NAME } from "../../common/constants";
-import { InferenceConfiguration, ChatBotHistoryItem, ChatBotMessageType, Feedback } from "./types";
+import {
+    InferenceConfiguration,
+    ChatBotHistoryItem,
+    ChatBotMessageType,
+    Feedback,
+    ChatbotMode,
+} from "./types";
 import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
 import styles from "../../styles/chat.module.scss";
@@ -87,6 +93,11 @@ export default function Chat(props: { sessionId?: string }) {
                         value: result.data.getSession.configuration
                             ? result.data.getSession.configuration.value
                             : "",
+                        mode: result.data.getSession.configuration
+                            ? result.data.getSession.configuration.agentMode
+                                ? ChatbotMode.Agent
+                                : ChatbotMode.KnowledgeBase
+                            : ChatbotMode.KnowledgeBase,
                     });
                     window.scrollTo({
                         top: 0,

@@ -41,6 +41,7 @@ from genai_core.bedrock.types import (
     AgentInferenceConfiguration,
     KnowledgeBaseInferenceConfiguration,
     Token,
+    EChatbotMode,
 )
 from genai_core.data.dynamo import ChatHistoryHandler
 from genai_core.exceptions import InvalidConfiguration, LogosException
@@ -88,8 +89,8 @@ class CallArguments(BaseModel):
     messageId: Optional[str] = None
     text: Optional[str] = None
     inferenceConfigName: Optional[str] = None
-    isCustomConfig: Optional[bool] = None
     inferenceConfig: Optional[str] = None
+    mode: Optional[EChatbotMode] = None
 
 
 class InputModel(BaseModel):
@@ -260,30 +261,29 @@ def handle_run(record: InputModel) -> None:
     else:
         logger.info(f"Session {record.data.sessionId} has not history yet.")
 
-    loaded_cfg = json.loads(record.data.inferenceConfig)
-    logger.info(loaded_cfg)
+    logger.info(record.data.inferenceConfig)
 
-    if loaded_cfg.get("mode", "missing").lower() == "knowledgebase":
+    if record.data.mode is EChatbotMode.KB:
+        logger.info(f"Session {record.data.sessionId} is in knowledge base mode")
         try:
-            config = KnowledgeBaseInferenceConfiguration(**loaded_cfg)
+            config = KnowledgeBaseInferenceConfiguration.model_validate_json(
+                record.data.inferenceConfig
+            )
         except ValidationError as err:
             logger.error("Invalid configuration")
             raise InvalidConfiguration() from err
-        logger.info(
-            f"Retrieve and generate configuration: {config.model_dump(mode="json", exclude_none=True)}"
-        )
         caller = BedrockKnowledgeBaseCaller(
             client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config
         )
-    elif loaded_cfg.get("mode", "missing").lower() == "agent":
+    elif record.data.mode is EChatbotMode.AGENT:
+        logger.info(f"Session {record.data.sessionId} is in agent mode")
         try:
-            config = AgentInferenceConfiguration(**loaded_cfg)
+            config = AgentInferenceConfiguration.model_validate_json(
+                record.data.inferenceConfig
+            )
         except ValidationError as err:
             logger.error("Invalid configuration")
             raise InvalidConfiguration() from err
-        logger.info(
-            f"Retrieve and generate configuration: {config.model_dump(mode="json", exclude_none=True)}"
-        )
         caller = AgentBaseCaller(
             client=BEDROCK_AGENT_RUNTIME_CLIENT,
             logger=logger,
@@ -327,7 +327,6 @@ def handle_run(record: InputModel) -> None:
         render=True,
         bedrock_session_id=caller.session_id,
         configuration_name=record.data.inferenceConfigName,
-        is_custom_config=record.data.isCustomConfig,
         inference_config_as_str=record.data.inferenceConfig,
     )
     assistant_response = ChatbotMessage.init_from_string(

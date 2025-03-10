@@ -27,6 +27,7 @@ import {
     LLMToken,
     InferenceConfiguration,
     GroupedInferenceConfiguration,
+    ChatbotMode,
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
@@ -267,6 +268,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 messageId: message_id,
                 inferenceConfig: props.configuration?.value,
                 inferenceConfigName: props.configuration?.label,
+                mode: props.configuration?.mode,
             },
         };
         console.log(request);
@@ -342,40 +344,32 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                     label: "Standard KB Configurations",
                     options: standardKBConfigs.map((config) => ({
                         label: config.id,
-                        value: JSON.stringify({
-                            ...JSON.parse(config.value),
-                            mode: "knowledgebase",
-                        }),
+                        value: config.value,
+                        mode: ChatbotMode.KnowledgeBase,
                     })),
                 },
                 {
                     label: "Standard Agent Configurations",
                     options: standardAgentConfigs.map((config) => ({
                         label: config.id,
-                        value: JSON.stringify({
-                            ...JSON.parse(config.value),
-                            mode: "agent",
-                        }),
+                        value: config.value,
+                        mode: ChatbotMode.Agent,
                     })),
                 },
                 {
                     label: "Custom KB Configurations",
                     options: customKBConfigs.map((config) => ({
                         label: config.id,
-                        value: JSON.stringify({
-                            ...JSON.parse(config.value),
-                            mode: "knowledgebase",
-                        }),
+                        value: config.value,
+                        mode: ChatbotMode.KnowledgeBase,
                     })),
                 },
                 {
                     label: "Custom Agent Configurations",
                     options: customAgentConfigs.map((config) => ({
                         label: config.id,
-                        value: JSON.stringify({
-                            ...JSON.parse(config.value),
-                            mode: "agent",
-                        }),
+                        value: config.value,
+                        mode: ChatbotMode.Agent,
                     })),
                 },
             ]);

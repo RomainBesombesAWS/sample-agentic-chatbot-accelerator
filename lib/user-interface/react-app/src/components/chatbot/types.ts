@@ -18,10 +18,16 @@ export enum ChatBotAction {
     LLMNewToken = "on_new_llm_token",
 }
 
+export enum ChatbotMode {
+    KnowledgeBase = "knowledgebase",
+    Agent = "agent",
+}
+
 // -------------------------- Interfaces -----------------------------
 export interface InferenceConfiguration {
     label: string;
     value: string;
+    mode: ChatbotMode;
 }
 
 export interface GroupedInferenceConfiguration {
@@ -92,5 +98,6 @@ export interface ChatBotRunRequest {
         text: string;
         inferenceConfig?: string;
         inferenceConfigName?: string;
+        mode?: ChatbotMode;
     };
 }
