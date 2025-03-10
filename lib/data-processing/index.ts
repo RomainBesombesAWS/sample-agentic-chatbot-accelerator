@@ -19,7 +19,6 @@ import { SystemConfig } from "../shared/types";
 import { generatePrefix, createLambda, createQueue } from "../shared/utils";
 import { SfnSteps } from "./steps";
 import { NagSuppressions } from "cdk-nag";
-import { triggerAsyncId } from "async_hooks";
 
 /**
  * Properties for the DataProcessing construct
