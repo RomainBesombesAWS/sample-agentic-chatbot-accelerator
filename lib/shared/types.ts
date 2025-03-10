@@ -133,6 +133,12 @@ interface RetrievalConfiguration {
  * @property guardrailParameters.version - name of guardrail version
  * @property guardrailParameters.relevanceThreshold - Threshold for relevance scoring
  * @property guardrailParameters.groundingThreshold - Threshold for grounding
+ * @property pollyDefaultParameters - Default configuration for Amazon Polly text-to-speech
+ * @property pollyDefaultParameters.voiceId - The voice ID to use for speech synthesis
+ * @property pollyDefaultParameters.languageCode - The language code for speech synthesis
+ * @property pollyDefaultParameters.engine - The engine type (standard or neural)
+ * @property transcribeDefaultParameters - Default configuration for Amazon Transcribe
+ * @property transcribeDefaultParameters.languageCode - The language code for speech transcription
  */
 export interface SystemConfig {
     prefix: string;
@@ -171,5 +177,15 @@ export interface SystemConfig {
         version: string;
         relevanceThreshold: number;
         groundingThreshold: number;
+    };
+
+    pollyDefaultParameters: {
+        voiceId: string;
+        languageCode: string;
+        engine: string;
+    };
+
+    transcribeDefaultParameters: {
+        languageCode: string;
     };
 }

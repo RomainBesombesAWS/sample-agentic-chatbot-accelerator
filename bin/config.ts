@@ -59,6 +59,16 @@ export function getConfig(): SystemConfig {
             groundingThreshold: 0.7,
             relevanceThreshold: 0.7,
         },
+
+        pollyDefaultParameters: {
+            voiceId: "Danielle",
+            languageCode: "en-US",
+            engine: "neural",
+        },
+
+        transcribeDefaultParameters: {
+            languageCode: "en-US",
+        },
     };
 }
 
