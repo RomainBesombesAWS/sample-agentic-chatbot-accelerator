@@ -23,7 +23,10 @@ export interface LogosProps extends cdk.StackProps {
 
 export class LogosStack extends cdk.Stack {
     constructor(scope: Construct, id: string, props: LogosProps) {
-        super(scope, id, props);
+        super(scope, id, {
+            ...props,
+            description: "Logos (uksb-enc2nrtqd0)"
+        });
 
         // Parameters
         const architectureParam = new cdk.CfnParameter(this, "LambdaArchitecture", {
