@@ -23,6 +23,8 @@
         "@fortawesome/fontawesome-svg-core": "^6.7.2",
         "@fortawesome/free-solid-svg-icons": "^6.7.2",
         "@fortawesome/react-fontawesome": "^0.2.2",
+        "ace-builds": "^1.39.0",
+        "ace-code": "^1.39.0",
         "aws-amplify": "^6.12.0",
         "buffer": "^6.0.3",
         "events": "^3.3.0",

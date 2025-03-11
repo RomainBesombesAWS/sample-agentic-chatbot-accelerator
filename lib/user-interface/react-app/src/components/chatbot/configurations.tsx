@@ -17,6 +17,7 @@ import {
     TableProps,
     Modal,
     Select,
+    CopyToClipboard,
 } from "@cloudscape-design/components";
 import CodeView from "@cloudscape-design/code-view/code-view";
 import JsonHighlightRules from "@cloudscape-design/code-view/highlight/json";
@@ -138,6 +139,7 @@ export default function Configurations(props: ConfigurationsProps) {
         await listConfigurations();
         setIsLoading(false);
         setShowModalDelete(false);
+        setSelectedItems([]);
     };
 
     return (
@@ -190,6 +192,14 @@ export default function Configurations(props: ConfigurationsProps) {
                     wrapLines
                     lineNumbers
                     highlight={JsonHighlightRules}
+                    actions={
+                        <CopyToClipboard
+                            copyButtonText=""
+                            copyErrorText="Configuration failed to copy"
+                            copySuccessText="Configuration copied"
+                            textToCopy={showModalView.content}
+                        />
+                    }
                 />
             </Modal>
             {globalError && (
@@ -209,7 +219,7 @@ export default function Configurations(props: ConfigurationsProps) {
                 items={items}
                 onSelectionChange={({ detail }) => setSelectedItems(detail.selectedItems)}
                 selectedItems={selectedItems}
-                selectionType="single"
+                selectionType="multi"
                 trackBy="id"
                 empty={
                     <Box margin={{ vertical: "xs" }} textAlign="center" color="inherit">
@@ -265,7 +275,9 @@ export default function Configurations(props: ConfigurationsProps) {
                                     iconAlt="Add config"
                                     iconName="add-plus"
                                     variant="inline-link"
-                                    onClick={() => setConfigDialogVisible(true)}
+                                    onClick={() => {
+                                        setConfigDialogVisible(true);
+                                    }}
                                 >
                                     {t("CHATBOT.CONFIGURATION.NEW_BUTTON")}
                                 </Button>
@@ -281,7 +293,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                     iconAlt="View config"
                                     iconName="view-full"
                                     variant="inline-link"
-                                    disabled={selectedItems.length == 0}
+                                    disabled={selectedItems.length != 1}
                                     onClick={() => {
                                         if (selectedItems.length > 0)
                                             setShowModalView({

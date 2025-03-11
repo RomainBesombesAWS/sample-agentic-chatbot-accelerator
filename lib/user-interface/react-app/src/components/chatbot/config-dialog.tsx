@@ -4,6 +4,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
+"use client";
 import { generateClient } from "aws-amplify/api";
 import { useState, useEffect } from "react";
 import {
@@ -17,11 +18,42 @@ import {
     Modal,
     SpaceBetween,
     Toggle,
+    CodeEditor,
 } from "@cloudscape-design/components";
+
+import { CodeEditorProps } from "@cloudscape-design/components/code-editor";
 
 import { createConfiguration as createConfigurationMut } from "../../graphql/mutations";
 import { useTranslation } from "react-i18next";
 
+import "ace-code/styles/ace.css";
+import "ace-code/styles/theme/cloud_editor.css";
+import "ace-code/styles/theme/cloud_editor_dark.css";
+import { aceLoader } from "./ace";
+
+const codeeditor_i18nStrings = {
+    loadingState: "Loading code editor",
+    errorState: "There was an error loading the code editor.",
+    errorStateRecovery: "Retry",
+
+    editorGroupAriaLabel: "Code editor",
+    statusBarGroupAriaLabel: "Status bar",
+
+    cursorPosition: (row: number, column: number) => `Ln ${row}, Col ${column}`,
+    errorsTab: "Errors",
+    warningsTab: "Warnings",
+    preferencesButtonAriaLabel: "Preferences",
+
+    paneCloseButtonAriaLabel: "Close",
+
+    preferencesModalHeader: "Preferences",
+    preferencesModalCancel: "Cancel",
+    preferencesModalConfirm: "Confirm",
+    preferencesModalWrapLines: "Wrap lines",
+    preferencesModalTheme: "Theme",
+    preferencesModalLightThemes: "Light themes",
+    preferencesModalDarkThemes: "Dark themes",
+};
 export interface ConfigurationManagerProps {
     visible: boolean;
     setVisible: (visible: boolean) => void;
@@ -29,11 +61,31 @@ export interface ConfigurationManagerProps {
 
 export default function ConfigurationManager(props: ConfigurationManagerProps) {
     const [configName, setConfigName] = useState<string>("");
-    const [configData, setConfigData] = useState<string | null>(null);
+    const [configData, setConfigData] = useState<string | null>("");
     const [agentModeActivated, setAgentModeActivated] = useState(false);
     const [file, setFile] = useState<File | null>(null);
     const [error, setError] = useState("");
+    const [errorFileLoad, setErrorFileLoad] = useState("");
     const { t } = useTranslation("LOGOS");
+
+    const [preferences, setPreferences] = useState<CodeEditorProps.Preferences>({
+        theme: "cloud_editor",
+        wrapLines: false, // This is required
+    });
+    const [ace, setAce] = useState(undefined);
+
+    useEffect(() => {
+        aceLoader
+            .load()
+            .then((aceEditor) => {
+                if (aceEditor !== null) {
+                    setAce(aceEditor);
+                }
+            })
+            .catch((error: Error) => {
+                console.error("Failed to load Ace editor:", error);
+            });
+    }, []);
 
     const client = generateClient();
 
@@ -43,11 +95,24 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
             setConfigData(null);
             setFile(null);
             setError("");
+            setErrorFileLoad("");
         }
     }, [props.visible]);
 
+    const formatJson = () => {
+        try {
+            const jsonData = JSON.parse(configData as string);
+            const jsonString = JSON.stringify(jsonData, null, 6);
+            setConfigData(jsonString);
+            setError("");
+        } catch (err) {
+            setError("Invalid JSON file format");
+        }
+    };
+
     const handleFileUpload: FileUploadProps["onChange"] = ({ detail }) => {
         setError("");
+        setErrorFileLoad("");
         const [uploadedFile] = detail.value;
 
         if (uploadedFile) {
@@ -55,11 +120,11 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
             reader.onload = (e) => {
                 try {
                     const jsonData = JSON.parse(e.target?.result as string);
-                    const jsonString = JSON.stringify(jsonData, null);
+                    const jsonString = JSON.stringify(jsonData, null, 6);
                     setConfigData(jsonString);
                     setFile(uploadedFile);
                 } catch (err) {
-                    setError("Invalid JSON file format");
+                    setErrorFileLoad("Invalid JSON file format");
                     setFile(null);
                 }
             };
@@ -139,6 +204,23 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                         Agentic mode
                     </Toggle>
 
+                    <CodeEditor
+                        ace={ace}
+                        value={configData ?? ""}
+                        language="json"
+                        loading={false}
+                        preferences={preferences}
+                        onPreferencesChange={(event) => setPreferences(event.detail)}
+                        i18nStrings={codeeditor_i18nStrings}
+                        themes={{ light: ["cloud_editor"], dark: ["cloud_editor_dark"] }}
+                        onChange={({ detail }) => setConfigData(detail.value)}
+                    />
+
+                    <SpaceBetween direction="vertical" size="s" alignItems="end">
+                        <Button iconName="gen-ai" onClick={formatJson}>
+                            Format
+                        </Button>
+                    </SpaceBetween>
                     <FileUpload
                         onChange={handleFileUpload}
                         value={file ? [file] : []}
@@ -154,14 +236,14 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                         }}
                         accept=".json"
                         constraintText="Only JSON files accepted"
-                        errorText={error}
+                        errorText={errorFileLoad}
                         showFileLastModified
                         showFileSize
                         showFileThumbnail
                     />
 
                     {error && (
-                        <Alert type="error" header="Upload Error">
+                        <Alert type="error" header="Configuration Error">
                             {error}
                         </Alert>
                     )}
