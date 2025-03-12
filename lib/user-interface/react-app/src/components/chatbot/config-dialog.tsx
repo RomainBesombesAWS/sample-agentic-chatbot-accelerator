@@ -4,7 +4,6 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 //
 // -----------------------------------------------------------------------
-"use client";
 import { generateClient } from "aws-amplify/api";
 import { useState, useEffect } from "react";
 import {
