@@ -1,3 +1,10 @@
+// -------------------------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+//
+// Sets up and configures the Ace code editor, which is a popular web-based code editor
+// -------------------------------------------------------------------------------------
 import ace from "ace-builds";
 
 // // Import required modules

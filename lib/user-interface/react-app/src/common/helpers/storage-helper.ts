@@ -40,6 +40,8 @@ export abstract class StorageHelper {
             theme === Mode.Dark ? "dark" : "light"
         );
 
+        window.dispatchEvent(new CustomEvent("themeChange", { detail: theme }));
+
         return theme;
     }
 

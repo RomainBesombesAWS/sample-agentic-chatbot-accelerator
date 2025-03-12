@@ -1,9 +1,9 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-
-This is AWS Content subject to the terms of the Customer Agreement
-----------------------------------------------------------------------
-
-*/
+// -----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+//
+// -----------------------------------------------------------------------
 "use client";
 import { generateClient } from "aws-amplify/api";
 import { useState, useEffect } from "react";
@@ -30,6 +30,8 @@ import "ace-code/styles/ace.css";
 import "ace-code/styles/theme/cloud_editor.css";
 import "ace-code/styles/theme/cloud_editor_dark.css";
 import { aceLoader } from "./ace";
+import { StorageHelper } from "../../common/helpers/storage-helper";
+import { Mode } from "@cloudscape-design/global-styles";
 
 const codeeditor_i18nStrings = {
     loadingState: "Loading code editor",
@@ -69,9 +71,26 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
     const { t } = useTranslation("LOGOS");
 
     const [preferences, setPreferences] = useState<CodeEditorProps.Preferences>({
-        theme: "cloud_editor",
+        theme: StorageHelper.getTheme() === Mode.Light ? "cloud_editor" : "cloud_editor_dark",
         wrapLines: false, // This is required
     });
+
+    // Add an effect to listen for theme changes
+    useEffect(() => {
+        const handleThemeChange = (e: CustomEvent<Mode>) => {
+            setPreferences((prev) => ({
+                ...prev,
+                theme: e.detail === Mode.Light ? "cloud_editor" : "cloud_editor_dark",
+            }));
+        };
+
+        window.addEventListener("themeChange", handleThemeChange as EventListener);
+
+        return () => {
+            window.removeEventListener("themeChange", handleThemeChange as EventListener);
+        };
+    }, []);
+
     const [ace, setAce] = useState(undefined);
 
     useEffect(() => {
@@ -102,7 +121,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
     const formatJson = () => {
         try {
             const jsonData = JSON.parse(configData as string);
-            const jsonString = JSON.stringify(jsonData, null, 6);
+            const jsonString = JSON.stringify(jsonData, null, 4);
             setConfigData(jsonString);
             setError("");
         } catch (err) {
@@ -120,7 +139,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
             reader.onload = (e) => {
                 try {
                     const jsonData = JSON.parse(e.target?.result as string);
-                    const jsonString = JSON.stringify(jsonData, null, 6);
+                    const jsonString = JSON.stringify(jsonData, null, 4);
                     setConfigData(jsonString);
                     setFile(uploadedFile);
                 } catch (err) {
