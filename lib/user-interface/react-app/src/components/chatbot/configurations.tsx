@@ -275,9 +275,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                     iconAlt="Add config"
                                     iconName="add-plus"
                                     variant="inline-link"
-                                    onClick={() => {
-                                        setConfigDialogVisible(true);
-                                    }}
+                                    onClick={() => setConfigDialogVisible(true)}
                                 >
                                     {t("CHATBOT.CONFIGURATION.NEW_BUTTON")}
                                 </Button>
@@ -419,6 +417,10 @@ export default function Configurations(props: ConfigurationsProps) {
                                             text: "View configuration",
                                         },
                                         {
+                                            id: "copy",
+                                            text: "Copy configuration",
+                                        },
+                                        {
                                             id: "delete",
                                             text: "Delete",
                                             disabled: !e.isCustom,
@@ -438,6 +440,24 @@ export default function Configurations(props: ConfigurationsProps) {
                                                     }`,
                                                     content: e.value,
                                                 });
+                                                break;
+                                            case "copy":
+                                                navigator.clipboard
+                                                    .writeText(e.value)
+                                                    .then(() => {
+                                                        // Optional: Add success notification here
+                                                        console.log(
+                                                            "Configuration copied to clipboard"
+                                                        );
+                                                    })
+                                                    .catch((err) => {
+                                                        // Optional: Add error handling here
+                                                        console.error(
+                                                            "Failed to copy configuration:",
+                                                            err
+                                                        );
+                                                    });
+                                                break;
                                         }
                                     }}
                                 />
