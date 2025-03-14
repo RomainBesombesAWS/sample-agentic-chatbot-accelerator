@@ -122,7 +122,7 @@ export function createLambda(construct: Construct, props: LambdaProps) {
 interface QueueProps {
     readonly name: string;
     readonly visibilityTimeout: number;
-    readonly maxReceiverCount: number;
+    readonly maxReceiveCount: number;
 }
 
 export function createQueue(construct: Construct, props: QueueProps) {
@@ -138,7 +138,7 @@ export function createQueue(construct: Construct, props: QueueProps) {
         encryption: sqs.QueueEncryption.SQS_MANAGED,
         deadLetterQueue: {
             queue: dlq,
-            maxReceiveCount: props.maxReceiverCount,
+            maxReceiveCount: props.maxReceiveCount,
         },
         removalPolicy: cdk.RemovalPolicy.DESTROY,
     });

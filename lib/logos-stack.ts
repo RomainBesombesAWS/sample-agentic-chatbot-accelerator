@@ -25,7 +25,7 @@ export class LogosStack extends cdk.Stack {
     constructor(scope: Construct, id: string, props: LogosProps) {
         super(scope, id, {
             ...props,
-            description: "Logos (uksb-enc2nrtqd0)"
+            description: "Logos (uksb-enc2nrtqd0)",
         });
 
         // Parameters
