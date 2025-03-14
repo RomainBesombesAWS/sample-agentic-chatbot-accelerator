@@ -17,7 +17,9 @@ export function getConfig(): SystemConfig {
         dataProcessing: {
             inputPrefix: "inputs",
             dataSourcePrefix: "knowledge-base-data-source",
-            extractedTextPrefix: "processing/text",
+            processingPrefix: "processing",
+            stagingMidfix: "input",
+            transcribeMidfix: "transcribe",
             languageCode: "en-US",
         },
         chunkingStrategy: {

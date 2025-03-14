@@ -115,7 +115,9 @@ interface RetrievalConfiguration {
  * @property dataProcessing - Configuration for data processing
  * @property dataProcessing.inputPrefix - Prefix for input data location
  * @property dataProcessing.dataSourcePrefix - Prefix for data source location
- * @property dataProcessing.extractedTextPrefix - Prefix for extracted text location
+ * @property dataProcessing.processingPrefix - Prefix for document processing and extracted text location
+ * @property dataProcessing.stagingMidfix - Midfix for processing staging location
+ * @property dataProcessing.transcribeMidfix - Midfix for processing transcribe location
  * @property dataProcessing.languageCode - Language code for text processing
  * @property chunkingStrategy - Configuration for text chunking strategy
  * @property embeddingModel - Configuration for the embedding model
@@ -150,7 +152,9 @@ export interface SystemConfig {
     dataProcessing: {
         inputPrefix: string;
         dataSourcePrefix: string;
-        extractedTextPrefix: string;
+        processingPrefix: string;
+        stagingMidfix: string;
+        transcribeMidfix: string;
         languageCode: string;
     };
 
