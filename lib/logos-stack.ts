@@ -60,6 +60,7 @@ export class LogosStack extends cdk.Stack {
             configTable: inferenceConfigTable,
             dataSourceBucket: pipeline.dataBucket,
             dataSourcePrefix: props.config.dataProcessing.dataSourcePrefix,
+            shared: shared,
         });
 
         const actionGroups = new ActionGroups(this, "ActionGroupsConstruct", {

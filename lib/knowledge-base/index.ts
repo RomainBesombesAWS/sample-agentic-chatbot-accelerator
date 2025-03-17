@@ -4,14 +4,21 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
 import * as cdk from "aws-cdk-lib";
+import * as iam from "aws-cdk-lib/aws-iam";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as events from "aws-cdk-lib/aws-events";
+import * as targets from "aws-cdk-lib/aws-events-targets";
+import * as sqs from "aws-cdk-lib/aws-sqs";
+import * as lambda from "aws-cdk-lib/aws-lambda";
+import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import { Construct } from "constructs";
-import { generatePrefix } from "../shared/utils";
 import { SystemConfig, ChunkingStrategyType } from "../shared/types";
 import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 import { NagSuppressions } from "cdk-nag";
+import { generatePrefix, createLambda, createQueue } from "../shared/utils";
+import { Shared } from "../shared";
 
 const VALID_EMBEDDING_MODELS = [
     "amazon.titan-embed-text-v2:0",
@@ -34,13 +41,25 @@ interface VectorKnowledgeBaseProps {
     dataSourceBucket: s3.Bucket;
     dataSourcePrefix: string;
     configTable: dynamodb.Table;
+    shared: Shared;
 }
 
 export class VectorKnowledgeBase extends Construct {
+    private static _kbInventoryTable: dynamodb.Table;
+    private static _queueSyncPipeline: sqs.Queue;
+    private static _funcStartSync: lambda.Function;
     public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
 
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
+
+        // static components
+        const kbInventoryTable = VectorKnowledgeBase.getOrCreateTable(this);
+        const [queueSyncPipeline, funcStartSync] = VectorKnowledgeBase.getOrCreateSyncQueue(
+            this,
+            props.shared,
+            kbInventoryTable
+        );
 
         const prefix = generatePrefix(this, props.config.prefix);
 
@@ -126,7 +145,9 @@ export class VectorKnowledgeBase extends Construct {
                 `Add implementation for chunking strategy type ${props.config.chunkingStrategy.type}`
             );
         }
-        new bedrock.S3DataSource(this, "DefaultDataSource", {
+
+        // KB Create data source
+        const dataSource = new bedrock.S3DataSource(this, "DefaultDataSource", {
             bucket: props.dataSourceBucket,
             knowledgeBase: this.knowledgeBase,
             dataSourceName: `${prefix}-defaultDataSource`,
@@ -134,6 +155,43 @@ export class VectorKnowledgeBase extends Construct {
             inclusionPrefixes: [props.dataSourcePrefix],
             chunkingStrategy: chunkingStrategy,
         });
+
+        // Create EventBridge rule
+        const s3InputEventRule = new events.Rule(this, "S3DataSourceRule", {
+            eventPattern: {
+                source: ["aws.s3"],
+                detailType: ["Object Created", "Object Deleted"],
+                detail: {
+                    bucket: { name: [props.dataSourceBucket.bucketName] },
+                    object: { key: [{ prefix: `${props.dataSourcePrefix}/` }] },
+                },
+            },
+        });
+
+        s3InputEventRule.addTarget(
+            new targets.SqsQueue(queueSyncPipeline, {
+                message: events.RuleTargetInput.fromObject({
+                    bucket: events.EventField.fromPath("$.detail.bucket.name"),
+                    key: events.EventField.fromPath("$.detail.object.key"),
+                    s3RequestTimestamp: events.EventField.fromPath("$.time"),
+                    knowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
+                    dataSourceId: dataSource.dataSourceId,
+                }),
+            })
+        );
+
+        // Grant Bedrock permissions
+        funcStartSync.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: [
+                    "bedrock:StartIngestionJob",
+                    "bedrock:GetIngestionJob",
+                    "bedrock:ListIngestionJobs",
+                ],
+                resources: [this.knowledgeBase.knowledgeBaseArn],
+            })
+        );
 
         const updatedConfig = {
             ...props.config.inferenceConfig,
@@ -209,5 +267,72 @@ export class VectorKnowledgeBase extends Construct {
                 },
             ]
         );
+    }
+
+    private static getOrCreateTable(scope: Construct): dynamodb.Table {
+        if (!this._kbInventoryTable) {
+            const stack = cdk.Stack.of(scope);
+            this._kbInventoryTable = new dynamodb.Table(scope, "KnowledgeBaseInventoryTable", {
+                tableName: `${stack.stackName}-KnowledgeBaseInventoryTable`,
+                partitionKey: { name: "KnowledgeBaseId", type: dynamodb.AttributeType.STRING },
+                sortKey: { name: "DataSourceId", type: dynamodb.AttributeType.STRING },
+                billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+                removalPolicy: cdk.RemovalPolicy.DESTROY,
+            });
+        }
+        return this._kbInventoryTable;
+    }
+
+    private static getOrCreateSyncQueue(
+        scope: Construct,
+        shared: Shared,
+        kbInventoryTable: dynamodb.Table
+    ): [sqs.Queue, lambda.Function] {
+        if (!this._queueSyncPipeline) {
+            const stack = cdk.Stack.of(scope);
+
+            this._funcStartSync = createLambda(scope, {
+                name: `${stack.stackName}-SyncKnowledgeBase`,
+                asset: "sync-knowledgebase",
+                handler: "index.handler",
+                timeout: 1,
+                memorySize: 128,
+                shared: shared,
+                dir: __dirname,
+                envs: {
+                    KNOWLEDGEBASE_TABLE_NAME: kbInventoryTable.tableName,
+                },
+            });
+            kbInventoryTable.grantReadWriteData(this._funcStartSync);
+            this._queueSyncPipeline = createQueue(scope, {
+                name: `${stack.stackName}-syncKnowledgeBase`,
+                maxReceiveCount: 3,
+                visibilityTimeout: 3,
+            });
+
+            this._funcStartSync.addEventSource(
+                new eventsources.SqsEventSource(this._queueSyncPipeline, {
+                    batchSize: 10,
+                    maxBatchingWindow: cdk.Duration.seconds(20),
+                    reportBatchItemFailures: true,
+                })
+            );
+
+            NagSuppressions.addResourceSuppressions(
+                this._funcStartSync,
+                [
+                    {
+                        id: "AwsSolutions-IAM4",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                    {
+                        id: "AwsSolutions-IAM5",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                ],
+                true
+            );
+        }
+        return [this._queueSyncPipeline, this._funcStartSync];
     }
 }
