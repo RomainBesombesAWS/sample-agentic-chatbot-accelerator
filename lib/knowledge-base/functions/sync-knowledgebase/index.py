@@ -10,15 +10,19 @@ import os
 import boto3
 from botocore.exceptions import ClientError
 from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.utilities.data_classes import (
-    event_source,
-    SQSEvent,
-)
+from aws_lambda_powertools.utilities.parser import BaseModel, parse
 from aws_lambda_powertools.utilities.typing import LambdaContext
+from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
+from aws_lambda_powertools.utilities.batch import (
+    BatchProcessor,
+    EventType,
+    process_partial_response,
+)
 
 # ------------------------- Lambda Powertools ------------------------ #
 logger = Logger(service="Logos-knowledgeBase-sync")
 tracer = Tracer(service="Logos-knowledgeBase-sync")
+processor = BatchProcessor(event_type=EventType.SQS)
 # -------------------------------------------------------------------- #
 
 # ------------------------- Environment Variables ------------------------ #
@@ -32,91 +36,97 @@ KNOWLEDGEBASE_TABLE = dynamodb.Table(KNOWLEDGEBASE_TABLE_NAME)
 # -------------------------------------------------------------------- #
 
 
-@logger.inject_lambda_context(log_event=True)
-@tracer.capture_lambda_handler
-@event_source(data_class=SQSEvent)
-def handler(event: SQSEvent, _: LambdaContext):
-    """Process S3 events and start step function executions for document processing.
+@tracer.capture_method
+def process_request(
+    knowledgeBaseId: str,
+    dataSourceId: str,
+    s3RequestTimestamp: str,
+    key: str,
+) -> None:
+    """
+    Process sync request
 
     Args:
-        event (S3Event): The S3 event containing records of uploaded files
-        _ (LambdaContext): Lambda context object (unused)
+        knowledgeBaseId (str): KnowledgeBase ID to sync
+        dataSourceId (str): DataSource ID to sync
+        s3RequestTimestamp (str): Timestamp of the S3 request
+        key (str): S3 key of the triggering document
+    """
+
+    if key[-1] == "/":
+        return
+
+    # check if request is not expired
+    try:
+        KNOWLEDGEBASE_TABLE.update_item(
+            Key={
+                "KnowledgeBaseId": knowledgeBaseId,
+                "DataSourceId": dataSourceId,
+            },
+            UpdateExpression="SET S3RequestTimestamp = :s3RequestTimestampValue",
+            ExpressionAttributeValues={  # Fixed: was ExpressionAttributeNames
+                ":s3RequestTimestampValue": s3RequestTimestamp
+            },
+            ConditionExpression="(attribute_not_exists(S3RequestTimestamp) OR  S3RequestTimestamp <= :s3RequestTimestampValue)",
+        )
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            logger.info(f"Expired request for document: {key}")
+            return
+        else:
+            logger.error(f"DynamoDB error for message {key}: {str(e)}")
+            raise
+
+    try:
+        # Start the ingestion job
+        response = bedrock_agent.start_ingestion_job(
+            knowledgeBaseId=knowledgeBaseId,
+            dataSourceId=dataSourceId,
+        )
+
+        ingestion_job_id = response["ingestionJob"]["ingestionJobId"]
+        logger.info(f"Ingestion job started. Job ID: {ingestion_job_id}")
+
+    except Exception as e:
+        logger.error(f"Failed to start ingestion job for key {key}: {str(e)}")
+        raise
+
+
+class InputModel(BaseModel):
+    knowledgeBaseId: str
+    dataSourceId: str
+    s3RequestTimestamp: str
+    key: str
+
+
+@tracer.capture_method
+def record_handler(record: SQSRecord) -> None:
+    """
+    Process an SQS record..
+
+    Args:
+        record (SQSRecord): SQS message record containing the sync triggering request metadata
 
     Returns:
-        Dict[str, Any]: BatchItemFailures for failed message processing
+        None
     """
-    messages = event.raw_event["Records"]
-    logger.info(f"Messages received: {len(messages)}")
+    payload = parse(record.json_body, InputModel)
+    logger.info(payload)
+    process_request(
+        payload.knowledgeBaseId,
+        payload.dataSourceId,
+        payload.s3RequestTimestamp,
+        payload.key,
+    )
 
-    # Track failed message IDs
-    failed_message_ids = []
-    processed_count = 0
 
-    for message in messages:
-        try:
-            document = json.loads(message["body"])
-
-            # Skip folder objects
-            if document["key"][-1] == "/":
-                continue
-
-            # check if request is not expired
-            try:
-                KNOWLEDGEBASE_TABLE.update_item(
-                    Key={
-                        "KnowledgeBaseId": document["knowledgeBaseId"],
-                        "DataSourceId": document["dataSourceId"],
-                    },
-                    UpdateExpression="SET S3RequestTimestamp = :s3RequestTimestampValue",
-                    ExpressionAttributeValues={  # Fixed: was ExpressionAttributeNames
-                        ":s3RequestTimestampValue": document["s3RequestTimestamp"]
-                    },
-                    ConditionExpression="(attribute_not_exists(S3RequestTimestamp) OR  S3RequestTimestamp <= :s3RequestTimestampValue)",
-                )
-            except ClientError as e:
-                if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
-                    logger.info(f"Expired request for document: {document['key']}")
-                    continue
-                else:
-                    logger.error(
-                        f"DynamoDB error for message {message['messageId']}: {str(e)}"
-                    )
-                    failed_message_ids.append(message["messageId"])
-                    continue
-
-            try:
-                # Start the ingestion job
-                response = bedrock_agent.start_ingestion_job(
-                    knowledgeBaseId=document["knowledgeBaseId"],
-                    dataSourceId=document["dataSourceId"],
-                )
-
-                ingestion_job_id = response["ingestionJob"]["ingestionJobId"]
-                logger.info(f"Ingestion job started. Job ID: {ingestion_job_id}")
-                processed_count += 1
-
-            except Exception as e:
-                logger.error(
-                    f"Failed to start ingestion job for"
-                    f" message {message['messageId']}: {str(e)}"
-                )
-                failed_message_ids.append(message["messageId"])
-
-        except json.JSONDecodeError as e:
-            logger.error(f"Failed to parse message {message['messageId']}: {str(e)}")
-            failed_message_ids.append(message["messageId"])
-        except Exception as e:
-            logger.error(
-                f"Unexpected error processing message {message['messageId']}: {str(e)}"
-            )
-            failed_message_ids.append(message["messageId"])
-
-    logger.info(f"Successfully processed {processed_count} messages")
-    logger.info(f"Failed to process {len(failed_message_ids)} messages")
-
-    # Return failed message IDs to SQS for retry
-    return {
-        "batchItemFailures": [
-            {"itemIdentifier": message_id} for message_id in failed_message_ids
-        ]
-    }
+@logger.inject_lambda_context
+@tracer.capture_lambda_handler
+def handler(event, context: LambdaContext) -> None:
+    """Lambda handler for processing SQS messages."""
+    return process_partial_response(
+        event=event,
+        record_handler=record_handler,
+        processor=processor,
+        context=context,
+    )
