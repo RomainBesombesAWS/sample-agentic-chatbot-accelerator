@@ -46,53 +46,6 @@ class DocumentStore:
         self._table = DYNAMO_RESOURCE.Table(table_name)
         self._logger = logger
 
-    def create_document(
-        self,
-        document_id: str,
-        exec_id: str,
-        bucket_name: str,
-        object_name: str,
-        status: DocumentProcessingState,
-    ) -> bool:
-        """Creates a new document record in DynamoDB.
-
-        Args:
-            document_id (str): Unique identifier for the document
-            exec_id (str): Execution ID associated with the document processing
-            bucket_name (str): Name of S3 bucket containing the document
-            object_name (str): S3 object key/path of the document
-            status (DocumentProcessingState): Processing status of document.
-
-        Returns:
-            bool: True if new record was created, False if document already exists
-
-        Raises:
-            WriteToDynamoError: If DynamoDB operation fails for reasons other than the conditional check
-        """
-        new_record_added = False
-        try:
-            self._table.update_item(
-                Key={"DocumentId": document_id},
-                UpdateExpression="SET ExecutionId = :executionIdValue, BucketName = :bucketNameValue, ObjectName = :objectNameValue, DocumentStatus = :documentStatusValue, DocumentCreatedOn = :documentCreatedOnValue",
-                ConditionExpression="attribute_not_exists(DocumentId)",
-                ExpressionAttributeValues={
-                    ":executionIdValue": exec_id,
-                    ":bucketNameValue": bucket_name,
-                    ":objectNameValue": object_name,
-                    ":documentStatusValue": status.value,
-                    ":documentCreatedOnValue": str(datetime.now(timezone.utc)),
-                },
-            )
-            self._logger.info(f"The document {document_id} was added to the table.")
-            new_record_added = True
-        except botocore.exceptions.ClientError as err:
-            if err.response["Error"]["Code"] == "ConditionalCheckFailedException":
-                self._logger.info(f"The document {document_id} already exists.")
-            else:
-                raise WriteToDynamoError(self._table.table_name) from err
-
-        return new_record_added
-
     def update_field(self, document_id: str, field_name: str, field_value: str) -> None:
         """Updates a single field in a document record.
 
