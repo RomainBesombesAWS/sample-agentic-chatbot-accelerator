@@ -45,23 +45,27 @@ interface VectorKnowledgeBaseProps {
 }
 
 export class VectorKnowledgeBase extends Construct {
+    public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
+
+    // KB syncs are handled universally for all instances of the VectorKnowledgeBase
+    // leveraging singleton/static resources at the class level
     private static _kbInventoryTable: dynamodb.Table;
     private static _queueSyncPipeline: sqs.Queue;
     private static _funcStartSync: lambda.Function;
-    public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
 
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
 
+        const prefix = generatePrefix(this, props.config.prefix);
+
         // static components
-        const kbInventoryTable = VectorKnowledgeBase.getOrCreateTable(this);
+        const kbInventoryTable = VectorKnowledgeBase.getOrCreateTable(this, prefix);
         const [queueSyncPipeline, funcStartSync] = VectorKnowledgeBase.getOrCreateSyncQueue(
             this,
             props.shared,
+            prefix,
             kbInventoryTable
         );
-
-        const prefix = generatePrefix(this, props.config.prefix);
 
         const embeddingModelConfig = props.config.embeddingModel;
 
@@ -183,7 +187,6 @@ export class VectorKnowledgeBase extends Construct {
         // Grant Bedrock permissions
         funcStartSync.addToRolePolicy(
             new iam.PolicyStatement({
-                effect: iam.Effect.ALLOW,
                 actions: [
                     "bedrock:StartIngestionJob",
                     "bedrock:GetIngestionJob",
@@ -269,11 +272,10 @@ export class VectorKnowledgeBase extends Construct {
         );
     }
 
-    private static getOrCreateTable(scope: Construct): dynamodb.Table {
+    private static getOrCreateTable(scope: Construct, prefix: string): dynamodb.Table {
         if (!this._kbInventoryTable) {
-            const stack = cdk.Stack.of(scope);
             this._kbInventoryTable = new dynamodb.Table(scope, "KnowledgeBaseInventoryTable", {
-                tableName: `${stack.stackName}-KnowledgeBaseInventoryTable`,
+                tableName: `${prefix}-knowledgeBaseInventoryTable`,
                 partitionKey: { name: "KnowledgeBaseId", type: dynamodb.AttributeType.STRING },
                 sortKey: { name: "DataSourceId", type: dynamodb.AttributeType.STRING },
                 billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -286,13 +288,12 @@ export class VectorKnowledgeBase extends Construct {
     private static getOrCreateSyncQueue(
         scope: Construct,
         shared: Shared,
+        prefix: string,
         kbInventoryTable: dynamodb.Table
     ): [sqs.Queue, lambda.Function] {
         if (!this._queueSyncPipeline) {
-            const stack = cdk.Stack.of(scope);
-
             this._funcStartSync = createLambda(scope, {
-                name: `${stack.stackName}-SyncKnowledgeBase`,
+                name: `${prefix}-syncKnowledgeBase`,
                 asset: "sync-knowledgebase",
                 handler: "index.handler",
                 timeout: 1,
@@ -305,7 +306,7 @@ export class VectorKnowledgeBase extends Construct {
             });
             kbInventoryTable.grantReadWriteData(this._funcStartSync);
             this._queueSyncPipeline = createQueue(scope, {
-                name: `${stack.stackName}-syncKnowledgeBase`,
+                name: `${prefix}-syncKnowledgeBase`,
                 maxReceiveCount: 3,
                 visibilityTimeout: 3,
             });
