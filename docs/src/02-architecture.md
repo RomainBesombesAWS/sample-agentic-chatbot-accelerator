@@ -79,14 +79,14 @@ The workflow architecture is shown in [Figure 2](#fig-doc-processing). The high-
 1. **Kick-off condition**
     - Triggered by file uploads to the _inputPrefix_ (see `configs.ts`, e.g. `inputs/`) prefix in the Amazon S3 _data-bucket_ (handled by Amazon EventBridge)
     - Processing state is stored the _document-state_ table (Amazon DynamoDB)
-    - A unique _documentId_ is asociated to the document
+    - A unique _documentId_ is associated to the document
 
-2. **Locking - Concurecy Handling**
+2. **Locking - Concurrency Handling**
     - Check request timestamp for expiry, the lates request timestamp is stored in the _document-state_ table.
     - Lock the document for processing, tag it as locked in the _document-state_ table
 
 3. **CleanUp**
-    - Remove previously intermediary processing data speciffic to the document, stored under _processingPrefix_ (see `configs.ts`, e.g. `processing`)
+    - Remove previously intermediary processing data specific to the document, stored under _processingPrefix_ (see `configs.ts`, e.g. `processing`)
     - Remove previous processing result stored  _dataSourcePrefix_ (see `configs.ts`, e.g. `knowledge-base-data-source`)
     - Copy the file from _inputPrefix_ to _processingPrefix_/_documentId_/_stagingMidfix_
       - If the file does not exits, or in case of failure to copy, this translates to removing the document record (i.e. equivalent to _DELETE DOCUMENT_)
@@ -105,7 +105,7 @@ The workflow architecture is shown in [Figure 2](#fig-doc-processing). The high-
       - Initializes with basic `filename` attribute
       - Supports extensible metadata through custom implementations
 
-5. **Unlocking - Concurecy Handling**
+5. **Unlocking - Concurrency Handling**
       - The document is finally unlocked (`LockedBy` flag is removed from the _document-state_ table).
       - A document is considered unlocked if the document does not exist in the _document-state_ table, or if the flag (/column) `LockedBy` is missing.
 
