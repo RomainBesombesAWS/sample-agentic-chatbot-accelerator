@@ -6,15 +6,24 @@
 # ----------------------------------------------------------------------- #
 import json
 import os
-import urllib
-import uuid
-from itertools import chain
-from typing import Any, Dict
+import re
+from pathlib import Path
+from datetime import datetime, timezone
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.utilities.data_classes import S3Event, event_source
+from aws_lambda_powertools.utilities.data_classes import (
+    S3EventBridgeNotificationEvent,
+    event_source,
+    SQSEvent,
+)
 from aws_lambda_powertools.utilities.typing import LambdaContext
+from aws_lambda_powertools.utilities.parser import BaseModel, event_parser
+from genai_core.processing.types import (
+    BEDROCK_KB_SUPPORTED_OFFICE_EXTENSIONS,
+    VIDEO_EXTENSIONS,
+)
+from genai_core.processing.utils import generate_doc_hash
 
 # ------------------------- Lambda Powertools ------------------------ #
 logger = Logger(service="Logos-dataProcessing-startPipeline")
@@ -27,35 +36,98 @@ SFN_CLIENT = boto3.client("stepfunctions")
 
 # ------------------------- Environment Variables ------------------------ #
 STATE_MACHINE_ARN = os.environ.get("STATE_MACHINE_ARN", "my-state-machine")
+PREFIX_INPUT = os.environ.get("PREFIX_INPUT", "todo")
 # ------------------------------------------------------------------------ #
+
+# ------------------------- Global Variables ------------------------ #
+DOCUMENT_TYPE_MAPPING = {
+    **{ext: "VIDEO" for ext in VIDEO_EXTENSIONS},
+    **{ext: "KB_OFFICE" for ext in BEDROCK_KB_SUPPORTED_OFFICE_EXTENSIONS},
+    ".txt": "TEXT",
+    ".md": "MARKDOWN",
+    ".html": "HTML",
+    ".csv": "CSV",
+    ".pdf": "PDF",
+}
+# -------------------------------------------------------------------- #
+
+
+class OutputModel(BaseModel):
+    """Output model for the Lambda function that add a record to the data processing table.
+
+    Attributes:
+        documentId (str): Unique identifier for the document
+        documentType (str): Type of document (e.g. VIDEO, PDF, TEXT etc)
+        documentExtension (str): File extension of the document (e.g. .pdf, .txt)
+        objectName (str): Object name, generated from object key discarding prefixes
+        s3RequestTimestamp (str): Timestamp of the S3 notification event
+        bucket (str): document bucket
+        key (str): document key
+        processedOn (str): DateTime of request processing start
+
+    """
+
+    documentId: str
+    documentType: str
+    documentExtension: str
+    objectName: str
+    s3RequestTimestamp: str
+    bucket: str
+    key: str
+    processedOn: str
 
 
 @tracer.capture_method
-def extract_doc_location(record: Dict[str, Any]) -> Dict[str, str]:
+def extract_object_name(object_key, prefix):
+    pattern = f"^{re.escape(prefix)}/(.+)$"
+    match = re.search(pattern, object_key)
+    if match:
+        return match.group(1)
+    else:
+        raise AssertionError(
+            f"Object key '{object_key}' should match expected pattern with prefix '{prefix}' by state machine design"
+        )
+
+
+@tracer.capture_method
+def extract_doc_location(record: S3EventBridgeNotificationEvent) -> OutputModel:
     """Extract document location information from an S3 event record.
 
     Args:
-        record (Dict[str, Any]): S3 event record containing object and bucket information
+        record S3EventBridgeNotificationEvent: S3 event record information
 
     Returns:
-        Dict[str, str]: Dictionary containing:
-            - Key: URL decoded S3 object key
-            - Bucket: S3 bucket name
-            - EventSource: Source of the event (defaults to 'aws:sqs')
+        OutputModel: Dictionary containing record information
     """
-    return {
-        "Key": urllib.parse.unquote_plus(
-            record["s3"]["object"]["key"], encoding="utf-8", errors="replace"
-        ),
-        "Bucket": record["s3"]["bucket"]["name"],
-        "EventSource": record.get("eventSource", "aws:sqs"),
-    }
+    logger.info(f"Bucket that contains the document: {record.detail.bucket.name}")
+    logger.info(f"Document key: {record.detail.object.key}")
+
+    extension = Path(record.detail.object.key).suffix
+    document_type = DOCUMENT_TYPE_MAPPING.get(extension, "UNKNOWN")
+    logger.info(f"Document type is {document_type}")
+    document_id = generate_doc_hash(
+        record.detail.object.key, len(PREFIX_INPUT.split("/"))
+    )
+    logger.info(f"Document ID is {document_id}")
+    object_name = extract_object_name(record.detail.object.key, PREFIX_INPUT)
+    logger.info(f"Object name is {object_name}")
+
+    return OutputModel(
+        documentId=document_id,
+        documentType=document_type,
+        documentExtension=extension,
+        objectName=object_name,
+        s3RequestTimestamp=record.time,
+        key=record.detail.object.key,
+        bucket=record.detail.bucket.name,
+        processedOn=str(datetime.now(timezone.utc)),
+    )
 
 
 @logger.inject_lambda_context(log_event=True)
 @tracer.capture_lambda_handler
-@event_source(data_class=S3Event)
-def handler(event: S3Event, _: LambdaContext):
+@event_source(data_class=SQSEvent)
+def handler(event: SQSEvent, _: LambdaContext):
     """Process S3 events and start step function executions for document processing.
 
     Args:
@@ -68,38 +140,31 @@ def handler(event: S3Event, _: LambdaContext):
             - headers (Dict): Response headers with Content-Type
             - body (str): Message indicating number of documents processed
     """
-    execution_id = str(uuid.uuid1())
     messages = event.raw_event["Records"]
     logger.info(f"Messages received: {len(messages)}")
 
     message_bodies = [json.loads(message["body"]) for message in messages]
-    file_records_blocks = [
-        message_body["Records"]
-        for message_body in message_bodies
-        if "Records" in message_body
+    documents = [
+        extract_doc_location(record=S3EventBridgeNotificationEvent(record))
+        for record in message_bodies
     ]
-    document_locations = [
-        extract_doc_location(record=record)
-        for record in chain.from_iterable(file_records_blocks)
-    ]
-    document_locations = [
-        doc for doc in document_locations if doc["Key"][-1] != "/"
+    documents = [
+        doc for doc in documents if doc.key[-1] != "/"
     ]  # filter out folders objects
 
-    logger.info(f"document_locations: {document_locations}")
+    logger.info(f"document_locations: {documents}")
 
-    if document_locations:
+    if documents:
         logger.info(
-            f"Starting step function for a batch of {len(document_locations)} documents."
+            f"Starting step function for a batch of {len(documents)} documents."
         )
 
         SFN_CLIENT.start_execution(
             stateMachineArn=STATE_MACHINE_ARN,
-            name=execution_id,
-            input=json.dumps(document_locations),
+            input=json.dumps([d.__dict__ for d in documents]),
         )
 
-        body_returned = f"Number of documents started: {len(document_locations)}"
+        body_returned = f"Number of documents started: {len(documents)}"
     else:
         logger.info("No document detected")
         body_returned = "No document detected"

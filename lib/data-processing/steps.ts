@@ -42,40 +42,17 @@ interface SfnStepsProps {
  * @class SfnSteps
  * @extends {Construct}
  *
- * @property {sqs.Queue} startPipeQueue - Queue to trigger the start of the pipeline
- * @property {lambda.Function} funcAddRecord - Lambda function to add records to DynamoDB
  * @property {lambda.Function} funcCreateMetadataFile - Lambda function to create metadata files
- * @property {sqs.Queue} queueTranscribeStart - Queue to trigger transcription jobs
- * @property {sqs.Queue} queueTranscribeRead - Queue to process completed transcription jobs
+ * @property {lambda.Function} funcReadTranscribe - Lambda function read/parse the transcribe output to text
  */
 export class SfnSteps extends Construct {
-    public readonly startPipeQueue: sqs.Queue;
-    public readonly funcAddRecord: lambda.Function;
     public readonly funcCreateMetadataFile: lambda.Function;
-    public readonly queueTranscribeStart: sqs.Queue;
-    public readonly queueTranscribeRead: sqs.Queue;
+    public readonly funcReadTranscribe: lambda.Function;
 
     constructor(scope: Construct, id: string, props: SfnStepsProps) {
         super(scope, id);
 
         const prefix = generatePrefix(this, props.config.prefix);
-
-        this.funcAddRecord = createLambda(this, {
-            name: `${prefix}-dataProcessing-addRecord`,
-            asset: "add-record",
-            handler: "index.handler",
-            timeout: 1,
-            memorySize: 128,
-            shared: props.shared,
-            envs: {
-                PREFIX: props.config.dataProcessing.inputPrefix,
-                TABLE_NAME: props.documentTable.tableName,
-            },
-            dir: __dirname,
-            createQueue: true,
-        });
-        props.documentTable.grantReadWriteData(this.funcAddRecord);
-        props.dataBucket.grantRead(this.funcAddRecord);
 
         this.funcCreateMetadataFile = createLambda(this, {
             name: `${prefix}-dataProcessing-createMetadataFile`,
@@ -94,75 +71,8 @@ export class SfnSteps extends Construct {
         props.documentTable.grantReadData(this.funcCreateMetadataFile);
         props.dataBucket.grantWrite(this.funcCreateMetadataFile);
 
-        /* Transcribe - Start */
-        this.queueTranscribeStart = createQueue(this, {
-            maxReceiverCount: 3,
-            visibilityTimeout: 3,
-            name: `${prefix}-transcribeStart`,
-        });
-        this.queueTranscribeRead = createQueue(this, {
-            maxReceiverCount: 3,
-            visibilityTimeout: 3,
-            name: `${prefix}-transcribeRead`,
-        });
-        const stack = cdk.Stack.of(this);
-        const stackName = stack.stackName.toLowerCase();
-        new events.Rule(this, "transcribe-rule", {
-            ruleName: `${prefix}-transcribe-event-rule`,
-            targets: [new targets.SqsQueue(this.queueTranscribeRead)],
-            eventPattern: {
-                source: ["aws.transcribe"],
-                detailType: ["Transcribe Job State Change"],
-                detail: {
-                    TranscriptionJobStatus: ["COMPLETED", "FAILED"],
-                    TranscriptionJobName: [
-                        {
-                            prefix: stackName,
-                        },
-                    ],
-                },
-            },
-        });
-
-        const funcStartTranscribe = createLambda(this, {
-            name: `${prefix}-dataProcessing-startTranscribe`,
-            asset: "transcribe-start",
-            handler: "index.handler",
-            timeout: 1,
-            memorySize: 128,
-            shared: props.shared,
-            dir: __dirname,
-            envs: {
-                STACK_NAME: stackName,
-                IN_PREFIX: props.config.dataProcessing.inputPrefix,
-                OUT_PREFIX: props.config.dataProcessing.extractedTextPrefix,
-                LANGUAGE_CODE: props.config.dataProcessing.languageCode,
-                TABLE_NAME: props.documentTable.tableName,
-            },
-        });
-        props.dataBucket.grantReadWrite(funcStartTranscribe);
-        props.documentTable.grantReadWriteData(funcStartTranscribe);
-
-        funcStartTranscribe.addToRolePolicy(
-            new iam.PolicyStatement({
-                effect: iam.Effect.ALLOW,
-                actions: ["transcribe:StartTranscriptionJob", "transcribe:TagResource"],
-                resources: [
-                    `arn:aws:transcribe:${stack.region}:${stack.account}:transcription-job/${stackName}-*`,
-                ],
-            })
-        );
-        // Delay intra-batch execution by 1 second to avoid throttling
-        funcStartTranscribe.addEventSource(
-            new eventsources.SqsEventSource(this.queueTranscribeStart, {
-                batchSize: 1,
-                maxBatchingWindow: cdk.Duration.seconds(1),
-                reportBatchItemFailures: true,
-            })
-        );
-
-        /* Transcribe Read */
-        const funcReadTranscribe = createLambda(this, {
+        /* Transcribe read/parse*/
+        this.funcReadTranscribe = createLambda(this, {
             name: `${prefix}-dataProcessing-readTranscribe`,
             asset: "transcribe-read",
             handler: "index.handler",
@@ -170,45 +80,10 @@ export class SfnSteps extends Construct {
             memorySize: 256,
             shared: props.shared,
             dir: __dirname,
-            envs: {
-                STACK_NAME: stackName,
-                OUT_PREFIX: props.config.dataProcessing.extractedTextPrefix,
-                TABLE_NAME: props.documentTable.tableName,
-            },
+            envs: {},
         });
-        props.documentTable.grantReadWriteData(funcReadTranscribe);
-        props.dataBucket.grantReadWrite(funcReadTranscribe);
-        funcReadTranscribe.addToRolePolicy(
-            new iam.PolicyStatement({
-                effect: iam.Effect.ALLOW,
-                actions: ["transcribe:GetTranscriptionJob"],
-                resources: [
-                    `arn:aws:transcribe:${stack.region}:${stack.account}:transcription-job/${stackName}-*`,
-                ],
-            })
-        );
+        props.dataBucket.grantReadWrite(this.funcReadTranscribe);
 
-        funcReadTranscribe.addEventSource(
-            new eventsources.SqsEventSource(this.queueTranscribeRead, {
-                maxConcurrency: 10,
-                reportBatchItemFailures: true,
-            })
-        );
-
-        NagSuppressions.addResourceSuppressions(
-            this.funcAddRecord,
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-                {
-                    id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-            ],
-            true
-        );
         NagSuppressions.addResourceSuppressions(
             this.funcCreateMetadataFile,
             [
@@ -223,22 +98,9 @@ export class SfnSteps extends Construct {
             ],
             true
         );
+
         NagSuppressions.addResourceSuppressions(
-            funcStartTranscribe,
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-                {
-                    id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-            ],
-            true
-        );
-        NagSuppressions.addResourceSuppressions(
-            funcReadTranscribe,
+            this.funcReadTranscribe,
             [
                 {
                     id: "AwsSolutions-IAM4",

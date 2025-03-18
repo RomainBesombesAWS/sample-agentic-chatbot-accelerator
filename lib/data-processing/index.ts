@@ -3,15 +3,18 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
+import * as fs from "fs";
+import * as path from "path";
+
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as logs from "aws-cdk-lib/aws-logs";
-import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
-import * as path from "path";
 import * as s3 from "aws-cdk-lib/aws-s3";
-import * as s3n from "aws-cdk-lib/aws-s3-notifications";
 import * as sfn from "aws-cdk-lib/aws-stepfunctions";
+import * as events from "aws-cdk-lib/aws-events";
+import * as targets from "aws-cdk-lib/aws-events-targets";
+import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
 
 import { Construct } from "constructs";
 import { Shared } from "../shared";
@@ -19,6 +22,27 @@ import { SystemConfig } from "../shared/types";
 import { generatePrefix, createLambda, createQueue } from "../shared/utils";
 import { SfnSteps } from "./steps";
 import { NagSuppressions } from "cdk-nag";
+
+function processJoinOperations(obj: any): any {
+    if (Array.isArray(obj)) {
+        return obj.map((item: any) => processJoinOperations(item));
+    } else if (typeof obj === "object" && obj !== null) {
+        if (obj.hasOwnProperty("JOIN") && Array.isArray(obj.JOIN)) {
+            // Process any nested JOIN operations in the array first
+            const processedArray = obj.JOIN.map((item: any) => processJoinOperations(item));
+            // Concatenate the array elements
+            return processedArray.join("");
+        }
+
+        // Process all other objects recursively
+        const result: any = {};
+        for (const [key, value] of Object.entries(obj)) {
+            result[key] = processJoinOperations(value);
+        }
+        return result;
+    }
+    return obj;
+}
 
 /**
  * Properties for the DataProcessing construct
@@ -60,6 +84,18 @@ export class DataProcessing extends Construct {
         this.dataBucket = this.createDataBucket(prefix, removalCondition);
         this.documentTable = this.createDocumentTable(prefix, removalCondition);
 
+        // S3 event trigger
+        const s3InputEventRule = new events.Rule(this, `${prefix}-s3-event-rule`, {
+            eventPattern: {
+                source: ["aws.s3"],
+                detailType: ["Object Created", "Object Deleted"],
+                detail: {
+                    bucket: { name: [this.dataBucket.bucketName] },
+                    object: { key: [{ prefix: `${props.config.dataProcessing.inputPrefix}/` }] },
+                },
+            },
+        });
+
         // step construct
         const steps = new SfnSteps(this, "stepFunctionSteps", {
             shared: props.shared,
@@ -67,20 +103,26 @@ export class DataProcessing extends Construct {
             dataBucket: this.dataBucket,
             documentTable: this.documentTable,
         });
+        const stack = cdk.Stack.of(this);
         this.stateMachine = this.createStateMachine(
             prefix,
             "processData",
             {
-                lambdaCreateRecord: steps.funcAddRecord.functionArn,
+                lambdaReadTranscribe: steps.funcReadTranscribe.functionArn,
                 tableDocumentProcessingState: this.documentTable.tableArn,
                 lambdaCreateMetadataFile: steps.funcCreateMetadataFile.functionArn,
-                queueStartTranscribeJob: steps.queueTranscribeStart.queueUrl,
                 prefixDataSource: props.config.dataProcessing.dataSourcePrefix,
-                prefixExtractedText: props.config.dataProcessing.extractedTextPrefix,
+                prefixProcessing: props.config.dataProcessing.processingPrefix,
+                midfixStaging: props.config.dataProcessing.stagingMidfix,
+                midfixTranscribe: props.config.dataProcessing.transcribeMidfix,
+                transcribeJobPrefix: stack.stackName.toLowerCase().replace(/[^a-z0-9._-]+/g, "-"),
+                stackName: stack.stackName,
+                languageCode: props.config.dataProcessing.languageCode,
             },
             "data-processing"
         );
 
+        // start pipeline
         const funcStartPipeline = createLambda(this, {
             name: `${prefix}-dataProcessing-startPipeline`,
             asset: "pipeline-start",
@@ -91,11 +133,12 @@ export class DataProcessing extends Construct {
             dir: __dirname,
             envs: {
                 STATE_MACHINE_ARN: this.stateMachine.stateMachineArn,
+                PREFIX_INPUT: props.config.dataProcessing.inputPrefix,
             },
         });
         const queueStartPipeline = createQueue(this, {
             name: `${prefix}-startPipeline`,
-            maxReceiverCount: 3,
+            maxReceiveCount: 3,
             visibilityTimeout: 3,
         });
 
@@ -106,24 +149,37 @@ export class DataProcessing extends Construct {
             })
         );
 
-        // Permissions
-        this.dataBucket.grantReadWrite(this.stateMachine);
-        this.documentTable.grantReadWriteData(this.stateMachine);
-        steps.queueTranscribeStart.grantSendMessages(this.stateMachine);
-        steps.funcCreateMetadataFile.grantInvoke(this.stateMachine);
-        steps.funcAddRecord.grantInvoke(this.stateMachine);
-        funcStartPipeline.addToRolePolicy(
-            new iam.PolicyStatement({
-                actions: ["states:StartExecution"],
-                resources: [this.stateMachine.stateMachineArn],
+        s3InputEventRule.addTarget(
+            new targets.SqsQueue(queueStartPipeline, {
+                message: events.RuleTargetInput.fromEventPath("$"),
             })
         );
 
-        // Events
-        this.dataBucket.addEventNotification(
-            s3.EventType.OBJECT_CREATED,
-            new s3n.SqsDestination(queueStartPipeline),
-            { prefix: `${props.config.dataProcessing.inputPrefix}/` }
+        // Permissions
+        this.dataBucket.grantReadWrite(this.stateMachine);
+        this.documentTable.grantReadWriteData(this.stateMachine);
+        steps.funcCreateMetadataFile.grantInvoke(this.stateMachine);
+        steps.funcReadTranscribe.grantInvoke(this.stateMachine);
+        // this.stateMachine.grantExecution(funcStartPipeline);
+        this.stateMachine.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: [
+                    "transcribe:StartTranscriptionJob",
+                    "transcribe:GetTranscriptionJob",
+                    "transcribe:ListTranscriptionJobs",
+                    "transcribe:TagResource",
+                ],
+                resources: [`arn:aws:transcribe:${stack.region}:${stack.account}:*`],
+            })
+        );
+
+        funcStartPipeline.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["states:StartExecution"],
+                resources: [this.stateMachine.stateMachineArn],
+            })
         );
 
         NagSuppressions.addResourceSuppressions(
@@ -140,6 +196,7 @@ export class DataProcessing extends Construct {
             ],
             true
         );
+
         NagSuppressions.addResourceSuppressions(
             this.stateMachine,
             [
@@ -182,11 +239,14 @@ export class DataProcessing extends Construct {
                 removalPolicy: cdk.RemovalPolicy.DESTROY,
             }
         );
+        const definitionJson = JSON.parse(
+            fs.readFileSync(path.join(__dirname, `./state-machines/${definitionId}.json`), "utf8")
+        );
+
+        const processedJson = processJoinOperations(definitionJson);
 
         return new sfn.StateMachine(this, `${prefix}-${name}-StateMachine`, {
-            definitionBody: sfn.DefinitionBody.fromFile(
-                path.join(__dirname, `./state-machines/${definitionId}.json`)
-            ),
+            definitionBody: sfn.DefinitionBody.fromString(JSON.stringify(processedJson)),
             definitionSubstitutions: substitutions,
             stateMachineName: `${prefix}-${name}`,
             logs: {
@@ -225,6 +285,7 @@ export class DataProcessing extends Construct {
             // Enable access logging
             serverAccessLogsBucket: loggingBucket,
             serverAccessLogsPrefix: `/aws/${prefix}/data-bucket/logs`,
+            eventBridgeEnabled: true,
         });
     }
 

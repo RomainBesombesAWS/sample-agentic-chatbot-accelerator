@@ -5,41 +5,222 @@
     "States": {
         "Process Messages": {
             "Type": "Map",
-            "Next": "Finish",
             "ItemProcessor": {
-                "StartAt": "Create Record",
+                "StartAt": "Initialize Request",
                 "States": {
-                    "Create Record": {
-                        "Type": "Task",
-                        "Resource": "arn:aws:states:::lambda:invoke",
+                    "Initialize Request": {
+                        "Type": "Pass",
                         "Assign": {
-                            "documentId": "{% $states.result.Payload.body.documentId %}",
-                            "documentType": "{% $states.result.Payload.body.documentType %}",
-                            "documentExtension": "{% $states.result.Payload.body.documentExtension %}",
-                            "prefixExtractedText": "${prefixExtractedText}",
+                            "documentId": "{% $states.input.documentId %}",
+                            "documentType": "{% $states.input.documentType %}",
+                            "documentExtension": "{% $states.input.documentExtension %}",
+                            "objectName": "{% $states.input.objectName %}",
+                            "processedOn": "{% $states.input.processedOn %}",
+
+                            "s3RequestTimestamp": "{% $states.input.s3RequestTimestamp %}",
+                            "bucket": "{% $states.input.bucket %}",
+                            "key": "{% $states.input.key %}",
+
+                            "prefixProcessing": "${prefixProcessing}",
                             "prefixDataSource": "${prefixDataSource}",
-                            "bucket": "{% $states.input.Bucket %}",
-                            "key": "{% $states.input.Key %}"
+                            "midfixStaging": "${midfixStaging}",
+                            "midfixTranscribe": "${midfixTranscribe}",
+                            "stackName": "${stackName}",
+                            "transcribeJobPrefix": "${transcribeJobPrefix}",
+                            "languageCode": "${languageCode}",
+
+                            "executionId": "{% $states.context.Execution.Name %}"
                         },
+                        "Next": "Check Request Timestamp"
+                    },
+                    "Check Request Timestamp": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:updateItem",
                         "Arguments": {
-                            "FunctionName": "${lambdaCreateRecord}",
-                            "Payload": {
-                                "bucket": "{% $states.input.Bucket %}",
-                                "key": "{% $states.input.Key %}",
-                                "executionId": "{% $states.context.Execution.Name %}"
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            },
+                            "UpdateExpression": {
+                                "JOIN": ["SET", " S3RequestTimestamp = :s3RequestTimestampValue"]
+                            },
+                            "ExpressionAttributeValues": {
+                                ":s3RequestTimestampValue": { "S": "{% $s3RequestTimestamp %}" }
+                            },
+                            "ConditionExpression": {
+                                "JOIN": [
+                                    " (attribute_not_exists(S3RequestTimestamp) OR ",
+                                    "S3RequestTimestamp <= :s3RequestTimestampValue)"
+                                ]
                             }
                         },
-                        "Retry": [
+                        "Catch": [
+                            {
+                                "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+                                "Next": "Expired Request"
+                            }
+                        ],
+                        "Next": "Lock Record"
+                    },
+                    "Lock Record": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            },
+                            "UpdateExpression": {
+                                "JOIN": [
+                                    "SET",
+                                    " ExecutionId = :executionIdValue,",
+                                    " BucketName = :bucketNameValue,",
+                                    " ObjectName = :objectNameValue,",
+                                    " DocumentStatus = :documentStatusValue,",
+                                    " ProcessingStartedOn = :processedOnValue,",
+                                    " DocumentType = :documentTypeValue,",
+                                    " Extension = :extensionValue,",
+                                    " LockedBy = :executionIdValue,",
+                                    " TextExtractionStatus= :textExtractionStatusValue"
+                                ]
+                            },
+                            "ExpressionAttributeValues": {
+                                ":executionIdValue": { "S": "{% $executionId %}" },
+                                ":bucketNameValue": { "S": "{% $bucket %}" },
+                                ":objectNameValue": { "S": "{% $objectName %}" },
+                                ":documentStatusValue": { "S": "NOT_STARTED" },
+                                ":processedOnValue": { "S": "{% $processedOn %}" },
+                                ":documentTypeValue": { "S": "{% $documentType %}" },
+                                ":extensionValue": { "S": "{% $documentExtension %}" },
+                                ":textExtractionStatusValue": { "S": "UNDEFINED" }
+                            },
+                            "ConditionExpression": "(attribute_not_exists(LockedBy))"
+                        },
+                        "Catch": [
+                            {
+                                "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+                                "Next": "Wait And Retry Lock"
+                            }
+                        ],
+                        "Next": "CleanUp"
+                    },
+                    "Expired Request": {
+                        "Type": "Succeed"
+                    },
+                    "Wait And Retry Lock": {
+                        "Type": "Wait",
+                        "Seconds": 30,
+                        "Next": "Check Request Timestamp"
+                    },
+                    "CleanUp": {
+                        "Type": "Parallel",
+                        "Branches": [
+                            {
+                                "Comment": "Processing Folder Cleanup",
+                                "StartAt": "CleanUp Processing - List Objects",
+                                "States": {
+                                    "CleanUp Processing - List Objects": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::aws-sdk:s3:listObjectsV2",
+                                        "Arguments": {
+                                            "Bucket": "{% $bucket %}",
+                                            "Prefix": "{% $join([$prefixProcessing, $documentId], '/') & '/' %}"
+                                        },
+                                        "Assign": {
+                                            "objectsToDeleteProcessing": "{% $exists($states.result.Contents) ? $states.result.Contents.{'Key': Key} : [] %}"
+                                        },
+                                        "Next": "CleanUp Processing - Delete Objects"
+                                    },
+                                    "CleanUp Processing - Delete Objects": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::aws-sdk:s3:deleteObjects",
+                                        "Arguments": {
+                                            "Bucket": "{% $bucket %}",
+                                            "Delete": {
+                                                "Objects": "{% $type($objectsToDeleteProcessing)='array' ? $objectsToDeleteProcessing : [$objectsToDeleteProcessing] %}"
+                                            }
+                                        },
+                                        "Catch": [
+                                            {
+                                                "ErrorEquals": ["States.ALL"],
+                                                "Next": "CleanUp Processing - Error"
+                                            }
+                                        ],
+                                        "End": true
+                                    },
+                                    "CleanUp Processing - Error": {
+                                        "Type": "Pass",
+                                        "End": true
+                                    }
+                                }
+                            },
+                            {
+                                "Comment": "DataSource Cleanup",
+                                "StartAt": "CleanUp DataSource - List Objects",
+                                "States": {
+                                    "CleanUp DataSource - List Objects": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::aws-sdk:s3:listObjectsV2",
+                                        "Arguments": {
+                                            "Bucket": "{% $bucket %}",
+                                            "Prefix": "{% $join([$prefixDataSource, $documentId], '/') & '.' %}"
+                                        },
+                                        "Assign": {
+                                            "objectsToDeleteDataSource": "{% $exists($states.result.Contents) ? $states.result.Contents.{'Key': Key} : [] %}"
+                                        },
+                                        "Next": "CleanUp DataSource - Delete Objects"
+                                    },
+                                    "CleanUp DataSource - Delete Objects": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::aws-sdk:s3:deleteObjects",
+                                        "Arguments": {
+                                            "Bucket": "{% $bucket %}",
+                                            "Delete": {
+                                                "Objects": "{% $type($objectsToDeleteDataSource)='array' ? $objectsToDeleteDataSource : [$objectsToDeleteDataSource] %}"
+                                            }
+                                        },
+                                        "Catch": [
+                                            {
+                                                "ErrorEquals": ["States.ALL"],
+                                                "Next": "CleanUp DataSource - Error"
+                                            }
+                                        ],
+
+                                        "End": true
+                                    },
+                                    "CleanUp DataSource - Error": {
+                                        "Type": "Pass",
+                                        "End": true
+                                    }
+                                }
+                            }
+                        ],
+                        "Assign": {
+                            "keyStaging": "{% $join([$prefixProcessing, $documentId, $midfixStaging, $documentId], '/') & $documentExtension %}"
+                        },
+                        "Next": "Copy To Staging"
+                    },
+                    "Copy To Staging": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::aws-sdk:s3:copyObject",
+                        "Arguments": {
+                            "Bucket": "{% $bucket %}",
+                            "CopySource": "{% $join([$bucket, $key], '/') %}",
+                            "Key": "{% $keyStaging %}"
+                        },
+                        "Catch": [
                             {
                                 "ErrorEquals": [
-                                    "Lambda.ServiceException",
-                                    "Lambda.AWSLambdaException",
-                                    "Lambda.SdkClientException",
-                                    "Lambda.TooManyRequestsException"
+                                    "NoSuchKey",
+                                    "S3.NoSuchKey",
+                                    "S3.NoSuchKeyException"
                                 ],
-                                "IntervalSeconds": 1,
-                                "MaxAttempts": 3,
-                                "BackoffRate": 2
+                                "Next": "Delete Record",
+                                "Comment": "NoSuchKey"
                             }
                         ],
                         "Next": "Get Metadata"
@@ -58,21 +239,7 @@
                         "Assign": {
                             "documentMetadata": "{% $states.result.Item %}"
                         },
-                        "Next": "Text Extracted?"
-                    },
-                    "Text Extracted?": {
-                        "Type": "Choice",
-                        "Choices": [
-                            {
-                                "Condition": "{% $documentMetadata.DocumentStatus.S = 'SUCCEEDED' %}",
-                                "Next": "Copy Text to KB"
-                            },
-                            {
-                                "Condition": "{% $documentMetadata.DocumentStatus.S = 'IN_PROGRESS' %}",
-                                "Next": "Wait"
-                            }
-                        ],
-                        "Default": "Update Status - Extracting"
+                        "Next": "Update Status - Extracting"
                     },
                     "Update Status - Extracting": {
                         "Type": "Task",
@@ -98,84 +265,187 @@
                         "Choices": [
                             {
                                 "Condition": "{% $documentType = 'VIDEO' %}",
-                                "Next": "SQS Transcribe Start"
+                                "Comment": "VIDEO",
+                                "Next": "Transcribe"
                             },
                             {
                                 "Condition": "{% $documentType = 'PDF' %}",
-                                "Next": "Copy File to KB"
+                                "Comment": "VIDEO",
+                                "Next": "Update Text Extraction Status"
                             },
                             {
                                 "Condition": "{% $documentType = 'TEXT' %}",
-                                "Next": "Copy File to KB"
+                                "Comment": "TEXT",
+                                "Next": "Update Text Extraction Status"
                             },
                             {
                                 "Condition": "{% $documentType = 'HTML' %}",
-                                "Next": "Copy File to KB"
+                                "Comment": "HTML",
+                                "Next": "Update Text Extraction Status"
                             },
                             {
                                 "Condition": "{% $documentType = 'CSV' %}",
-                                "Next": "Copy File to KB"
+                                "Comment": "CSV",
+                                "Next": "Update Text Extraction Status"
                             },
                             {
                                 "Condition": "{% $documentType = 'MARKDOWN' %}",
-                                "Next": "Copy File to KB"
+                                "Comment": "MARKDOWN",
+                                "Next": "Update Text Extraction Status"
                             },
                             {
                                 "Condition": "{% $documentType = 'KB_OFFICE' %}",
-                                "Next": "Copy File to KB"
+                                "Comment": "KB_OFFICE",
+                                "Next": "Update Text Extraction Status"
                             }
                         ],
                         "Default": "Update Status - Extension not supported"
                     },
-                    "SQS Transcribe Start": {
-                        "Type": "Task",
-                        "Resource": "arn:aws:states:::sqs:sendMessage",
-                        "Arguments": {
-                            "MessageBody": {
-                                "documentId": "{% $documentId %}"
-                            },
-                            "QueueUrl": "${queueStartTranscribeJob}"
-                        },
-                        "Next": "Get Extraction Status",
-                        "Assign": {
-                            "messageId": "{% $states.result.MessageId %}"
-                        }
-                    },
-                    "Get Extraction Status": {
-                        "Type": "Task",
-                        "Resource": "arn:aws:states:::dynamodb:getItem",
-                        "Arguments": {
-                            "TableName": "${tableDocumentProcessingState}",
-                            "Key": {
-                                "DocumentId": {
-                                    "S": "{% $documentId %}"
+
+                    "Transcribe": {
+                        "Type": "Parallel",
+                        "Branches": [
+                            {
+                                "Comment": "Transcribe Text  Extraction",
+                                "StartAt": "Transcribe - Init",
+                                "States": {
+                                    "Transcribe - Init": {
+                                        "Type": "Pass",
+                                        "Assign": {
+                                            "keyTranscribeResult": "{% $join([$prefixProcessing, $documentId, $midfixTranscribe, $documentId], '/') & '.json' %}",
+                                            "keyPreKb": "{% $join([$prefixProcessing, $documentId, $documentId], '/') & '.txt' %}",
+                                            "keyKb": "{% $join([$prefixDataSource, $documentId], '/') & '.txt' %}"
+                                        },
+                                        "Next": "Transcribe - Start Job"
+                                    },
+                                    "Transcribe - Start Job": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::aws-sdk:transcribe:startTranscriptionJob",
+                                        "Arguments": {
+                                            "TranscriptionJobName": "{% $join([$transcribeJobPrefix, $documentId, $executionId], '_') %}",
+                                            "Media": {
+                                                "MediaFileUri": "{% 's3://' & $join([$bucket, $keyStaging], '/') %}"
+                                            },
+                                            "OutputBucketName": "{% $bucket %}",
+                                            "OutputKey": "{% $keyTranscribeResult %}",
+                                            "Tags": [
+                                                {
+                                                    "Key": "origin",
+                                                    "Value": "{% $stackName %}"
+                                                },
+                                                {
+                                                    "Key": "documentId",
+                                                    "Value": "{% $documentId %}"
+                                                }
+                                            ],
+                                            "IdentifyLanguage": "{% $languageCode = 'auto' %}",
+                                            "LanguageCode": "{% $languageCode != 'auto' ? $languageCode : null %}"
+                                        },
+                                        "Assign": {
+                                            "transcriptionJobName": "{% $states.result.TranscriptionJob.TranscriptionJobName %}"
+                                        },
+                                        "Retry": [
+                                            {
+                                                "ErrorEquals": ["ThrottlingException"],
+                                                "IntervalSeconds": 2,
+                                                "MaxAttempts": 5,
+                                                "BackoffRate": 2
+                                            }
+                                        ],
+                                        "Next": "Transcribe - Check Job Status"
+                                    },
+                                    "Transcribe - Check Job Status": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::aws-sdk:transcribe:getTranscriptionJob",
+                                        "Arguments": {
+                                            "TranscriptionJobName": "{% $transcriptionJobName %}"
+                                        },
+                                        "Assign": {
+                                            "transcriptionJobStatus": "{% $states.result.TranscriptionJob.TranscriptionJobStatus %}"
+                                        },
+                                        "Next": "Transcribe - Update  Job Status"
+                                    },
+                                    "Transcribe - Update  Job Status": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                                        "Arguments": {
+                                            "TableName": "${tableDocumentProcessingState}",
+                                            "Key": {
+                                                "DocumentId": {
+                                                    "S": "{% $documentId %}"
+                                                }
+                                            },
+                                            "UpdateExpression": "SET TextExtractionStatus = :textExtractionStatusValue",
+                                            "ExpressionAttributeValues": {
+                                                ":textExtractionStatusValue": {
+                                                    "S": "{% $transcriptionJobStatus %}"
+                                                }
+                                            }
+                                        },
+                                        "Next": "Transcribe - Transcription Complete?"
+                                    },
+                                    "Transcribe - Transcription Complete?": {
+                                        "Type": "Choice",
+                                        "Choices": [
+                                            {
+                                                "Condition": "{% $transcriptionJobStatus = 'COMPLETED' %}",
+                                                "Next": "Transcribe - Read Result",
+                                                "Comment": "COMPLETED"
+                                            },
+                                            {
+                                                "Condition": "{% $transcriptionJobStatus = 'FAILED' %}",
+                                                "Next": "Transcribe - Fail",
+                                                "Comment": "FAILED"
+                                            }
+                                        ],
+                                        "Default": "Transcribe - Wait"
+                                    },
+                                    "Transcribe - Fail": {
+                                        "Type": "Fail",
+                                        "Error": "TranscriptionJobFailed"
+                                    },
+                                    "Transcribe - Read Result": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::lambda:invoke",
+                                        "Arguments": {
+                                            "FunctionName": "${lambdaReadTranscribe}",
+                                            "Payload": {
+                                                "bucket": "{% $bucket %}",
+                                                "keyIn": "{% $keyTranscribeResult %}",
+                                                "keyOut": "{% $keyPreKb %}"
+                                            }
+                                        },
+                                        "Retry": [
+                                            {
+                                                "ErrorEquals": [
+                                                    "Lambda.ServiceException",
+                                                    "Lambda.AWSLambdaException",
+                                                    "Lambda.SdkClientException",
+                                                    "Lambda.TooManyRequestsException"
+                                                ],
+                                                "IntervalSeconds": 1,
+                                                "MaxAttempts": 3,
+                                                "BackoffRate": 2
+                                            }
+                                        ],
+                                        "End": true
+                                    },
+                                    "Transcribe - Wait": {
+                                        "Type": "Wait",
+                                        "Seconds": 30,
+                                        "Next": "Transcribe - Check Job Status"
+                                    }
                                 }
                             }
-                        },
-                        "Assign": {
-                            "documentMetadata": "{% $states.result.Item %}"
-                        },
-                        "Next": "Text Extraction Done?"
-                    },
-                    "Text Extraction Done?": {
-                        "Type": "Choice",
-                        "Choices": [
-                            {
-                                "Condition": "{% $documentMetadata.TextExtractionStatus.S = 'SUCCEEDED' %}",
-                                "Next": "Copy Text to KB"
-                            },
-                            {
-                                "Condition": "{% $documentMetadata.TextExtractionStatus.S = 'FAILED' %}",
-                                "Next": "Success"
-                            }
                         ],
-                        "Default": "Wait Extraction"
+                        "Next": "Copy to KB",
+                        "Assign": {
+                            "keyPreKb": "{% $join([$prefixProcessing, $documentId, $documentId], '/') & '.txt' %}",
+                            "keyKb": "{% $join([$prefixDataSource, $documentId], '/') & '.txt' %}",
+                            "metadataExtension": ".txt"
+                        }
                     },
-                    "Wait Extraction": {
-                        "Type": "Wait",
-                        "Seconds": 30,
-                        "Next": "Get Extraction Status"
-                    },
+
                     "Update Status - Extension not supported": {
                         "Type": "Task",
                         "Resource": "arn:aws:states:::dynamodb:updateItem",
@@ -193,36 +463,17 @@
                                 }
                             }
                         },
-                        "Next": "Success"
+                        "Next": "Unlock Record"
                     },
-                    "Update Status: Filename not supported": {
-                        "Type": "Task",
-                        "Resource": "arn:aws:states:::dynamodb:updateItem",
-                        "Arguments": {
-                            "TableName": "${tableDocumentProcessingState}",
-                            "Key": {
-                                "DocumentId": {
-                                    "S": "{% $documentId %}"
-                                }
-                            },
-                            "UpdateExpression": "SET DocumentStatus = :newDocStatus",
-                            "ExpressionAttributeValues": {
-                                ":newDocStatus": {
-                                    "S": "FAILED"
-                                }
-                            }
-                        },
-                        "Next": "Success"
-                    },
-                    "Copy Text to KB": {
+                    "Copy to KB": {
                         "Type": "Task",
                         "Resource": "arn:aws:states:::aws-sdk:s3:copyObject",
                         "Arguments": {
+                            "CopySource": "{% $join([$bucket, $keyPreKb], '/') %}",
                             "Bucket": "{% $bucket %}",
-                            "CopySource": "{% $join([$bucket, $prefixExtractedText, 'txt', $documentId, $documentId], '/') & '.txt' %}",
-                            "Key": "{% $join([$prefixDataSource, $documentId], '/') & '.txt' %}"
+                            "Key": "{% $keyKb %}"
                         },
-                        "Next": "Create Metadata File - Text Extension",
+                        "Next": "Create Metadata File",
                         "Retry": [
                             {
                                 "ErrorEquals": ["States.ALL"],
@@ -232,22 +483,6 @@
                                 "MaxAttempts": 100
                             }
                         ]
-                    },
-                    "Copy File to KB": {
-                        "Type": "Task",
-                        "Resource": "arn:aws:states:::aws-sdk:s3:copyObject",
-                        "Arguments": {
-                            "Bucket": "{% $bucket %}",
-                            "CopySource": "{% $join([$bucket, $key], '/') %}",
-                            "Key": "{% $join([$prefixDataSource, $documentId], '/') & $documentExtension %}"
-                        },
-                        "Catch": [
-                            {
-                                "ErrorEquals": ["States.ALL"],
-                                "Next": "Update Status: Filename not supported"
-                            }
-                        ],
-                        "Next": "Update Text Extraction Status"
                     },
                     "Update Text Extraction Status": {
                         "Type": "Task",
@@ -266,7 +501,12 @@
                                 }
                             }
                         },
-                        "Next": "Create Metadata File"
+                        "Assign": {
+                            "keyPreKb": "{% $keyStaging %}",
+                            "keyKb": "{% $join([$prefixDataSource, $documentId], '/') & $documentExtension %}",
+                            "metadataExtension": "{% $documentExtension %}"
+                        },
+                        "Next": "Copy to KB"
                     },
                     "Create Metadata File": {
                         "Type": "Task",
@@ -277,34 +517,7 @@
                                 "bucket": "{% $bucket %}",
                                 "key": "{% $key %}",
                                 "documentId": "{% $documentId %}",
-                                "extension": "{% $documentExtension %}"
-                            }
-                        },
-                        "Retry": [
-                            {
-                                "ErrorEquals": [
-                                    "Lambda.ServiceException",
-                                    "Lambda.AWSLambdaException",
-                                    "Lambda.SdkClientException",
-                                    "Lambda.TooManyRequestsException"
-                                ],
-                                "IntervalSeconds": 1,
-                                "MaxAttempts": 3,
-                                "BackoffRate": 2
-                            }
-                        ],
-                        "Next": "Update Status: Succeeded"
-                    },
-                    "Create Metadata File - Text Extension": {
-                        "Type": "Task",
-                        "Resource": "arn:aws:states:::lambda:invoke",
-                        "Arguments": {
-                            "FunctionName": "${lambdaCreateMetadataFile}",
-                            "Payload": {
-                                "bucket": "{% $bucket %}",
-                                "key": "{% $key %}",
-                                "documentId": "{% $documentId %}",
-                                "extension": ".txt"
+                                "extension": "{% $metadataExtension %}"
                             }
                         },
                         "Retry": [
@@ -339,28 +552,41 @@
                                 }
                             }
                         },
+                        "Next": "Unlock Record"
+                    },
+                    "Unlock Record": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            },
+                            "UpdateExpression": "REMOVE LockedBy"
+                        },
                         "Next": "Success"
                     },
-                    "Wait": {
-                        "Type": "Wait",
-                        "Seconds": 60,
-                        "Next": "Get Metadata"
+                    "Delete Record": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:deleteItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            }
+                        },
+                        "Next": "Success"
                     },
                     "Success": {
                         "Type": "Succeed"
                     }
-                },
-                "ProcessorConfig": {
-                    "Mode": "INLINE"
                 }
             },
-            "ItemSelector": {
-                "Bucket": "{% $states.context.Map.Item.Value.Bucket %}",
-                "Key": "{% $states.context.Map.Item.Value.Key %}"
-            }
-        },
-        "Finish": {
-            "Type": "Succeed"
+            "End":true
         }
     }
 }
