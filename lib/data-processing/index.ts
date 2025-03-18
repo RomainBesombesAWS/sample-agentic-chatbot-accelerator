@@ -142,7 +142,6 @@ export class DataProcessing extends Construct {
         // this.stateMachine.grantExecution(funcStartPipeline);
         this.stateMachine.addToRolePolicy(
             new iam.PolicyStatement({
-                effect: iam.Effect.ALLOW,
                 actions: [
                     "transcribe:StartTranscriptionJob",
                     "transcribe:GetTranscriptionJob",
@@ -155,7 +154,6 @@ export class DataProcessing extends Construct {
 
         funcStartPipeline.addToRolePolicy(
             new iam.PolicyStatement({
-                effect: iam.Effect.ALLOW,
                 actions: ["states:StartExecution"],
                 resources: [this.stateMachine.stateMachineArn],
             })
