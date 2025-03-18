@@ -23,27 +23,6 @@ import { generatePrefix, createLambda, createQueue } from "../shared/utils";
 import { SfnSteps } from "./steps";
 import { NagSuppressions } from "cdk-nag";
 
-function processJoinOperations(obj: any): any {
-    if (Array.isArray(obj)) {
-        return obj.map((item: any) => processJoinOperations(item));
-    } else if (typeof obj === "object" && obj !== null) {
-        if (obj.hasOwnProperty("JOIN") && Array.isArray(obj.JOIN)) {
-            // Process any nested JOIN operations in the array first
-            const processedArray = obj.JOIN.map((item: any) => processJoinOperations(item));
-            // Concatenate the array elements
-            return processedArray.join("");
-        }
-
-        // Process all other objects recursively
-        const result: any = {};
-        for (const [key, value] of Object.entries(obj)) {
-            result[key] = processJoinOperations(value);
-        }
-        return result;
-    }
-    return obj;
-}
-
 /**
  * Properties for the DataProcessing construct
  * @interface DataProcessingProps
@@ -239,14 +218,11 @@ export class DataProcessing extends Construct {
                 removalPolicy: cdk.RemovalPolicy.DESTROY,
             }
         );
-        const definitionJson = JSON.parse(
-            fs.readFileSync(path.join(__dirname, `./state-machines/${definitionId}.json`), "utf8")
-        );
-
-        const processedJson = processJoinOperations(definitionJson);
 
         return new sfn.StateMachine(this, `${prefix}-${name}-StateMachine`, {
-            definitionBody: sfn.DefinitionBody.fromString(JSON.stringify(processedJson)),
+            definitionBody: sfn.DefinitionBody.fromFile(
+                path.join(__dirname, `./state-machines/${definitionId}.json`)
+            ),
             definitionSubstitutions: substitutions,
             stateMachineName: `${prefix}-${name}`,
             logs: {

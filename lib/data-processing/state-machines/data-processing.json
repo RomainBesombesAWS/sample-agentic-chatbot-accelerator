@@ -43,18 +43,11 @@
                                     "S": "{% $documentId %}"
                                 }
                             },
-                            "UpdateExpression": {
-                                "JOIN": ["SET", " S3RequestTimestamp = :s3RequestTimestampValue"]
-                            },
+                            "UpdateExpression": "SET S3RequestTimestamp = :s3RequestTimestampValue",
                             "ExpressionAttributeValues": {
                                 ":s3RequestTimestampValue": { "S": "{% $s3RequestTimestamp %}" }
                             },
-                            "ConditionExpression": {
-                                "JOIN": [
-                                    " (attribute_not_exists(S3RequestTimestamp) OR ",
-                                    "S3RequestTimestamp <= :s3RequestTimestampValue)"
-                                ]
-                            }
+                            "ConditionExpression": "(attribute_not_exists(S3RequestTimestamp) OR S3RequestTimestamp <= :s3RequestTimestampValue)"
                         },
                         "Catch": [
                             {
@@ -74,20 +67,7 @@
                                     "S": "{% $documentId %}"
                                 }
                             },
-                            "UpdateExpression": {
-                                "JOIN": [
-                                    "SET",
-                                    " ExecutionId = :executionIdValue,",
-                                    " BucketName = :bucketNameValue,",
-                                    " ObjectName = :objectNameValue,",
-                                    " DocumentStatus = :documentStatusValue,",
-                                    " ProcessingStartedOn = :processedOnValue,",
-                                    " DocumentType = :documentTypeValue,",
-                                    " Extension = :extensionValue,",
-                                    " LockedBy = :executionIdValue,",
-                                    " TextExtractionStatus= :textExtractionStatusValue"
-                                ]
-                            },
+                            "UpdateExpression": "SET ExecutionId = :executionIdValue, BucketName = :bucketNameValue, ObjectName = :objectNameValue, DocumentStatus = :documentStatusValue, ProcessingStartedOn = :processedOnValue, DocumentType = :documentTypeValue, Extension = :extensionValue, LockedBy = :executionIdValue, TextExtractionStatus= :textExtractionStatusValue",
                             "ExpressionAttributeValues": {
                                 ":executionIdValue": { "S": "{% $executionId %}" },
                                 ":bucketNameValue": { "S": "{% $bucket %}" },
@@ -586,7 +566,7 @@
                     }
                 }
             },
-            "End":true
+            "End": true
         }
     }
 }
