@@ -4,15 +4,9 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
 
-import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
-import * as events from "aws-cdk-lib/aws-events";
-import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
-import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as s3 from "aws-cdk-lib/aws-s3";
-import * as sqs from "aws-cdk-lib/aws-sqs";
-import * as targets from "aws-cdk-lib/aws-events-targets";
 
 import { Construct } from "constructs";
 import { generatePrefix, createLambda, createQueue } from "../shared/utils";
