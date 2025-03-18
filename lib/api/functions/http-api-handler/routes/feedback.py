@@ -14,10 +14,6 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from botocore.exceptions import ClientError
 from genai_core.api_helper.auth import fetch_user_id
-from genai_core.bedrock.types import (
-    KnowledgeBaseInferenceConfiguration,
-    AgentInferenceConfiguration,
-)
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
