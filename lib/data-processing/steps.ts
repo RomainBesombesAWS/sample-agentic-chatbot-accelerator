@@ -9,7 +9,7 @@ import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as s3 from "aws-cdk-lib/aws-s3";
 
 import { Construct } from "constructs";
-import { generatePrefix, createLambda, createQueue } from "../shared/utils";
+import { generatePrefix, createLambda } from "../shared/utils";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
 import { NagSuppressions } from "cdk-nag";
@@ -56,6 +56,7 @@ export class SfnSteps extends Construct {
             memorySize: 128,
             shared: props.shared,
             envs: {
+                ...props.shared.defaultEnvironmentVariables,
                 TABLE_NAME: props.documentTable.tableName,
                 DATA_SOURCE_PREFIX: props.config.dataProcessing.dataSourcePrefix,
             },
@@ -74,7 +75,9 @@ export class SfnSteps extends Construct {
             memorySize: 256,
             shared: props.shared,
             dir: __dirname,
-            envs: {},
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
         });
         props.dataBucket.grantReadWrite(this.funcReadTranscribe);
 
