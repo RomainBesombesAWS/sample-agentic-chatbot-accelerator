@@ -104,7 +104,7 @@ export class VectorKnowledgeBase extends Construct {
         });
 
         // TODO - evaluate whether it is relevant to add advanced parsing Strategy as deployment option
-        // const parsingStrategy = bedrock.ParsingStategy.foundationModel({
+        // const parsingStrategy = bedrock.ParsingStrategy.foundationModel({
         //     parsingModel: bedrock.BedrockFoundationModel.ANTHROPIC_CLAUDE_HAIKU_V1_0,
         // });
 
@@ -161,7 +161,8 @@ export class VectorKnowledgeBase extends Construct {
         });
 
         // Create EventBridge rule
-        const s3InputEventRule = new events.Rule(this, "S3DataSourceRule", {
+        const s3InputEventRule = new events.Rule(this, "s3DataSource", {
+            ruleName: `${prefix}-s3DataSource`,
             eventPattern: {
                 source: ["aws.s3"],
                 detailType: ["Object Created", "Object Deleted"],

@@ -64,7 +64,8 @@ export class DataProcessing extends Construct {
         this.documentTable = this.createDocumentTable(prefix, removalCondition);
 
         // S3 event trigger
-        const s3InputEventRule = new events.Rule(this, `${prefix}-s3-event-rule`, {
+        const s3InputEventRule = new events.Rule(this, `${prefix}-s3DataProcessing`, {
+            ruleName: `${prefix}-s3DataProcessing`,
             eventPattern: {
                 source: ["aws.s3"],
                 detailType: ["Object Created", "Object Deleted"],
