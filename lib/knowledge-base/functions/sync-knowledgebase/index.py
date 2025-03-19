@@ -85,11 +85,37 @@ def process_request(
         )
 
         ingestion_job_id = response["ingestionJob"]["ingestionJobId"]
-        logger.info(f"Ingestion job started. Job ID: {ingestion_job_id}")
+        ingestion_job_start_time = response["ingestionJob"]["startedAt"].strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        logger.info(
+            f"Ingestion job started at {ingestion_job_start_time}. Job ID: {ingestion_job_id}"
+        )
 
     except Exception as e:
         logger.error(f"Failed to start ingestion job for key {key}: {str(e)}")
         raise
+
+    # update S3RequestTimestamp with the ingestion job start time
+    try:
+        KNOWLEDGEBASE_TABLE.update_item(
+            Key={
+                "KnowledgeBaseId": knowledgeBaseId,
+                "DataSourceId": dataSourceId,
+            },
+            UpdateExpression="SET S3RequestTimestamp = :s3RequestTimestampValue",
+            ExpressionAttributeValues={  # Fixed: was ExpressionAttributeNames
+                ":s3RequestTimestampValue": ingestion_job_start_time
+            },
+            ConditionExpression="(attribute_not_exists(S3RequestTimestamp) OR  S3RequestTimestamp <= :s3RequestTimestampValue)",
+        )
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            logger.info(f"Expired request for document: {key}")
+            return
+        else:
+            logger.error(f"DynamoDB error for message {key}: {str(e)}")
+            return  # no need to trigger an error on this
 
 
 class InputModel(BaseModel):
