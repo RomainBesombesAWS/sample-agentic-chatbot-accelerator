@@ -121,6 +121,8 @@ export interface KnowledgeBaseParameters {
         modelId: string;
         vectorDimension: number;
     };
+
+    dataProcessings: Set<string>;
 }
 
 export enum ActionGroupName {
@@ -133,19 +135,22 @@ export interface AgentParameters {
     orchestratingModelId: string;
 }
 
+export interface DataProcessingParameters {
+    inputPrefix: string;
+    dataSourcePrefix: string;
+    processingPrefix: string;
+    stagingMidfix: string;
+    transcribeMidfix: string;
+    languageCode: string;
+}
+
 /**
  * Configuration interface for the CDK deployment
  *
  * @property prefix - Prefix string used for naming resources
  * @property enableGeoRestrictions - Flag to enable geographic restrictions
  * @property allowedGeoRegions - List of allowed geographic regions
- * @property dataProcessing - Configuration for data processing
- *   - inputPrefix: Prefix for input data
- *   - dataSourcePrefix: Prefix for data source
- *   - processingPrefix: Prefix for processing
- *   - stagingMidfix: Midfix for staging
- *   - transcribeMidfix: Midfix for transcribe
- *   - languageCode: Language code for processing
+ * @property dataProcessingParameters - Configuration for data processing
  * @property guardrailParameters - Optional map of guardrail parameters by key
  * @property knowledgeBaseParameters - Map of knowledge base parameters by key
  * @property agentParameters - Map of agent parameters by key
@@ -170,13 +175,8 @@ export interface SystemConfig {
 
     allowedGeoRegions: string[];
 
-    dataProcessing: {
-        inputPrefix: string;
-        dataSourcePrefix: string;
-        processingPrefix: string;
-        stagingMidfix: string;
-        transcribeMidfix: string;
-        languageCode: string;
+    dataProcessingParameters: {
+        [key: string]: DataProcessingParameters;
     };
 
     guardrailParameters?: {

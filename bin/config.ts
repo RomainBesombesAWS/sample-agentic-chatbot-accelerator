@@ -14,13 +14,15 @@ export function getConfig(): SystemConfig {
         prefix: "dev",
         enableGeoRestrictions: false,
         allowedGeoRegions: [],
-        dataProcessing: {
-            inputPrefix: "inputs",
-            dataSourcePrefix: "knowledge-base-data-source",
-            processingPrefix: "processing",
-            stagingMidfix: "input",
-            transcribeMidfix: "transcribe",
-            languageCode: "en-US",
+        dataProcessingParameters: {
+            default: {
+                inputPrefix: "inputs",
+                dataSourcePrefix: "knowledge-base-data-source",
+                processingPrefix: "processing",
+                stagingMidfix: "input",
+                transcribeMidfix: "transcribe",
+                languageCode: "en-US",
+            },
         },
 
         guardrailParameters: {
@@ -45,20 +47,7 @@ export function getConfig(): SystemConfig {
                     modelId: "amazon.titan-embed-text-v2:0",
                     vectorDimension: 1024,
                 },
-            },
-            semantic: {
-                chunkingStrategy: {
-                    type: ChunkingStrategyType.SEMANTIC,
-                    semanticChunkingProps: {
-                        bufferSize: 0,
-                        breakpointPercentileThreshold: 95,
-                        maxTokens: 1000,
-                    },
-                },
-                embeddingModel: {
-                    modelId: "amazon.titan-embed-text-v2:0",
-                    vectorDimension: 1024,
-                },
+                dataProcessings: new Set(["default"]),
             },
         },
 
@@ -66,11 +55,6 @@ export function getConfig(): SystemConfig {
             default: {
                 actionGroups: [ActionGroupName.DATETIME],
                 knowledgeBases: ["default"],
-                orchestratingModelId: "anthropic.claude-3-haiku-20240307-v1:0",
-            },
-            semantic: {
-                actionGroups: [ActionGroupName.DATETIME],
-                knowledgeBases: ["semantic"],
                 orchestratingModelId: "anthropic.claude-3-haiku-20240307-v1:0",
             },
         },

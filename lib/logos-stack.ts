@@ -47,19 +47,14 @@ export class LogosStack extends cdk.Stack {
 
         const shared = new Shared(this, "Shared", lambdaArchitecture);
 
-        const pipeline = new DataProcessing(this, "DataProcessingPipeline", {
-            shared: shared,
-            config: props.config,
-        });
-
-        const guardrails: { [key: string]: Guardrail } = Object.fromEntries(
-            Object.entries(props.config.guardrailParameters ?? {}).map(([_name, _config]) => [
+        const pipelines: { [key: string]: DataProcessing } = Object.fromEntries(
+            Object.entries(props.config.dataProcessingParameters ?? {}).map(([_name, _config]) => [
                 _name,
-                new Guardrail(this, `Guardrail-${_name}`, {
+                new DataProcessing(this, `DataProcessingPipeline-${_name}`, {
                     name: _name,
-                    shared,
+                    shared: shared,
                     config: props.config,
-                    guardrailParameters: _config,
+                    dataProcessing: _config,
                 }),
             ])
         );
@@ -71,8 +66,13 @@ export class LogosStack extends cdk.Stack {
                     name: _name,
                     knowledgeBaseParameters: _config,
                     config: props.config,
-                    dataSourceBucket: pipeline.dataBucket,
-                    dataSourcePrefix: props.config.dataProcessing.dataSourcePrefix,
+                    dataSourceBucket: DataProcessing._dataBucket,
+                    dataSourcePrefixes: Object.fromEntries(
+                        [..._config.dataProcessings].map((x) => [
+                            x,
+                            props.config.dataProcessingParameters[x].dataSourcePrefix,
+                        ])
+                    ),
                     shared: shared,
                 }),
             ])
@@ -101,6 +101,18 @@ export class LogosStack extends cdk.Stack {
             ])
         );
 
+        const guardrails: { [key: string]: Guardrail } = Object.fromEntries(
+            Object.entries(props.config.guardrailParameters ?? {}).map(([_name, _config]) => [
+                _name,
+                new Guardrail(this, `Guardrail-${_name}`, {
+                    name: _name,
+                    shared,
+                    config: props.config,
+                    guardrailParameters: _config,
+                }),
+            ])
+        );
+
         const inferenceConfigTable = new InferenceConfiguration(this, "InferenceConfigsTable", {
             config: props.config,
             knowledgeBases: knowledgeBases,
@@ -114,7 +126,7 @@ export class LogosStack extends cdk.Stack {
             shared,
             config: props.config,
             userPool: auth.userPool,
-            dataBucket: pipeline.dataBucket,
+            dataBucket: DataProcessing._dataBucket,
             configTable: inferenceConfigTable,
         });
 

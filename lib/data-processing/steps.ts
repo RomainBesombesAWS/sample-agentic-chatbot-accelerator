@@ -18,13 +18,13 @@ import { NagSuppressions } from "cdk-nag";
  * Properties for the SfnSteps construct
  * @interface SfnStepsProps
  * @property {Shared} shared - Shared resources and configurations
- * @property {SystemConfig} config - CDK configuration parameters and settings
+ * @property {prefix} prefix - Resource name prefix
  * @property {s3.Bucket} dataBucket - S3 bucket for storing data files
  * @property {dynamodb.Table} documentTable - DynamoDB table for document metadata
  */
 interface SfnStepsProps {
     shared: Shared;
-    config: SystemConfig;
+    prefix: string;
     dataBucket: s3.Bucket;
     documentTable: dynamodb.Table;
 }
@@ -46,7 +46,7 @@ export class SfnSteps extends Construct {
     constructor(scope: Construct, id: string, props: SfnStepsProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this, props.prefix);
 
         this.funcCreateMetadataFile = createLambda(this, {
             name: `${prefix}-dataProcessing-createMetadataFile`,

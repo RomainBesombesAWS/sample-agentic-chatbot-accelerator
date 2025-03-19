@@ -35,7 +35,7 @@ const VALID_DIMENSIONS = [256, 512, 1024];
  * @property {KnowledgeBaseParameters} knowledgeBaseParameters - Parameters for configuring the knowledge base including embedding model and chunking strategy
  * @property {SystemConfig} config - CDK System configuration that contains settings for the knowledge base
  * @property {s3.Bucket} dataSourceBucket - S3 bucket containing the source data to be ingested
- * @property {string} dataSourcePrefix - Prefix path within the S3 bucket where source data is located
+ * @property {string[]} dataSourcePrefixes - Prefix path within the S3 bucket where source data is located
  * @property {Shared} shared - Shared resources and configurations used across the stack
  */
 interface VectorKnowledgeBaseProps {
@@ -43,7 +43,7 @@ interface VectorKnowledgeBaseProps {
     knowledgeBaseParameters: KnowledgeBaseParameters;
     config: SystemConfig;
     dataSourceBucket: s3.Bucket;
-    dataSourcePrefix: string;
+    dataSourcePrefixes: { [key: string]: string };
     shared: Shared;
 }
 
@@ -59,12 +59,12 @@ export class VectorKnowledgeBase extends Construct {
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(scope, props.config.prefix);
 
         // static components
-        const kbInventoryTable = VectorKnowledgeBase.getOrCreateTable(this, prefix);
+        const kbInventoryTable = VectorKnowledgeBase.getOrCreateTable(scope, prefix);
         const [queueSyncPipeline, funcStartSync] = VectorKnowledgeBase.getOrCreateSyncQueue(
-            this,
+            scope,
             props.shared,
             prefix,
             kbInventoryTable
@@ -165,40 +165,42 @@ export class VectorKnowledgeBase extends Construct {
             );
         }
 
-        // KB Create data source
-        const dataSource = new bedrock.S3DataSource(this, `${props.name}-dataSource`, {
-            dataSourceName: `${prefix}-${props.name}-dataSource`,
-            bucket: props.dataSourceBucket,
-            knowledgeBase: this.knowledgeBase,
-            description: "Default S3 Data Source that the Logos stack creates at deployment.",
-            inclusionPrefixes: [props.dataSourcePrefix],
-            chunkingStrategy: chunkingStrategy,
-        });
+        Object.entries(props.dataSourcePrefixes).forEach(([key, inclusionPrefix]) => {
+            // KB Create data source
+            const dataSource = new bedrock.S3DataSource(this, `${props.name}-${key}-dataSource`, {
+                dataSourceName: `${prefix}-${props.name}-${key}-dataSource`,
+                bucket: props.dataSourceBucket,
+                knowledgeBase: this.knowledgeBase,
+                description: "Default S3 Data Source that the Logos stack creates at deployment.",
+                inclusionPrefixes: [inclusionPrefix],
+                chunkingStrategy: chunkingStrategy,
+            });
 
-        // Create EventBridge rule
-        const s3InputEventRule = new events.Rule(this, `${props.name}-s3DataSource`, {
-            ruleName: `${prefix}-${props.name}-s3DataSource`,
-            eventPattern: {
-                source: ["aws.s3"],
-                detailType: ["Object Created", "Object Deleted"],
-                detail: {
-                    bucket: { name: [props.dataSourceBucket.bucketName] },
-                    object: { key: [{ prefix: `${props.dataSourcePrefix}/` }] },
+            // Create EventBridge rule
+            const s3InputEventRule = new events.Rule(this, `${props.name}-${key}-s3DataSource`, {
+                ruleName: `${prefix}-${props.name}-${key}-s3DataSource`,
+                eventPattern: {
+                    source: ["aws.s3"],
+                    detailType: ["Object Created", "Object Deleted"],
+                    detail: {
+                        bucket: { name: [props.dataSourceBucket.bucketName] },
+                        object: { key: [{ prefix: `${inclusionPrefix}/` }] },
+                    },
                 },
-            },
-        });
+            });
 
-        s3InputEventRule.addTarget(
-            new targets.SqsQueue(queueSyncPipeline, {
-                message: events.RuleTargetInput.fromObject({
-                    bucket: events.EventField.fromPath("$.detail.bucket.name"),
-                    key: events.EventField.fromPath("$.detail.object.key"),
-                    s3RequestTimestamp: events.EventField.fromPath("$.time"),
-                    knowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
-                    dataSourceId: dataSource.dataSourceId,
-                }),
-            })
-        );
+            s3InputEventRule.addTarget(
+                new targets.SqsQueue(queueSyncPipeline, {
+                    message: events.RuleTargetInput.fromObject({
+                        bucket: events.EventField.fromPath("$.detail.bucket.name"),
+                        key: events.EventField.fromPath("$.detail.object.key"),
+                        s3RequestTimestamp: events.EventField.fromPath("$.time"),
+                        knowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
+                        dataSourceId: dataSource.dataSourceId,
+                    }),
+                })
+            );
+        });
 
         // Grant Bedrock permissions
         funcStartSync.addToRolePolicy(
