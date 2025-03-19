@@ -91,13 +91,6 @@ export class DataProcessing extends Construct {
                 lambdaReadTranscribe: steps.funcReadTranscribe.functionArn,
                 tableDocumentProcessingState: this.documentTable.tableArn,
                 lambdaCreateMetadataFile: steps.funcCreateMetadataFile.functionArn,
-                prefixDataSource: props.config.dataProcessing.dataSourcePrefix,
-                prefixProcessing: props.config.dataProcessing.processingPrefix,
-                midfixStaging: props.config.dataProcessing.stagingMidfix,
-                midfixTranscribe: props.config.dataProcessing.transcribeMidfix,
-                transcribeJobPrefix: stack.stackName.toLowerCase().replace(/[^a-z0-9._-]+/g, "-"),
-                stackName: stack.stackName,
-                languageCode: props.config.dataProcessing.languageCode,
             },
             "data-processing"
         );
@@ -113,7 +106,6 @@ export class DataProcessing extends Construct {
             dir: __dirname,
             envs: {
                 STATE_MACHINE_ARN: this.stateMachine.stateMachineArn,
-                PREFIX_INPUT: props.config.dataProcessing.inputPrefix,
             },
         });
         const queueStartPipeline = createQueue(this, {
@@ -131,7 +123,22 @@ export class DataProcessing extends Construct {
 
         s3InputEventRule.addTarget(
             new targets.SqsQueue(queueStartPipeline, {
-                message: events.RuleTargetInput.fromEventPath("$"),
+                message: events.RuleTargetInput.fromObject({
+                    bucket: events.EventField.fromPath("$.detail.bucket.name"),
+                    key: events.EventField.fromPath("$.detail.object.key"),
+                    s3RequestTimestamp: events.EventField.fromPath("$.time"),
+
+                    prefixInput: props.config.dataProcessing.inputPrefix,
+                    prefixDataSource: props.config.dataProcessing.dataSourcePrefix,
+                    prefixProcessing: props.config.dataProcessing.processingPrefix,
+                    midfixStaging: props.config.dataProcessing.stagingMidfix,
+                    midfixTranscribe: props.config.dataProcessing.transcribeMidfix,
+                    transcribeJobPrefix: stack.stackName
+                        .toLowerCase()
+                        .replace(/[^a-z0-9._-]+/g, "-"),
+                    stackName: stack.stackName,
+                    languageCode: props.config.dataProcessing.languageCode,
+                }),
             })
         );
 

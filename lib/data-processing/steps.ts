@@ -58,7 +58,6 @@ export class SfnSteps extends Construct {
             envs: {
                 ...props.shared.defaultEnvironmentVariables,
                 TABLE_NAME: props.documentTable.tableName,
-                DATA_SOURCE_PREFIX: props.config.dataProcessing.dataSourcePrefix,
             },
             dir: __dirname,
             createQueue: true,

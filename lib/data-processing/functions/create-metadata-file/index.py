@@ -18,7 +18,6 @@ from genai_core.exceptions import LogosException
 
 # ------------------------- Environment Variables ------------------------ #
 TABLE_NAME = os.environ.get("TABLE_NAME", "todo")
-DATA_SOURCE_PREFIX = os.environ.get("DATA_SOURCE_PREFIX", "todo")
 # ------------------------------------------------------------------------ #
 
 # ------------------------- Lambda Powertools ------------------------ #
@@ -39,12 +38,14 @@ class InputModel(BaseModel):
         key (str): S3 key of the document
         documentId (str): Unique identifier for the document
         extension (str): File extension of the document
+        prefixDataSource (str): KnowledgeBase DataSource prefix
     """
 
     bucket: str
     key: str
     documentId: str
     extension: str
+    prefixDataSource: str
 
 
 class OutputModel(BaseModel):
@@ -101,7 +102,7 @@ def handler(event: InputModel, _) -> Mapping:
             f"Metadata associated with {event.documentId}: {json.dumps(doc_metadata, default=str)}"
         )
 
-    indexed_key = f"{DATA_SOURCE_PREFIX}/{event.documentId}{event.extension}"
+    indexed_key = f"{event.prefixDataSource}/{event.documentId}{event.extension}"
     logger.info(f"Indexed key {indexed_key}")
     metadata_file_content = {
         "metadataAttributes": {

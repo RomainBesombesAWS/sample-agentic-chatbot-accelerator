@@ -12,8 +12,9 @@ from datetime import datetime, timezone
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
+from aws_lambda_powertools.utilities.parser import BaseModel, parse
+from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 from aws_lambda_powertools.utilities.data_classes import (
-    S3EventBridgeNotificationEvent,
     event_source,
     SQSEvent,
 )
@@ -36,7 +37,6 @@ SFN_CLIENT = boto3.client("stepfunctions")
 
 # ------------------------- Environment Variables ------------------------ #
 STATE_MACHINE_ARN = os.environ.get("STATE_MACHINE_ARN", "my-state-machine")
-PREFIX_INPUT = os.environ.get("PREFIX_INPUT", "todo")
 # ------------------------------------------------------------------------ #
 
 # ------------------------- Global Variables ------------------------ #
@@ -53,7 +53,7 @@ DOCUMENT_TYPE_MAPPING = {
 
 
 class OutputModel(BaseModel):
-    """Output model for the Lambda function that add a record to the data processing table.
+    """Output model for the Lambda function that add launches a state machine to process the request.
 
     Attributes:
         documentId (str): Unique identifier for the document
@@ -65,6 +65,15 @@ class OutputModel(BaseModel):
         key (str): document key
         processedOn (str): DateTime of request processing start
 
+        prefixInput (str): S3 document input prefix
+        prefixDataSource (str): S3 prefix for the knowledge base data source,
+        prefixProcessing (str): S3 prefix for the processing steps,
+        midfixStaging (str): S3 midfix for staging documents for processing,
+        midfixTranscribe (str): S3 midfix for transcribe step,
+        transcribeJobPrefix (str): Transcribe job prefix,
+        stackName (str): Stack name,
+        languageCode (str): Language code (e.g. for transcribe),
+
     """
 
     documentId: str
@@ -75,6 +84,15 @@ class OutputModel(BaseModel):
     bucket: str
     key: str
     processedOn: str
+
+    prefixInput: str
+    prefixDataSource: str
+    prefixProcessing: str
+    midfixStaging: str
+    midfixTranscribe: str
+    transcribeJobPrefix: str
+    stackName: str
+    languageCode: str
 
 
 @tracer.capture_method
@@ -89,27 +107,60 @@ def extract_object_name(object_key, prefix):
         )
 
 
+class InputModel(BaseModel):
+    """Input model for the Lambda function that add launches a state machine to process the request.
+
+    Attributes:
+        bucket (str): Name of the S3 bucket containing the document
+        key (str): S3 object key
+        s3RequestTimestamp (str): S3 request timestamp
+
+        prefixInput (str): S3 document input prefix
+        prefixDataSource (str): S3 prefix for the knowledge base data source,
+        prefixProcessing (str): S3 prefix for the processing steps,
+        midfixStaging (str): S3 midfix for staging documents for processing,
+        midfixTranscribe (str): S3 midfix for transcribe step,
+        transcribeJobPrefix (str): Transcribe job prefix,
+        stackName (str): Stack name,
+        languageCode (str): Language code (e.g. for transcribe),
+    """
+
+    bucket: str
+    key: str
+    s3RequestTimestamp: str
+    prefixInput: str
+    prefixDataSource: str
+    prefixProcessing: str
+    midfixStaging: str
+    midfixTranscribe: str
+    transcribeJobPrefix: str
+    stackName: str
+    languageCode: str
+
+
 @tracer.capture_method
-def extract_doc_location(record: S3EventBridgeNotificationEvent) -> OutputModel:
+def process_record(record: SQSRecord) -> OutputModel:
     """Extract document location information from an S3 event record.
 
     Args:
-        record S3EventBridgeNotificationEvent: S3 event record information
+        record (SQSRecord): SQS message containing document information
 
     Returns:
         OutputModel: Dictionary containing record information
     """
-    logger.info(f"Bucket that contains the document: {record.detail.bucket.name}")
-    logger.info(f"Document key: {record.detail.object.key}")
 
-    extension = Path(record.detail.object.key).suffix
+    payload = parse(record.json_body, InputModel)
+    logger.info(payload)
+
+    logger.info(f"Bucket that contains the document: {payload.bucket}")
+    logger.info(f"Document key: {payload.key}")
+
+    extension = Path(payload.key).suffix
     document_type = DOCUMENT_TYPE_MAPPING.get(extension, "UNKNOWN")
     logger.info(f"Document type is {document_type}")
-    document_id = generate_doc_hash(
-        record.detail.object.key, len(PREFIX_INPUT.split("/"))
-    )
+    document_id = generate_doc_hash(payload.key, 0)
     logger.info(f"Document ID is {document_id}")
-    object_name = extract_object_name(record.detail.object.key, PREFIX_INPUT)
+    object_name = extract_object_name(payload.key, payload.prefixInput)
     logger.info(f"Object name is {object_name}")
 
     return OutputModel(
@@ -117,10 +168,18 @@ def extract_doc_location(record: S3EventBridgeNotificationEvent) -> OutputModel:
         documentType=document_type,
         documentExtension=extension,
         objectName=object_name,
-        s3RequestTimestamp=record.time,
-        key=record.detail.object.key,
-        bucket=record.detail.bucket.name,
+        s3RequestTimestamp=payload.s3RequestTimestamp,
+        key=payload.key,
+        bucket=payload.bucket,
         processedOn=str(datetime.now(timezone.utc)),
+        prefixInput=payload.prefixInput,
+        prefixDataSource=payload.prefixDataSource,
+        prefixProcessing=payload.prefixProcessing,
+        midfixStaging=payload.midfixStaging,
+        midfixTranscribe=payload.midfixTranscribe,
+        transcribeJobPrefix=payload.transcribeJobPrefix,
+        stackName=payload.stackName,
+        languageCode=payload.languageCode,
     )
 
 
@@ -143,11 +202,7 @@ def handler(event: SQSEvent, _: LambdaContext):
     messages = event.raw_event["Records"]
     logger.info(f"Messages received: {len(messages)}")
 
-    message_bodies = [json.loads(message["body"]) for message in messages]
-    documents = [
-        extract_doc_location(record=S3EventBridgeNotificationEvent(record))
-        for record in message_bodies
-    ]
+    documents = [process_record(record=SQSRecord(record)) for record in messages]
     documents = [
         doc for doc in documents if doc.key[-1] != "/"
     ]  # filter out folders objects

@@ -21,13 +21,13 @@
                             "bucket": "{% $states.input.bucket %}",
                             "key": "{% $states.input.key %}",
 
-                            "prefixProcessing": "${prefixProcessing}",
-                            "prefixDataSource": "${prefixDataSource}",
-                            "midfixStaging": "${midfixStaging}",
-                            "midfixTranscribe": "${midfixTranscribe}",
-                            "stackName": "${stackName}",
-                            "transcribeJobPrefix": "${transcribeJobPrefix}",
-                            "languageCode": "${languageCode}",
+                            "prefixProcessing": "{% $states.input.prefixProcessing %}",
+                            "prefixDataSource": "{% $states.input.prefixDataSource %}",
+                            "midfixStaging": "{% $states.input.midfixStaging %}",
+                            "midfixTranscribe": "{% $states.input.midfixTranscribe %}",
+                            "stackName": "{% $states.input.stackName %}",
+                            "transcribeJobPrefix": "{% $states.input.transcribeJobPrefix %}",
+                            "languageCode": "{% $states.input.languageCode %}",
 
                             "executionId": "{% $states.context.Execution.Name %}"
                         },
@@ -497,7 +497,9 @@
                                 "bucket": "{% $bucket %}",
                                 "key": "{% $key %}",
                                 "documentId": "{% $documentId %}",
-                                "extension": "{% $metadataExtension %}"
+                                "extension": "{% $metadataExtension %}",
+                                "prefixDataSource" : "{% $prefixDataSource %}"
+
                             }
                         },
                         "Retry": [
