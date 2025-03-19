@@ -13,6 +13,7 @@ import { UserInterface } from "./user-interface";
 import { generatePrefix } from "./shared/utils";
 import { DataProcessing } from "./data-processing";
 import { VectorKnowledgeBase } from "./knowledge-base";
+import { Guardrail } from "./guardrail";
 import { ActionGroups } from "./action-groups";
 import { Agent } from "./agent";
 import { InferenceConfiguration } from "./inference-configurations";
@@ -51,30 +52,61 @@ export class LogosStack extends cdk.Stack {
             config: props.config,
         });
 
-        const inferenceConfigTable = new InferenceConfiguration(this, "InferenceConfigsTable", {
-            config: props.config,
-        }).table;
+        const guardrails: { [key: string]: Guardrail } = Object.fromEntries(
+            Object.entries(props.config.guardrailParameters ?? {}).map(([_name, _config]) => [
+                _name,
+                new Guardrail(this, `Guardrail-${_name}`, {
+                    name: _name,
+                    shared,
+                    config: props.config,
+                    guardrailParameters: _config,
+                }),
+            ])
+        );
 
-        const knowledgeBase = new VectorKnowledgeBase(this, "KnowledgeBaseConstruct", {
-            config: props.config,
-            configTable: inferenceConfigTable,
-            dataSourceBucket: pipeline.dataBucket,
-            dataSourcePrefix: props.config.dataProcessing.dataSourcePrefix,
-            shared: shared,
-        });
+        const knowledgeBases: { [key: string]: VectorKnowledgeBase } = Object.fromEntries(
+            Object.entries(props.config.knowledgeBaseParameters ?? {}).map(([_name, _config]) => [
+                _name,
+                new VectorKnowledgeBase(this, `KnowledgeBase-${_name}`, {
+                    name: _name,
+                    knowledgeBaseParameters: _config,
+                    config: props.config,
+                    dataSourceBucket: pipeline.dataBucket,
+                    dataSourcePrefix: props.config.dataProcessing.dataSourcePrefix,
+                    shared: shared,
+                }),
+            ])
+        );
 
         const actionGroups = new ActionGroups(this, "ActionGroupsConstruct", {
             shared: shared,
             config: props.config,
         });
 
-        const agent = new Agent(this, "AgentConstruct", {
-            shared: shared,
+        const agents: { [key: string]: Agent } = Object.fromEntries(
+            Object.entries(props.config.agentParameters ?? {}).map(([_name, _config]) => [
+                _name,
+                new Agent(this, `Agent-${_name}`, {
+                    name: _name,
+                    config: props.config,
+                    knowledgeBases:
+                        _config.knowledgeBases?.map(
+                            (kbName) => knowledgeBases[kbName].knowledgeBase
+                        ) || [],
+                    actionGroups:
+                        _config.actionGroups?.map((agName) => actionGroups.actionGroups[agName]) ||
+                        [],
+                    orchestratingModelId: _config.orchestratingModelId,
+                }),
+            ])
+        );
+
+        const inferenceConfigTable = new InferenceConfiguration(this, "InferenceConfigsTable", {
             config: props.config,
-            configTable: inferenceConfigTable,
-            knowledgeBases: [knowledgeBase.knowledgeBase],
-            actionGroups: [actionGroups.agDateTime],
-        });
+            knowledgeBases: knowledgeBases,
+            agents: agents,
+            guardrails: guardrails,
+        }).table;
 
         const auth = new Authentication(this, "Authentication", props.config);
 
@@ -92,8 +124,10 @@ export class LogosStack extends cdk.Stack {
             sessionsTable: api.sessionsTable,
             byUserIdIndex: api.byUserIndex,
             messagesTopic: api.messagesTopic,
-            knowledgeBase: knowledgeBase.knowledgeBase,
-            agent: agent.agent,
+            knowledgeBases: Object.entries(knowledgeBases ?? {}).map(
+                ([_name, kb]) => kb.knowledgeBase
+            ),
+            agents: Object.entries(agents ?? {}).map(([_name, agent]) => agent.agent),
             api: api.graphqlApi,
         });
         api.messagesTopic.addSubscription(

@@ -3,7 +3,7 @@
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 */
-import { SystemConfig, ChunkingStrategyType } from "../lib/shared/types";
+import { SystemConfig, ChunkingStrategyType, ActionGroupName } from "../lib/shared/types";
 import { existsSync, readFileSync } from "fs";
 
 export function getConfig(): SystemConfig {
@@ -22,21 +22,59 @@ export function getConfig(): SystemConfig {
             transcribeMidfix: "transcribe",
             languageCode: "en-US",
         },
-        chunkingStrategy: {
-            type: ChunkingStrategyType.HIERARCHICAL,
-            hierarchicalChunkingProps: {
-                overlapTokens: 60,
-                maxParentTokenSize: 1500,
-                maxChildTokenSize: 300,
+
+        guardrailParameters: {
+            default: {
+                version: "default",
+                groundingThreshold: 0.7,
+                relevanceThreshold: 0.7,
             },
         },
-        embeddingModel: {
-            modelId: "amazon.titan-embed-text-v2:0",
-            vectorDimension: 1024,
+
+        knowledgeBaseParameters: {
+            default: {
+                chunkingStrategy: {
+                    type: ChunkingStrategyType.HIERARCHICAL,
+                    hierarchicalChunkingProps: {
+                        overlapTokens: 60,
+                        maxParentTokenSize: 1500,
+                        maxChildTokenSize: 300,
+                    },
+                },
+                embeddingModel: {
+                    modelId: "amazon.titan-embed-text-v2:0",
+                    vectorDimension: 1024,
+                },
+            },
+            semantic: {
+                chunkingStrategy: {
+                    type: ChunkingStrategyType.SEMANTIC,
+                    semanticChunkingProps: {
+                        bufferSize: 0,
+                        breakpointPercentileThreshold: 95,
+                        maxTokens: 1000,
+                    },
+                },
+                embeddingModel: {
+                    modelId: "amazon.titan-embed-text-v2:0",
+                    vectorDimension: 1024,
+                },
+            },
         },
-        orchestratingModel: {
-            modelId: "anthropic.claude-3-haiku-20240307-v1:0",
+
+        agentParameters: {
+            default: {
+                actionGroups: [ActionGroupName.DATETIME],
+                knowledgeBases: ["default"],
+                orchestratingModelId: "anthropic.claude-3-haiku-20240307-v1:0",
+            },
+            semantic: {
+                actionGroups: [ActionGroupName.DATETIME],
+                knowledgeBases: ["semantic"],
+                orchestratingModelId: "anthropic.claude-3-haiku-20240307-v1:0",
+            },
         },
+
         inferenceConfig: {
             knowledgeBaseId: "XXX", // to be replaced at construct time
             modelArn:
@@ -54,12 +92,6 @@ export function getConfig(): SystemConfig {
                 vectorSearchConfiguration: { numberOfResults: 10 },
             },
             name: "default",
-        },
-
-        guardrailParameters: {
-            version: "default",
-            groundingThreshold: 0.7,
-            relevanceThreshold: 0.7,
         },
 
         pollyDefaultParameters: {

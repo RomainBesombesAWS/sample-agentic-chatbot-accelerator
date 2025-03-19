@@ -5,15 +5,12 @@
 // -------------------------------------------------------------------------
 import * as cdk from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
-import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import { Construct } from "constructs";
 import { NagSuppressions } from "cdk-nag";
-import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 
 import { generatePrefix } from "../shared/utils";
 import { SystemConfig } from "../shared/types";
-import { Shared } from "../shared";
 
 const VALID_ORCHESTRATING_MODELS = [
     "anthropic.claude-3-haiku-20240307-v1:0",
@@ -25,21 +22,21 @@ const VALID_ORCHESTRATING_MODELS = [
 ];
 
 /**
- * Properties for initializing an Agent  construct
+ * Properties for initializing an Agent construct
  * @interface AgentBaseProps
+ * @property {string} name - The name of the agent
  * @property {SystemConfig} config - CDK System configuration that contains settings for the knowledge base
- * @property {Shared} shared - Shared resources and configurations
  * @property {bedrock.VectorKnowledgeBase[]} knowledgeBases - Bedrock Knowledge Base attached to the agent
- * @property {AgentActionGroup[]} actionGroups - Action Groups attached to the agent
- * @property {dynamodb.Table} configTable - DynamoDB table containing the inference configuration
+ * @property {bedrock.AgentActionGroup[]} actionGroups - Action Groups attached to the agent
+ * @property {string} orchestratingModelId - The ID of the foundation model used to orchestrate the agent
  */
 
 interface AgentBaseProps {
-    readonly shared: Shared;
+    name: string;
     readonly config: SystemConfig;
     readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
     readonly actionGroups: bedrock.AgentActionGroup[];
-    readonly configTable: dynamodb.Table;
+    readonly orchestratingModelId: string;
 }
 
 export class Agent extends Construct {
@@ -50,25 +47,20 @@ export class Agent extends Construct {
 
         const prefix = generatePrefix(this, props.config.prefix);
 
-        const orchestratingModelConfig = props.config.orchestratingModel;
-
-        if (!VALID_ORCHESTRATING_MODELS.includes(orchestratingModelConfig.modelId)) {
+        if (!VALID_ORCHESTRATING_MODELS.includes(props.orchestratingModelId)) {
             throw new Error(
-                `${orchestratingModelConfig.modelId} is not supported. ` +
+                `${props.orchestratingModelId} is not supported. ` +
                     `Valid options are ${VALID_ORCHESTRATING_MODELS.join(", ")}`
             );
         }
 
-        const orchestratingModel = new bedrock.BedrockFoundationModel(
-            orchestratingModelConfig.modelId,
-            {
-                supportsKnowledgeBase: false,
-            }
-        );
+        const orchestratingModel = new bedrock.BedrockFoundationModel(props.orchestratingModelId, {
+            supportsKnowledgeBase: false,
+        });
 
         // create agent
-        const agent = new bedrock.Agent(this, "DefaultAgent", {
-            name: `${prefix}-defaultAgent`,
+        this.agent = new bedrock.Agent(this, `${props.name}-agent`, {
+            name: `${prefix}-${props.name}-defaultAgent`,
             foundationModel: orchestratingModel,
             instruction:
                 "You are a helpful assistant that answers questions " +
@@ -79,15 +71,15 @@ export class Agent extends Construct {
 
         const knowledgeBases = props.knowledgeBases;
         knowledgeBases.forEach((kb) => {
-            agent.addKnowledgeBase(kb);
+            this.agent.addKnowledgeBase(kb);
         });
 
         const actionGroups = props.actionGroups;
         actionGroups.forEach((ag) => {
-            agent.addActionGroup(ag);
+            this.agent.addActionGroup(ag);
         });
 
-        agent.role.addToPrincipalPolicy(
+        this.agent.role.addToPrincipalPolicy(
             new iam.PolicyStatement({
                 actions: ["lambda:InvokeFunction"],
                 resources: actionGroups
@@ -96,7 +88,7 @@ export class Agent extends Construct {
             })
         );
 
-        agent.role.addToPrincipalPolicy(
+        this.agent.role.addToPrincipalPolicy(
             new iam.PolicyStatement({
                 actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
                 resources: [orchestratingModel.modelArn],
@@ -105,7 +97,7 @@ export class Agent extends Construct {
 
         // Add the NagSuppression for the specific IAM policy
         NagSuppressions.addResourceSuppressions(
-            agent.role,
+            this.agent.role,
             [
                 {
                     id: "AwsSolutions-IAM5",
@@ -117,51 +109,5 @@ export class Agent extends Construct {
             ],
             true
         );
-
-        const updatedConfig = {
-            agentId: agent.agentId,
-            agentAliasId: agent.testAlias.aliasId,
-            knowledgeBaseConfigurations: agent.knowledgeBases.map((KB) => {
-                return {
-                    knowledgeBaseId: KB.knowledgeBaseId,
-                    retrievalConfiguration: props.config.inferenceConfig.retrievalConfiguration,
-                };
-            }),
-        };
-        let seeds = [
-            {
-                UserId: "shared",
-                ConfigName: "defaultAgent001",
-                IsCustom: false,
-                AgentMode: true,
-                Value: JSON.stringify(updatedConfig),
-            },
-        ];
-
-        new DynamoDBSeeder(this, "AgentModeSeeder", {
-            table: props.configTable,
-            seeds: Seeds.fromInline(seeds),
-        });
-
-        const stack = cdk.Stack.of(this);
-        NagSuppressions.addResourceSuppressionsByPath(
-            stack,
-            [
-                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/ServiceRole/Resource`,
-                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/Resource`,
-            ],
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-                {
-                    id: "AwsSolutions-L1",
-                    reason: "Lambda implicitly created by DynamoDBSeeder.",
-                },
-            ]
-        );
-
-        this.agent = agent;
     }
 }

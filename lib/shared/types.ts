@@ -107,41 +107,62 @@ interface VectorSearchConfiguration {
 interface RetrievalConfiguration {
     vectorSearchConfiguration: VectorSearchConfiguration;
 }
+
+export interface GuardrailParameters {
+    version: string;
+    relevanceThreshold: number;
+    groundingThreshold: number;
+}
+
+export interface KnowledgeBaseParameters {
+    chunkingStrategy: ChunkingStrategyProps;
+
+    embeddingModel: {
+        modelId: string;
+        vectorDimension: number;
+    };
+}
+
+export enum ActionGroupName {
+    DATETIME = "DATETIME",
+}
+
+export interface AgentParameters {
+    actionGroups?: ActionGroupName[];
+    knowledgeBases?: string[];
+    orchestratingModelId: string;
+}
+
 /**
  * Configuration interface for the CDK deployment
- * @property prefix - Prefix string used for CDK deployment resources
- * @property enableGeoRestrictions - Flag to enable/disable geographic restrictions in Cloudfront
- * @property allowedGeoRegions - List of allowed geographic regions when restrictions are enabled
+ *
+ * @property prefix - Prefix string used for naming resources
+ * @property enableGeoRestrictions - Flag to enable geographic restrictions
+ * @property allowedGeoRegions - List of allowed geographic regions
  * @property dataProcessing - Configuration for data processing
- * @property dataProcessing.inputPrefix - Prefix for input data location
- * @property dataProcessing.dataSourcePrefix - Prefix for data source location
- * @property dataProcessing.processingPrefix - Prefix for document processing and extracted text location
- * @property dataProcessing.stagingMidfix - Midfix for processing staging location
- * @property dataProcessing.transcribeMidfix - Midfix for processing transcribe location
- * @property dataProcessing.languageCode - Language code for text processing
- * @property chunkingStrategy - Configuration for text chunking strategy
- * @property embeddingModel - Configuration for the embedding model
- * @property embeddingModel.modelId - ID of the embedding model to use
- * @property embeddingModel.vectorDimension - Dimension of the embedding vectors
- * @property orchestratingModel - Configuration for the agent orchestration model
- * @property orchestratingModel.modelId - ID of the orchestration model
+ *   - inputPrefix: Prefix for input data
+ *   - dataSourcePrefix: Prefix for data source
+ *   - processingPrefix: Prefix for processing
+ *   - stagingMidfix: Midfix for staging
+ *   - transcribeMidfix: Midfix for transcribe
+ *   - languageCode: Language code for processing
+ * @property guardrailParameters - Optional map of guardrail parameters by key
+ * @property knowledgeBaseParameters - Map of knowledge base parameters by key
+ * @property agentParameters - Map of agent parameters by key
  * @property inferenceConfig - Configuration for inference
- * @property inferenceConfig.knowledgeBaseId - ID of the knowledge base
- * @property inferenceConfig.modelArn - ARN of the model to use
- * @property inferenceConfig.generationConfiguration - Configuration for text generation
- * @property inferenceConfig.retrievalConfiguration - Configuration for retrieval
- * @property inferenceConfig.name - Optional name for the inference configuration
- * @property guardrailParameters - Optional parameters for guardrails
- * @property guardrailParameters.version - name of guardrail version
- * @property guardrailParameters.relevanceThreshold - Threshold for relevance scoring
- * @property guardrailParameters.groundingThreshold - Threshold for grounding
- * @property pollyDefaultParameters - Default configuration for Amazon Polly text-to-speech
- * @property pollyDefaultParameters.voiceId - The voice ID to use for speech synthesis
- * @property pollyDefaultParameters.languageCode - The language code for speech synthesis
- * @property pollyDefaultParameters.engine - The engine type (standard or neural)
- * @property transcribeDefaultParameters - Default configuration for Amazon Transcribe
- * @property transcribeDefaultParameters.languageCode - The language code for speech transcription
+ *   - knowledgeBaseId: ID of knowledge base
+ *   - modelArn: ARN of model
+ *   - generationConfiguration: Configuration for generation
+ *   - retrievalConfiguration: Configuration for retrieval
+ *   - name: Optional name
+ * @property pollyDefaultParameters - Default parameters for Amazon Polly
+ *   - voiceId: ID of voice to use
+ *   - languageCode: Language code
+ *   - engine: Engine type
+ * @property transcribeDefaultParameters - Default parameters for Amazon Transcribe
+ *   - languageCode: Language code
  */
+
 export interface SystemConfig {
     prefix: string;
 
@@ -158,15 +179,16 @@ export interface SystemConfig {
         languageCode: string;
     };
 
-    chunkingStrategy: ChunkingStrategyProps;
-
-    embeddingModel: {
-        modelId: string;
-        vectorDimension: number;
+    guardrailParameters?: {
+        [key: string]: GuardrailParameters;
     };
 
-    orchestratingModel: {
-        modelId: string;
+    knowledgeBaseParameters: {
+        [key: string]: KnowledgeBaseParameters;
+    };
+
+    agentParameters: {
+        [key: string]: AgentParameters;
     };
 
     inferenceConfig: {
@@ -175,12 +197,6 @@ export interface SystemConfig {
         generationConfiguration: GenerationConfiguration;
         retrievalConfiguration: RetrievalConfiguration;
         name?: string | null;
-    };
-
-    guardrailParameters?: {
-        version: string;
-        relevanceThreshold: number;
-        groundingThreshold: number;
     };
 
     pollyDefaultParameters: {

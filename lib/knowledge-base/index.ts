@@ -15,10 +15,10 @@ import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import { Construct } from "constructs";
 import { SystemConfig, ChunkingStrategyType } from "../shared/types";
-import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 import { NagSuppressions } from "cdk-nag";
 import { generatePrefix, createLambda, createQueue } from "../shared/utils";
 import { Shared } from "../shared";
+import { KnowledgeBaseParameters } from "../shared/types";
 
 const VALID_EMBEDDING_MODELS = [
     "amazon.titan-embed-text-v2:0",
@@ -31,16 +31,19 @@ const VALID_DIMENSIONS = [256, 512, 1024];
 /**
  * Properties for initializing a VectorKnowledgeBase construct
  * @interface VectorKnowledgeBaseProps
+ * @property {string} name - Name of the knowledge base
+ * @property {KnowledgeBaseParameters} knowledgeBaseParameters - Parameters for configuring the knowledge base including embedding model and chunking strategy
  * @property {SystemConfig} config - CDK System configuration that contains settings for the knowledge base
  * @property {s3.Bucket} dataSourceBucket - S3 bucket containing the source data to be ingested
  * @property {string} dataSourcePrefix - Prefix path within the S3 bucket where source data is located
- * @property {dynamodb.Table} configTable - DynamoDB table containing the inference configuration
+ * @property {Shared} shared - Shared resources and configurations used across the stack
  */
 interface VectorKnowledgeBaseProps {
+    name: string;
+    knowledgeBaseParameters: KnowledgeBaseParameters;
     config: SystemConfig;
     dataSourceBucket: s3.Bucket;
     dataSourcePrefix: string;
-    configTable: dynamodb.Table;
     shared: Shared;
 }
 
@@ -67,12 +70,12 @@ export class VectorKnowledgeBase extends Construct {
             kbInventoryTable
         );
 
-        const embeddingModelConfig = props.config.embeddingModel;
+        const embeddingModelConfig = props.knowledgeBaseParameters.embeddingModel;
 
         if (!VALID_EMBEDDING_MODELS.includes(embeddingModelConfig.modelId)) {
             throw new Error(
                 `${
-                    props.config.embeddingModel.modelId
+                    props.knowledgeBaseParameters.embeddingModel.modelId
                 } is not supported. Valid options are ${VALID_EMBEDDING_MODELS.join(", ")}`
             );
         }
@@ -96,9 +99,9 @@ export class VectorKnowledgeBase extends Construct {
             vectorDimensions: embeddingModelConfig.vectorDimension,
         });
 
-        this.knowledgeBase = new bedrock.VectorKnowledgeBase(this, "DefaultKnowledgeBase", {
+        this.knowledgeBase = new bedrock.VectorKnowledgeBase(this, `${props.name}-knowledgeBase`, {
             embeddingsModel: embeddingModel,
-            name: `${prefix}-defaultKnowledgeBase`,
+            name: `${prefix}-${props.name}-defaultKnowledgeBase`,
             description:
                 "Default Vector Knowledge Base that the Logos stack creates at deployment.",
         });
@@ -111,8 +114,11 @@ export class VectorKnowledgeBase extends Construct {
         let chunkingStrategy = undefined;
         let chunkingStrategyProps = undefined;
 
-        if (props.config.chunkingStrategy.type === ChunkingStrategyType.FIXED_SIZE) {
-            chunkingStrategyProps = props.config.chunkingStrategy.fixedChunkingProps;
+        if (
+            props.knowledgeBaseParameters.chunkingStrategy.type === ChunkingStrategyType.FIXED_SIZE
+        ) {
+            chunkingStrategyProps =
+                props.knowledgeBaseParameters.chunkingStrategy.fixedChunkingProps;
             if (chunkingStrategyProps === undefined) {
                 throw new Error("Missing mandatory properties for fixed chunking");
             }
@@ -121,8 +127,12 @@ export class VectorKnowledgeBase extends Construct {
                 maxTokens: chunkingStrategyProps.maxTokens,
                 overlapPercentage: chunkingStrategyProps.overlapPercentage,
             });
-        } else if (props.config.chunkingStrategy.type === ChunkingStrategyType.HIERARCHICAL) {
-            chunkingStrategyProps = props.config.chunkingStrategy.hierarchicalChunkingProps;
+        } else if (
+            props.knowledgeBaseParameters.chunkingStrategy.type ===
+            ChunkingStrategyType.HIERARCHICAL
+        ) {
+            chunkingStrategyProps =
+                props.knowledgeBaseParameters.chunkingStrategy.hierarchicalChunkingProps;
             if (chunkingStrategyProps === undefined) {
                 throw new Error("Missing mandatory properties for hierarchical chunking");
             }
@@ -131,8 +141,11 @@ export class VectorKnowledgeBase extends Construct {
                 maxParentTokenSize: chunkingStrategyProps.maxParentTokenSize,
                 maxChildTokenSize: chunkingStrategyProps.maxChildTokenSize,
             });
-        } else if (props.config.chunkingStrategy.type === ChunkingStrategyType.SEMANTIC) {
-            chunkingStrategyProps = props.config.chunkingStrategy.semanticChunkingProps;
+        } else if (
+            props.knowledgeBaseParameters.chunkingStrategy.type === ChunkingStrategyType.SEMANTIC
+        ) {
+            chunkingStrategyProps =
+                props.knowledgeBaseParameters.chunkingStrategy.semanticChunkingProps;
             if (chunkingStrategyProps === undefined) {
                 throw new Error("Missing mandatory properties for semantic chunking");
             }
@@ -142,27 +155,29 @@ export class VectorKnowledgeBase extends Construct {
                 breakpointPercentileThreshold: chunkingStrategyProps.breakpointPercentileThreshold,
                 maxTokens: chunkingStrategyProps.maxTokens,
             });
-        } else if (props.config.chunkingStrategy.type === ChunkingStrategyType.NONE) {
+        } else if (
+            props.knowledgeBaseParameters.chunkingStrategy.type === ChunkingStrategyType.NONE
+        ) {
             chunkingStrategy = bedrock.ChunkingStrategy.NONE;
         } else {
             throw new Error(
-                `Add implementation for chunking strategy type ${props.config.chunkingStrategy.type}`
+                `Add implementation for chunking strategy type ${props.knowledgeBaseParameters.chunkingStrategy.type}`
             );
         }
 
         // KB Create data source
-        const dataSource = new bedrock.S3DataSource(this, "DefaultDataSource", {
+        const dataSource = new bedrock.S3DataSource(this, `${props.name}-dataSource`, {
+            dataSourceName: `${prefix}-${props.name}-dataSource`,
             bucket: props.dataSourceBucket,
             knowledgeBase: this.knowledgeBase,
-            dataSourceName: `${prefix}-defaultDataSource`,
             description: "Default S3 Data Source that the Logos stack creates at deployment.",
             inclusionPrefixes: [props.dataSourcePrefix],
             chunkingStrategy: chunkingStrategy,
         });
 
         // Create EventBridge rule
-        const s3InputEventRule = new events.Rule(this, "s3DataSource", {
-            ruleName: `${prefix}-s3DataSource`,
+        const s3InputEventRule = new events.Rule(this, `${props.name}-s3DataSource`, {
+            ruleName: `${prefix}-${props.name}-s3DataSource`,
             eventPattern: {
                 source: ["aws.s3"],
                 detailType: ["Object Created", "Object Deleted"],
@@ -196,87 +211,12 @@ export class VectorKnowledgeBase extends Construct {
                 resources: [this.knowledgeBase.knowledgeBaseArn],
             })
         );
-
-        const updatedConfig = {
-            ...props.config.inferenceConfig,
-            knowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
-        };
-        let seeds = [
-            {
-                UserId: "shared",
-                ConfigName: "default",
-                IsCustom: false,
-                AgentMode: false,
-                Value: JSON.stringify(updatedConfig),
-            },
-        ];
-
-        if (props.config.guardrailParameters !== undefined) {
-            const guardrail = new bedrock.Guardrail(this, "defaultRagGuardrail", {
-                name: `${prefix}-defaultRagGuardrail`,
-                description:
-                    "Perform basic guardrails for RAG by enabling grounding check and relevance check.",
-            });
-            guardrail.addContextualGroundingFilter({
-                type: bedrock.ContextualGroundingFilterType.GROUNDING,
-                threshold: props.config.guardrailParameters.groundingThreshold,
-            });
-            guardrail.addContextualGroundingFilter({
-                type: bedrock.ContextualGroundingFilterType.RELEVANCE,
-                threshold: props.config.guardrailParameters.relevanceThreshold,
-            });
-
-            guardrail.createVersion(props.config.guardrailParameters.version);
-
-            const configWithGuardrail = {
-                ...updatedConfig,
-                generationConfiguration: {
-                    ...updatedConfig.generationConfiguration,
-                    guardrailConfiguration: {
-                        ...updatedConfig.generationConfiguration.guardrailConfiguration,
-                        guardrailId: guardrail.guardrailId,
-                        guardrailVersion: guardrail.guardrailVersion,
-                    },
-                },
-            };
-            seeds.push({
-                UserId: "shared",
-                ConfigName: "defaultWithGuardrail",
-                IsCustom: false,
-                AgentMode: false,
-                Value: JSON.stringify(configWithGuardrail),
-            });
-        }
-
-        new DynamoDBSeeder(this, "KBModeSeeder", {
-            table: props.configTable,
-            seeds: Seeds.fromInline(seeds),
-        });
-
-        const stack = cdk.Stack.of(this);
-        NagSuppressions.addResourceSuppressionsByPath(
-            stack,
-            [
-                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/ServiceRole/Resource`,
-                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/Resource`,
-            ],
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-                {
-                    id: "AwsSolutions-L1",
-                    reason: "Lambda implicitly created by DynamoDBSeeder.",
-                },
-            ]
-        );
     }
 
     private static getOrCreateTable(scope: Construct, prefix: string): dynamodb.Table {
         if (!this._kbInventoryTable) {
-            this._kbInventoryTable = new dynamodb.Table(scope, "KnowledgeBaseInventoryTable", {
-                tableName: `${prefix}-knowledgeBaseInventoryTable`,
+            this._kbInventoryTable = new dynamodb.Table(scope, "KnowledgeBaseInventory", {
+                tableName: `${prefix}-knowledgeBaseInventory`,
                 partitionKey: { name: "KnowledgeBaseId", type: dynamodb.AttributeType.STRING },
                 sortKey: { name: "DataSourceId", type: dynamodb.AttributeType.STRING },
                 billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,

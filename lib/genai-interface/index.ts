@@ -18,7 +18,6 @@ import { Construct } from "constructs";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
 import { generatePrefix, createLambda } from "../shared/utils";
-
 import { NagSuppressions } from "cdk-nag";
 
 interface GenAIConstructProps {
@@ -27,8 +26,8 @@ interface GenAIConstructProps {
     readonly sessionsTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly messagesTopic: sns.Topic;
-    readonly knowledgeBase: bedrock.VectorKnowledgeBase;
-    readonly agent: bedrock.Agent;
+    readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
+    readonly agents: bedrock.Agent[];
     readonly api: appsync.GraphqlApi;
 }
 
@@ -43,7 +42,15 @@ export class GenAIInterface extends Construct {
         const bedrockPolicyStatements = [
             new iam.PolicyStatement({
                 actions: ["bedrock:RetrieveAndGenerate", "bedrock:Retrieve"],
-                resources: [props.knowledgeBase.knowledgeBaseArn],
+                resources: props.knowledgeBases.map((x) => x.knowledgeBaseArn),
+            }),
+            new iam.PolicyStatement({
+                actions: ["bedrock:InvokeAgent"],
+                resources: props.agents.map(
+                    (x) =>
+                        `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:` +
+                        `agent-alias/${x.agentId}/TSTALIASID`
+                ),
             }),
             new iam.PolicyStatement({
                 actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
@@ -82,7 +89,6 @@ export class GenAIInterface extends Construct {
             },
             dir: __dirname,
         });
-        props.agent.testAlias.grantInvoke(sampleFunction);
 
         bedrockPolicyStatements.forEach((statement) => {
             sampleFunction.addToRolePolicy(statement);

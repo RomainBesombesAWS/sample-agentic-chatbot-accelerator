@@ -8,13 +8,24 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { Construct } from "constructs";
 import { generatePrefix } from "../shared/utils";
 import { SystemConfig } from "../shared/types";
+import { Agent } from "../agent";
+import { Guardrail } from "../guardrail";
+import { VectorKnowledgeBase } from "../knowledge-base";
+import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
+import { NagSuppressions } from "cdk-nag";
 
 /**
- * Properties for initializing a VectorKnowledgeBase construct
- * @property {SystemConfig} config - CDK System configuration that contains settings for the knowledge base
+ * Properties for initializing an InferenceConfiguration construct
+ * @property {SystemConfig} config - CDK System configuration that contains settings for the inference configuration
+ * @property {bedrock.VectorKnowledgeBase[]} knowledgeBases - Array of vector knowledge bases to be used for inference
+ * @property {bedrock.Agent[]} agents - Array of Bedrock agents to be used for inference
  */
-interface VectorKnowledgeBaseProps {
-    config: SystemConfig;
+
+interface InferenceConfigurationProps {
+    readonly config: SystemConfig;
+    readonly knowledgeBases: { [key: string]: VectorKnowledgeBase };
+    readonly agents: { [key: string]: Agent };
+    readonly guardrails: { [key: string]: Guardrail };
 }
 
 /**
@@ -32,7 +43,7 @@ interface VectorKnowledgeBaseProps {
 export class InferenceConfiguration extends Construct {
     public readonly table: dynamodb.Table;
 
-    constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
+    constructor(scope: Construct, id: string, props: InferenceConfigurationProps) {
         super(scope, id);
 
         const prefix = generatePrefix(this, props.config.prefix);
@@ -61,5 +72,86 @@ export class InferenceConfiguration extends Construct {
                 type: dynamodb.AttributeType.STRING,
             },
         });
+
+        let seeds = [];
+        for (const [kb_key, kb] of Object.entries(props.knowledgeBases)) {
+            console.log(kb);
+            const updatedConfig = {
+                ...props.config.inferenceConfig,
+                knowledgeBaseId: kb.knowledgeBase.knowledgeBaseId,
+            };
+
+            seeds.push({
+                UserId: "shared",
+                ConfigName: `kb:${kb_key}`,
+                IsCustom: false,
+                AgentMode: false,
+                Value: JSON.stringify(updatedConfig),
+            });
+
+            for (const [guardrail_key, guardrail] of Object.entries(props.guardrails)) {
+                const configWithGuardrail = {
+                    ...updatedConfig,
+                    generationConfiguration: {
+                        ...updatedConfig.generationConfiguration,
+                        guardrailConfiguration: {
+                            ...updatedConfig.generationConfiguration.guardrailConfiguration,
+                            guardrailId: guardrail.guardrail.guardrailId,
+                            guardrailVersion: guardrail.guardrail.guardrailVersion,
+                        },
+                    },
+                };
+                seeds.push({
+                    UserId: "shared",
+                    ConfigName: `kb:${kb_key}-guardrail:${guardrail_key}`,
+                    IsCustom: false,
+                    AgentMode: false,
+                    Value: JSON.stringify(configWithGuardrail),
+                });
+            }
+        }
+
+        for (const [agent_key, agent] of Object.entries(props.agents)) {
+            const updatedConfig = {
+                agentId: agent.agent.agentId,
+                agentAliasId: agent.agent.testAlias.aliasId,
+                knowledgeBaseConfigurations: agent.agent.knowledgeBases.map((kb) => {
+                    return {
+                        knowledgeBaseId: kb.knowledgeBaseId,
+                        retrievalConfiguration: props.config.inferenceConfig.retrievalConfiguration,
+                    };
+                }),
+            };
+            seeds.push({
+                UserId: "shared",
+                ConfigName: `agent:${agent_key}`,
+                IsCustom: false,
+                AgentMode: true,
+                Value: JSON.stringify(updatedConfig),
+            });
+        }
+        new DynamoDBSeeder(this, "modeSeeder", {
+            table: this.table,
+            seeds: Seeds.fromInline(seeds),
+        });
+
+        const stack = cdk.Stack.of(this);
+        NagSuppressions.addResourceSuppressionsByPath(
+            stack,
+            [
+                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/ServiceRole/Resource`,
+                `/${stack}/Custom::DynamodbSeederCustomDynamodbSeeder/Resource`,
+            ],
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-L1",
+                    reason: "Lambda implicitly created by DynamoDBSeeder.",
+                },
+            ]
+        );
     }
 }

@@ -5,12 +5,12 @@
 from hashlib import blake2b
 
 
-def generate_doc_hash(document_key: str, prefix_level: int = 1) -> str:
+def generate_doc_hash(document_key: str, prefix_level: int = 0) -> str:
     """Generate a hash string from a document key.
 
     Args:
         document_key (str): The document key to generate hash from
-        prefix_level (int, optional): Number of path segments to skip from start. Defaults to 1.
+        prefix_level (int, optional): Number of path segments to skip from start. Defaults to 0.
 
     Returns:
         str: A 32-character hash string formatted as 4 groups of 8 characters separated by hyphens

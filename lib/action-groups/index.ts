@@ -13,6 +13,7 @@ import { NagSuppressions } from "cdk-nag";
 import { generatePrefix, createLambda } from "../shared/utils";
 import { SystemConfig } from "../shared/types";
 import { Shared } from "../shared";
+import { ActionGroupName } from "../shared/types";
 
 /**
  * Properties for initializing an ActionGroups  construct
@@ -28,6 +29,7 @@ interface ActionGroupsProps {
 
 export class ActionGroups extends Construct {
     public readonly agDateTime: bedrock.AgentActionGroup;
+    public readonly actionGroups: { [key: string]: bedrock.AgentActionGroup };
     // ... define other action groups
 
     constructor(scope: Construct, id: string, props: ActionGroupsProps) {
@@ -74,5 +76,9 @@ export class ActionGroups extends Construct {
             ],
             true
         );
+
+        this.actionGroups = {
+            [ActionGroupName.DATETIME]: this.agDateTime,
+        };
     }
 }
