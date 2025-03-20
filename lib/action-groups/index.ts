@@ -28,7 +28,6 @@ interface ActionGroupsProps {
 }
 
 export class ActionGroups extends Construct {
-    public readonly agDateTime: bedrock.AgentActionGroup;
     public readonly actionGroups: { [key: string]: bedrock.AgentActionGroup };
     // ... define other action groups
 
@@ -52,7 +51,7 @@ export class ActionGroups extends Construct {
             dir: __dirname,
         });
 
-        this.agDateTime = new bedrock.AgentActionGroup({
+        const agDateTime = new bedrock.AgentActionGroup({
             name: `${prefix}-actiongroup-datetime`,
             description: "Use this functions to get information about the date-time.",
             executor: bedrock.ActionGroupExecutor.fromlambdaFunction(funcTime),
@@ -78,7 +77,7 @@ export class ActionGroups extends Construct {
         );
 
         this.actionGroups = {
-            [ActionGroupName.DATETIME]: this.agDateTime,
+            [ActionGroupName.DATETIME]: agDateTime,
         };
     }
 }
