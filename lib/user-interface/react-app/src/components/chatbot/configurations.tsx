@@ -17,10 +17,7 @@ import {
     TableProps,
     Modal,
     Select,
-    CopyToClipboard,
 } from "@cloudscape-design/components";
-import CodeView from "@cloudscape-design/code-view/code-view";
-import JsonHighlightRules from "@cloudscape-design/code-view/highlight/json";
 import { useCollection } from "@cloudscape-design/collection-hooks";
 import { useState, useEffect, useContext, useCallback } from "react";
 import { AppContext } from "../../common/app-context";
@@ -30,7 +27,7 @@ import { listConfigurations as listConfigurationsQuery } from "../../graphql/que
 
 import { deleteConfiguration as deleteConfigurationMut } from "../../graphql/mutations";
 
-import ConfigurationManager from "./config-dialog";
+import ConfigurationManager, { ConfigDialog } from "./config-dialog";
 import { useTranslation } from "react-i18next";
 import styles from "../../styles/chat.module.scss";
 
@@ -46,20 +43,17 @@ export default function Configurations(props: ConfigurationsProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [globalError, setGlobalError] = useState<string | undefined>(undefined);
     const [showModalDelete, setShowModalDelete] = useState(false);
-    const [showModalView, setShowModalView] = useState<{
-        visible: boolean;
-        content: string;
-        title: string;
-    }>({
-        visible: false,
-        content: "",
-        title: "",
-    });
 
     const [selectedType, setSelectedType] = useState<string | null>(null);
     const [selectedMode, setSelectedMode] = useState<string | null>(null);
-    // const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
-    const [configDialogVisible, setConfigDialogVisible] = useState(false);
+    const resetConfigDialogValue: ConfigDialog = {
+        visible: false,
+        id: "",
+        value: "",
+        agentMode: false,
+    };
+    const [configDialog, setConfigDialog] = useState<ConfigDialog>(resetConfigDialogValue);
+
     const { t } = useTranslation("LOGOS");
 
     const apiClient = generateClient();
@@ -122,7 +116,18 @@ export default function Configurations(props: ConfigurationsProps) {
             await listConfigurations();
             setIsLoading(false);
         })();
-    }, [appContext, listConfigurations, props.toolsOpen, configDialogVisible]);
+    }, [appContext, listConfigurations, props.toolsOpen]);
+
+    useEffect(() => {
+        if (configDialog.visible) return;
+        if (!appContext) return;
+
+        (async () => {
+            setIsLoading(true);
+            await listConfigurations();
+            setIsLoading(false);
+        })();
+    }, [configDialog.visible]);
 
     const deleteSelectedConfigurations = async () => {
         if (!appContext) return;
@@ -167,40 +172,6 @@ export default function Configurations(props: ConfigurationsProps) {
                           selectedItems[0].isCustom ? "Custom" : "Default"
                       } configuration ${selectedItems[0].id}?`
                     : "Delete the selected config?"}
-            </Modal>
-            <Modal
-                onDismiss={() =>
-                    setShowModalView({
-                        visible: false,
-                        content: "",
-                        title: "",
-                    })
-                }
-                visible={showModalView.visible}
-                header={showModalView.title}
-            >
-                {/* {showModalView.content} */}
-                <CodeView
-                    content={(() => {
-                        try {
-                            const parsed = JSON.parse(showModalView.content);
-                            return JSON.stringify(parsed, null, 2);
-                        } catch (e) {
-                            return showModalView.content;
-                        }
-                    })()}
-                    wrapLines
-                    lineNumbers
-                    highlight={JsonHighlightRules}
-                    actions={
-                        <CopyToClipboard
-                            copyButtonText=""
-                            copyErrorText="Configuration failed to copy"
-                            copySuccessText="Configuration copied"
-                            textToCopy={showModalView.content}
-                        />
-                    }
-                />
             </Modal>
             {globalError && (
                 <Alert
@@ -268,14 +239,19 @@ export default function Configurations(props: ConfigurationsProps) {
                         actions={
                             <SpaceBetween direction="horizontal" size="m" alignItems="center">
                                 <ConfigurationManager
-                                    visible={configDialogVisible}
-                                    setVisible={setConfigDialogVisible}
+                                    configDialog={configDialog}
+                                    setConfigDialog={setConfigDialog}
                                 />
                                 <Button
                                     iconAlt="Add config"
                                     iconName="add-plus"
                                     variant="inline-link"
-                                    onClick={() => setConfigDialogVisible(true)}
+                                    onClick={() =>
+                                        setConfigDialog({
+                                            ...resetConfigDialogValue,
+                                            visible: true,
+                                        })
+                                    }
                                 >
                                     {t("CHATBOT.CONFIGURATION.NEW_BUTTON")}
                                 </Button>
@@ -294,13 +270,17 @@ export default function Configurations(props: ConfigurationsProps) {
                                     disabled={selectedItems.length != 1}
                                     onClick={() => {
                                         if (selectedItems.length > 0)
-                                            setShowModalView({
+                                            setConfigDialog((previousConfigDialog) => ({
+                                                ...previousConfigDialog,
                                                 visible: true,
-                                                content: selectedItems[0].value,
-                                                title: `${selectedItems[0].id}-${
-                                                    selectedItems[0].isCustom ? "Custom" : "Default"
-                                                }`,
-                                            });
+                                                id: selectedItems[0].id,
+                                                value: JSON.stringify(
+                                                    JSON.parse(selectedItems[0].value as string),
+                                                    null,
+                                                    4
+                                                ),
+                                                agentMode: selectedItems[0].agentMode,
+                                            }));
                                     }}
                                 >
                                     {t("CHATBOT.CONFIGURATION.VIEW_BUTTON")}
@@ -433,13 +413,17 @@ export default function Configurations(props: ConfigurationsProps) {
                                                 setShowModalDelete(true);
                                                 break;
                                             case "view":
-                                                setShowModalView({
+                                                setConfigDialog((previousConfigDialog) => ({
+                                                    ...previousConfigDialog,
                                                     visible: true,
-                                                    title: `${e.id}-${
-                                                        e.isCustom ? "Custom" : "Default"
-                                                    }`,
-                                                    content: e.value,
-                                                });
+                                                    id: e.id,
+                                                    value: JSON.stringify(
+                                                        JSON.parse(e.value as string),
+                                                        null,
+                                                        4
+                                                    ),
+                                                    agentMode: e.agentMode || false,
+                                                }));
                                                 break;
                                             case "copy":
                                                 navigator.clipboard

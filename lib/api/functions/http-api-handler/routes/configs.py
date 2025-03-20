@@ -176,6 +176,16 @@ def create_configuration(
         return False
 
     try:
+
+        # Check if item exists
+        existing_item = TABLE.get_item(
+            Key={"ConfigName": configName, "UserId": "shared"}
+        ).get("Item")
+
+        if existing_item:
+            logger.error(f"Not allowed to use configuration name '{configName}'.")
+            return False
+
         TABLE.put_item(
             Item={
                 "ConfigName": configName,

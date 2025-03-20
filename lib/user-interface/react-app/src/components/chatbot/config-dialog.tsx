@@ -18,9 +18,11 @@ import {
     SpaceBetween,
     Toggle,
     CodeEditor,
+    CopyToClipboard,
 } from "@cloudscape-design/components";
 
 import { CodeEditorProps } from "@cloudscape-design/components/code-editor";
+import { Configuration } from "../../API";
 
 import { createConfiguration as createConfigurationMut } from "../../graphql/mutations";
 import { useTranslation } from "react-i18next";
@@ -55,15 +57,17 @@ const codeeditor_i18nStrings = {
     preferencesModalLightThemes: "Light themes",
     preferencesModalDarkThemes: "Dark themes",
 };
-export interface ConfigurationManagerProps {
+
+export interface ConfigDialog extends Omit<Configuration, "isCustom" | "__typename"> {
     visible: boolean;
-    setVisible: (visible: boolean) => void;
+}
+
+export interface ConfigurationManagerProps {
+    configDialog: ConfigDialog;
+    setConfigDialog: React.Dispatch<React.SetStateAction<ConfigDialog>>;
 }
 
 export default function ConfigurationManager(props: ConfigurationManagerProps) {
-    const [configName, setConfigName] = useState<string>("");
-    const [configData, setConfigData] = useState<string | null>("");
-    const [agentModeActivated, setAgentModeActivated] = useState(false);
     const [file, setFile] = useState<File | null>(null);
     const [error, setError] = useState("");
     const [errorFileLoad, setErrorFileLoad] = useState("");
@@ -71,7 +75,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
 
     const [preferences, setPreferences] = useState<CodeEditorProps.Preferences>({
         theme: StorageHelper.getTheme() === Mode.Light ? "cloud_editor" : "cloud_editor_dark",
-        wrapLines: false, // This is required
+        wrapLines: true,
     });
 
     // Add an effect to listen for theme changes
@@ -107,21 +111,14 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
 
     const client = generateClient();
 
-    useEffect(() => {
-        if (props.visible) {
-            setConfigName("");
-            setConfigData(null);
-            setFile(null);
-            setError("");
-            setErrorFileLoad("");
-        }
-    }, [props.visible]);
-
     const formatJson = () => {
         try {
-            const jsonData = JSON.parse(configData as string);
+            const jsonData = JSON.parse(props.configDialog.value as string);
             const jsonString = JSON.stringify(jsonData, null, 4);
-            setConfigData(jsonString);
+            props.setConfigDialog((previousConfigDialog) => ({
+                ...previousConfigDialog,
+                value: jsonString,
+            }));
             setError("");
         } catch (err) {
             setError("Invalid JSON file format");
@@ -139,7 +136,10 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                 try {
                     const jsonData = JSON.parse(e.target?.result as string);
                     const jsonString = JSON.stringify(jsonData, null, 4);
-                    setConfigData(jsonString);
+                    props.setConfigDialog((previousConfigDialog) => ({
+                        ...previousConfigDialog,
+                        value: jsonString,
+                    }));
                     setFile(uploadedFile);
                 } catch (err) {
                     setErrorFileLoad("Invalid JSON file format");
@@ -151,7 +151,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
     };
 
     const addConfiguration = async () => {
-        if (!configName || !configData) return;
+        if (!props.configDialog.id || !props.configDialog.value) return;
 
         let mutationSuccessful = false;
 
@@ -159,9 +159,9 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
             const response = await client.graphql({
                 query: createConfigurationMut,
                 variables: {
-                    configName: configName,
-                    configValue: configData,
-                    isAgenticMode: agentModeActivated,
+                    configName: props.configDialog.id,
+                    configValue: props.configDialog.value,
+                    isAgenticMode: props.configDialog.agentMode,
                 },
             });
             mutationSuccessful = response.data.createConfiguration;
@@ -173,21 +173,32 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
             console.error("Mutation error:", err);
         }
         if (mutationSuccessful) {
-            props.setVisible(false);
+            props.setConfigDialog((previousConfigDialog) => ({
+                ...previousConfigDialog,
+                visible: false,
+            }));
         }
     };
 
     const cancelChanges = () => {
-        setConfigName("");
-        setConfigData(null);
+        props.setConfigDialog((previousConfigDialog) => ({
+            ...previousConfigDialog,
+            id: "",
+            value: "",
+            visible: false,
+        }));
         setFile(null);
-        props.setVisible(false);
     };
 
     return (
         <Modal
-            onDismiss={() => props.setVisible(false)}
-            visible={props.visible}
+            onDismiss={() =>
+                props.setConfigDialog((previousConfigDialog) => ({
+                    ...previousConfigDialog,
+                    visible: false,
+                }))
+            }
+            visible={props.configDialog.visible}
             footer={
                 <Box float="right">
                     <SpaceBetween direction="horizontal" size="xs" alignItems="center">
@@ -197,7 +208,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                         <Button
                             variant="primary"
                             onClick={addConfiguration}
-                            disabled={!configName || !configData}
+                            disabled={!props.configDialog.id || !props.configDialog.value}
                         >
                             {t("CHATBOT.CONFIGURATION.SAVE_BUTTON")}
                         </Button>
@@ -210,34 +221,56 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                 <SpaceBetween size="m">
                     <Input
                         ariaLabel="Configuration Name"
-                        value={configName}
-                        onChange={({ detail }) => setConfigName(detail.value)}
+                        value={props.configDialog.id}
+                        onChange={({ detail }) =>
+                            props.setConfigDialog((previousConfigDialog) => ({
+                                ...previousConfigDialog,
+                                id: detail.value,
+                            }))
+                        }
                         placeholder="Enter configuration name"
                     />
 
                     <Toggle
-                        onChange={({ detail }) => setAgentModeActivated(detail.checked)}
-                        checked={agentModeActivated}
+                        onChange={({ detail }) =>
+                            props.setConfigDialog((previousConfigDialog) => ({
+                                ...previousConfigDialog,
+                                agentMode: detail.checked,
+                            }))
+                        }
+                        checked={props.configDialog.agentMode ?? false}
                     >
                         Agentic mode
                     </Toggle>
 
                     <CodeEditor
                         ace={ace}
-                        value={configData ?? ""}
+                        value={props.configDialog.value ?? ""}
                         language="json"
                         loading={false}
                         preferences={preferences}
                         onPreferencesChange={(event) => setPreferences(event.detail)}
                         i18nStrings={codeeditor_i18nStrings}
                         themes={{ light: ["cloud_editor"], dark: ["cloud_editor_dark"] }}
-                        onChange={({ detail }) => setConfigData(detail.value)}
+                        onChange={({ detail }) =>
+                            props.setConfigDialog((previousConfigDialog) => ({
+                                ...previousConfigDialog,
+                                value: detail.value,
+                            }))
+                        }
                     />
-
                     <SpaceBetween direction="vertical" size="s" alignItems="end">
-                        <Button iconName="gen-ai" onClick={formatJson}>
-                            Format
-                        </Button>
+                        <SpaceBetween direction="horizontal" size="s" alignItems="end">
+                            <Button iconName="gen-ai" onClick={formatJson}>
+                                Format
+                            </Button>
+                            <CopyToClipboard
+                                copyButtonText="Copy"
+                                copyErrorText="Failed"
+                                copySuccessText="Configuration Copied"
+                                textToCopy={props.configDialog.value}
+                            />
+                        </SpaceBetween>
                     </SpaceBetween>
                     <FileUpload
                         onChange={handleFileUpload}
