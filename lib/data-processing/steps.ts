@@ -23,10 +23,10 @@ import { NagSuppressions } from "cdk-nag";
  * @property {dynamodb.Table} documentTable - DynamoDB table for document metadata
  */
 interface SfnStepsProps {
-    shared: Shared;
-    prefix: string;
-    dataBucket: s3.Bucket;
-    documentTable: dynamodb.Table;
+    readonly shared: Shared;
+    readonly prefix: string;
+    readonly dataBucket: s3.Bucket;
+    readonly documentTable: dynamodb.Table;
 }
 
 /**

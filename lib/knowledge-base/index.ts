@@ -39,12 +39,12 @@ const VALID_DIMENSIONS = [256, 512, 1024];
  * @property {Shared} shared - Shared resources and configurations used across the stack
  */
 interface VectorKnowledgeBaseProps {
-    name: string;
-    knowledgeBaseParameters: KnowledgeBaseParameters;
-    config: SystemConfig;
-    dataSourceBucket: s3.Bucket;
-    dataSourcePrefixes: { [key: string]: string };
-    shared: Shared;
+    readonly name: string;
+    readonly knowledgeBaseParameters: KnowledgeBaseParameters;
+    readonly config: SystemConfig;
+    readonly dataSourceBucket: s3.Bucket;
+    readonly dataSourcePrefixes: { [key: string]: string };
+    readonly shared: Shared;
 }
 
 export class VectorKnowledgeBase extends Construct {

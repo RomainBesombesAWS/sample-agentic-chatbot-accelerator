@@ -32,10 +32,10 @@ import { DataProcessingParameters } from "../shared/types";
  * @property {DataProcessingParameters} dataProcessing - Data Processing Parameters
  */
 interface DataProcessingProps {
-    name: string;
-    shared: Shared;
-    config: SystemConfig;
-    dataProcessing: DataProcessingParameters;
+    readonly name: string;
+    readonly shared: Shared;
+    readonly config: SystemConfig;
+    readonly dataProcessing: DataProcessingParameters;
 }
 
 /**

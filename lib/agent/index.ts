@@ -32,7 +32,7 @@ const VALID_ORCHESTRATING_MODELS = [
  */
 
 interface AgentBaseProps {
-    name: string;
+    readonly name: string;
     readonly config: SystemConfig;
     readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
     readonly actionGroups: bedrock.AgentActionGroup[];
