@@ -55,6 +55,12 @@ export class PublicWebsite extends Construct {
             defaultRootObject: "index.html",
             errorResponses: [
                 {
+                    httpStatus: 403,
+                    ttl: cdk.Duration.minutes(0),
+                    responseHttpStatus: 200,
+                    responsePagePath: "/index.html",
+                },
+                {
                     httpStatus: 404,
                     ttl: cdk.Duration.minutes(0),
                     responseHttpStatus: 200,
