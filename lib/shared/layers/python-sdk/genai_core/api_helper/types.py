@@ -4,7 +4,7 @@
 # ----------------------------------------------------------------------
 from enum import Enum
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, Sequence
 
 
 class ChatbotAction(Enum):
@@ -43,4 +43,19 @@ class KnowledgeBase(BaseModel):
     name: str
     id: str
     arn: str
+    description: Optional[str]
+
+
+class S3DataSource(BaseModel):
+    """Python representation of `S3DataSource` defined in GraphQL schema
+
+    Attributes:
+        name (str): The name of the S3 data source
+        prefix (str): The S3 prefix/path where the data source files are located
+        description (Optional[str]): Optional description of the S3 data source
+    """
+
+    name: str
+    id: str
+    prefixes: Sequence[str]
     description: Optional[str]

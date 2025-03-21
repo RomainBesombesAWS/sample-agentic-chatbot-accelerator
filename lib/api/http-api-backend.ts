@@ -79,6 +79,7 @@ export class HttpApiBackend extends Construct {
                     "bedrock:ListKnowledgeBases",
                     "bedrock:ListTagsForResource",
                     "bedrock:ListDataSources",
+                    "bedrock:GetDataSource",
                 ],
                 resources: [
                     `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`,

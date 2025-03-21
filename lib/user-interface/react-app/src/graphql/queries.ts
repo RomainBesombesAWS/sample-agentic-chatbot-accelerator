@@ -98,7 +98,8 @@ export const listKnowledgeBases = /* GraphQL */ `query ListKnowledgeBases {
 export const listDataSources = /* GraphQL */ `query ListDataSources($kbId: String!) {
   listDataSources(kbId: $kbId) {
     name
-    prefix
+    id
+    prefixes
     description
     __typename
   }

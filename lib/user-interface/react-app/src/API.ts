@@ -66,7 +66,8 @@ export type KnowledgeBase = {
 export type S3DataSource = {
   __typename: "S3DataSource",
   name: string,
-  prefix: string,
+  id: string,
+  prefixes: Array< string >,
   description?: string | null,
 };
 
@@ -247,7 +248,8 @@ export type ListDataSourcesQuery = {
   listDataSources:  Array< {
     __typename: "S3DataSource",
     name: string,
-    prefix: string,
+    id: string,
+    prefixes: Array< string >,
     description?: string | null,
   } >,
 };

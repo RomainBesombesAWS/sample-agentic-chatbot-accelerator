@@ -12,7 +12,7 @@ from aws_lambda_powertools.event_handler.appsync import Router
 from genai_core.api_helper.auth import fetch_user_id
 from botocore.exceptions import ClientError
 
-from genai_core.api_helper.types import KnowledgeBase
+from genai_core.api_helper.types import KnowledgeBase, S3DataSource
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -91,9 +91,56 @@ def list_knowledge_bases(user_id: str) -> Sequence[Mapping]:
 @tracer.capture_method
 @fetch_user_id(router)
 def list_data_sources(user_id: str, kbId: str) -> Sequence[Mapping]:
+    """List data sources associated with a knowledge base.
 
+    This function retrieves all data sources from a specified knowledge base in Amazon Bedrock and filters them based on:
+    - Available status
+    - S3 data source type
+
+    Args:
+        user_id (str): ID of the current user making the request
+        kbId (str): ID of the knowledge base to list data sources from
+
+    Returns:
+        Sequence[Mapping]: List of matching data sources with their details defined according to `S3DataSource` interface
+
+    Raises:
+        ClientError: If there is an error calling the Bedrock API
+    """
+    data_sources = []
+    logger.info(
+        f"[User {user_id}]: Listing data sources associated to the Knowledge Base {kbId}"
+    )
     try:
         response = CLIENT.list_data_sources(knowledgeBaseId=kbId)
+
+        for data_source in response.get("dataSourceSummaries", []):
+            data_source_id = data_source["dataSourceId"]
+            detailed_response = CLIENT.get_data_source(
+                knowledgeBaseId=kbId,
+                dataSourceId=data_source_id,
+            )
+            ds_configuration = detailed_response.get("dataSource", {}).get(
+                "dataSourceConfiguration", {}
+            )
+            ds_type = ds_configuration.get("type")
+
+            ds_status = data_source.get("status")
+
+            # note that it is not possible to associate tags to KB data source / assuming that KB was created with Logos
+            if ds_status == "AVAILABLE" and ds_type == "S3":
+                match_ds = S3DataSource(
+                    name=data_source["name"],
+                    id=data_source_id,
+                    prefixes=ds_configuration["s3Configuration"]["inclusionPrefixes"],
+                    description=data_source.get("description"),
+                )
+                logger.info(match_ds)
+                data_sources.append(match_ds.model_dump())
+
     except ClientError as err:
         logger.exception(err)
         raise
+
+    logger.info(f"Found {len(data_sources)} data sources")
+    return data_sources

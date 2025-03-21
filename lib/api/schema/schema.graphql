@@ -61,7 +61,8 @@ type KnowledgeBase {
 
 type S3DataSource {
     name: String!
-    prefix: String!
+    id: String!
+    prefixes: [String!]!
     description: String
 }
 
