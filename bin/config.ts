@@ -48,6 +48,7 @@ export function getConfig(): SystemConfig {
                     vectorDimension: 1024,
                 },
                 dataProcessings: new Set(["default"]),
+                description: "Knowledge Base for searching helpful information.",
             },
         },
 
@@ -56,6 +57,9 @@ export function getConfig(): SystemConfig {
                 actionGroups: [ActionGroupName.DATETIME],
                 knowledgeBases: ["default"],
                 orchestratingModelId: "anthropic.claude-3-haiku-20240307-v1:0",
+                instruction:
+                    "You are a helpful assistant that answers questions " +
+                    "based on the provided Knowledge Bases and Action Group functions.",
             },
         },
 

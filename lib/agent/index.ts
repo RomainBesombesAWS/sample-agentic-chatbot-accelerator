@@ -29,6 +29,7 @@ const VALID_ORCHESTRATING_MODELS = [
  * @property {bedrock.VectorKnowledgeBase[]} knowledgeBases - Bedrock Knowledge Base attached to the agent
  * @property {bedrock.AgentActionGroup[]} actionGroups - Action Groups attached to the agent
  * @property {string} orchestratingModelId - The ID of the foundation model used to orchestrate the agent
+ * @property {string} instruction - Agent instruction
  */
 
 interface AgentBaseProps {
@@ -37,6 +38,7 @@ interface AgentBaseProps {
     readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
     readonly actionGroups: bedrock.AgentActionGroup[];
     readonly orchestratingModelId: string;
+    readonly instruction?: string;
 }
 
 export class Agent extends Construct {
@@ -63,8 +65,9 @@ export class Agent extends Construct {
             name: `${prefix}-${props.name}-defaultAgent`,
             foundationModel: orchestratingModel,
             instruction:
+                props.instruction ||
                 "You are a helpful assistant that answers questions " +
-                "based on the provided knowledge base and Action Group functions.",
+                    "based on the provided knowledge base and Action Group functions.",
             userInputEnabled: true,
             shouldPrepareAgent: true,
         });

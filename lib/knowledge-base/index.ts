@@ -103,7 +103,8 @@ export class VectorKnowledgeBase extends Construct {
             embeddingsModel: embeddingModel,
             name: `${prefix}-${props.name}-defaultKnowledgeBase`,
             description:
-                "Default Vector Knowledge Base that the Logos stack creates at deployment.",
+                props.knowledgeBaseParameters.description ||
+                "Knowledge Base for searching helpful information.",
         });
 
         // TODO - evaluate whether it is relevant to add advanced parsing Strategy as deployment option

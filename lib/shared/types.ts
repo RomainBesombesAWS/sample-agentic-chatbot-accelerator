@@ -123,6 +123,8 @@ export interface KnowledgeBaseParameters {
     };
 
     dataProcessings: Set<string>;
+
+    description?: string;
 }
 
 export enum ActionGroupName {
@@ -133,6 +135,7 @@ export interface AgentParameters {
     actionGroups?: ActionGroupName[];
     knowledgeBases?: string[];
     orchestratingModelId: string;
+    instruction?: string;
 }
 
 export interface DataProcessingParameters {
