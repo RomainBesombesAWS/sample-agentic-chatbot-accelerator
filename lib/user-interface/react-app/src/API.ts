@@ -55,6 +55,21 @@ export type Configuration = {
   agentMode?: boolean | null,
 };
 
+export type KnowledgeBase = {
+  __typename: "KnowledgeBase",
+  name: string,
+  id: string,
+  arn: string,
+  description?: string | null,
+};
+
+export type S3DataSource = {
+  __typename: "S3DataSource",
+  name: string,
+  prefix: string,
+  description?: string | null,
+};
+
 export type SendQueryMutationVariables = {
   data?: string | null,
 };
@@ -208,6 +223,32 @@ export type ListConfigurationsQuery = {
     isCustom?: boolean | null,
     value: string,
     agentMode?: boolean | null,
+  } >,
+};
+
+export type ListKnowledgeBasesQueryVariables = {
+};
+
+export type ListKnowledgeBasesQuery = {
+  listKnowledgeBases:  Array< {
+    __typename: "KnowledgeBase",
+    name: string,
+    id: string,
+    arn: string,
+    description?: string | null,
+  } >,
+};
+
+export type ListDataSourcesQueryVariables = {
+  kbId: string,
+};
+
+export type ListDataSourcesQuery = {
+  listDataSources:  Array< {
+    __typename: "S3DataSource",
+    name: string,
+    prefix: string,
+    description?: string | null,
   } >,
 };
 

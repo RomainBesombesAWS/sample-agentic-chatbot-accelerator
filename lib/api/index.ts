@@ -23,6 +23,7 @@ import { Shared } from "../shared";
 import { ChatbotDynamoDBTables } from "./tables";
 import { WebsocketApiBackend } from "./websocket-api-backend";
 import { HttpApiBackend } from "./http-api-backend";
+import { generatePrefix } from "../shared/utils";
 
 export interface ChatbotApiProps {
     readonly shared: Shared;
@@ -54,6 +55,8 @@ export class ChatbotApi extends Construct {
     constructor(scope: Construct, id: string, props: ChatbotApiProps) {
         super(scope, id);
 
+        const prefix = generatePrefix(this, props.config.prefix);
+
         const loggingRole = new iam.Role(this, "apiLoggingRole", {
             assumedBy: new iam.ServicePrincipal("appsync.amazonaws.com"),
             inlinePolicies: {
@@ -72,7 +75,7 @@ export class ChatbotApi extends Construct {
         const chatTables = new ChatbotDynamoDBTables(this, "ChatTables", props.config);
 
         const api = new appsync.GraphqlApi(this, "ChatbotApi", {
-            name: "ChatbotGraphqlApi",
+            name: `${prefix}-ChatbotGraphqlApi`,
             definition: appsync.Definition.fromFile(path.join(__dirname, "schema/schema.graphql")),
             authorizationConfig: {
                 defaultAuthorization: {

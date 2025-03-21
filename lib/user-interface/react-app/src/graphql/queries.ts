@@ -82,3 +82,28 @@ export const listConfigurations = /* GraphQL */ `query ListConfigurations {
   APITypes.ListConfigurationsQueryVariables,
   APITypes.ListConfigurationsQuery
 >;
+export const listKnowledgeBases = /* GraphQL */ `query ListKnowledgeBases {
+  listKnowledgeBases {
+    name
+    id
+    arn
+    description
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListKnowledgeBasesQueryVariables,
+  APITypes.ListKnowledgeBasesQuery
+>;
+export const listDataSources = /* GraphQL */ `query ListDataSources($kbId: String!) {
+  listDataSources(kbId: $kbId) {
+    name
+    prefix
+    description
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListDataSourcesQueryVariables,
+  APITypes.ListDataSourcesQuery
+>;

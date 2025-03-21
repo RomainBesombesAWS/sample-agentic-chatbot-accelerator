@@ -8,6 +8,7 @@ import * as cdk from "aws-cdk-lib";
 import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -62,6 +63,7 @@ export class HttpApiBackend extends Construct {
                 SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 CONFIGURATION_TABLE_NAME: props.configTable.tableName,
+                ENV_PREFIX: props.config.prefix,
             },
             runtime: props.shared.pythonRuntime,
             timeout: cdk.Duration.minutes(2),
@@ -71,6 +73,18 @@ export class HttpApiBackend extends Construct {
         props.dataBucket.grantRead(lambdaResolver);
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
+        lambdaResolver.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: [
+                    "bedrock:ListKnowledgeBases",
+                    "bedrock:ListTagsForResource",
+                    "bedrock:ListDataSources",
+                ],
+                resources: [
+                    `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`,
+                ],
+            })
+        );
 
         const schema = parse(readFileSync("lib/api/schema/schema.graphql", "utf8"));
 

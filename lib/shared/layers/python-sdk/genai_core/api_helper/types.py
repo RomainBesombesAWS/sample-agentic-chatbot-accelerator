@@ -3,6 +3,8 @@
 # This is AWS Content subject to the terms of the Customer Agreement
 # ----------------------------------------------------------------------
 from enum import Enum
+from pydantic import BaseModel
+from typing import Optional
 
 
 class ChatbotAction(Enum):
@@ -26,3 +28,19 @@ class CreateConfigurationResponse(Enum):
     INVALID_CONFIG = "INVALID_CONFIG"
     INVALID_NAME = "INVALID_NAME"
     UNKNOWN_ERROR = "UNKNOWN_ERROR"
+
+
+class KnowledgeBase(BaseModel):
+    """Python representation of `KnowledgeBase` defined in GraphQL schema
+
+    Attributes:
+        name (str): The name of the knowledge base
+        id (str): The unique identifier for the knowledge base
+        arn (str): The Amazon Resource Name (ARN) for the knowledge base
+        description (Optional[str]): Optional description of the knowledge base
+    """
+
+    name: str
+    id: str
+    arn: str
+    description: Optional[str]

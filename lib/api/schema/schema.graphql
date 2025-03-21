@@ -52,6 +52,19 @@ enum CreateConfigurationResponse {
     UNKNOWN_ERROR
 }
 
+type KnowledgeBase {
+    name: String!
+    id: String!
+    arn: String!
+    description: String
+}
+
+type S3DataSource {
+    name: String!
+    prefix: String!
+    description: String
+}
+
 type Mutation {
     sendQuery(data: String): String @aws_cognito_user_pools
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
@@ -77,6 +90,9 @@ type Query {
     getPresignedUrl(s3Uri: String!, pageNumber: Int): String @aws_cognito_user_pools
     # Configurations
     listConfigurations: [Configuration!]! @aws_cognito_user_pools
+    # Knowledge bases
+    listKnowledgeBases: [KnowledgeBase!]! @aws_cognito_user_pools
+    listDataSources(kbId: String!): [S3DataSource!]! @aws_cognito_user_pools
 }
 
 schema {
