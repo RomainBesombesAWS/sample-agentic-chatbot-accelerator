@@ -83,6 +83,7 @@ The workflow architecture is shown in [Figure 2](#fig-doc-processing). The high-
 
 2. **Locking - Concurrency Handling**
     - Check request timestamp for expiry, the lates request timestamp is stored in the _document-state_ table.
+    - Check document hash (Entity Tag) to remove unnecessary reprocessing
     - Lock the document for processing, tag it as locked in the _document-state_ table
 
 3. **CleanUp**

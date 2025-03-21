@@ -93,6 +93,8 @@ export class DataProcessing extends Construct {
                     bucket: events.EventField.fromPath("$.detail.bucket.name"),
                     key: events.EventField.fromPath("$.detail.object.key"),
                     s3RequestTimestamp: events.EventField.fromPath("$.time"),
+                    etag: events.EventField.fromPath("$.detail.object.etag"),
+                    detailType: events.EventField.fromPath("$.detail-type"),
 
                     prefixInput: props.dataProcessing.inputPrefix,
                     prefixDataSource: props.dataProcessing.dataSourcePrefix,

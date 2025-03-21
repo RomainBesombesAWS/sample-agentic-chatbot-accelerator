@@ -64,6 +64,8 @@ class OutputModel(BaseModel):
         bucket (str): document bucket
         key (str): document key
         processedOn (str): DateTime of request processing start
+        etag: (str): Document content hash
+        detailType (str): Request type
 
         prefixInput (str): S3 document input prefix
         prefixDataSource (str): S3 prefix for the knowledge base data source,
@@ -84,6 +86,8 @@ class OutputModel(BaseModel):
     bucket: str
     key: str
     processedOn: str
+    etag: str
+    detailType: str
 
     prefixInput: str
     prefixDataSource: str
@@ -114,6 +118,8 @@ class InputModel(BaseModel):
         bucket (str): Name of the S3 bucket containing the document
         key (str): S3 object key
         s3RequestTimestamp (str): S3 request timestamp
+        etag: (str): Document content hash
+        detailType (str): Request type
 
         prefixInput (str): S3 document input prefix
         prefixDataSource (str): S3 prefix for the knowledge base data source,
@@ -128,6 +134,9 @@ class InputModel(BaseModel):
     bucket: str
     key: str
     s3RequestTimestamp: str
+    etag: str
+    detailType: str
+
     prefixInput: str
     prefixDataSource: str
     prefixProcessing: str
@@ -172,6 +181,8 @@ def process_record(record: SQSRecord) -> OutputModel:
         key=payload.key,
         bucket=payload.bucket,
         processedOn=str(datetime.now(timezone.utc)),
+        etag=payload.etag,
+        detailType=payload.detailType,
         prefixInput=payload.prefixInput,
         prefixDataSource=payload.prefixDataSource,
         prefixProcessing=payload.prefixProcessing,

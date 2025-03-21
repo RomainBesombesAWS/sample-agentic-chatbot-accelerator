@@ -20,6 +20,8 @@
                             "s3RequestTimestamp": "{% $states.input.s3RequestTimestamp %}",
                             "bucket": "{% $states.input.bucket %}",
                             "key": "{% $states.input.key %}",
+                            "eTag": "{% $states.input.etag %}",
+                            "detailType": "{% $states.input.detailType %}",
 
                             "prefixProcessing": "{% $states.input.prefixProcessing %}",
                             "prefixDataSource": "{% $states.input.prefixDataSource %}",
@@ -55,7 +57,35 @@
                                 "Next": "Expired Request"
                             }
                         ],
+                        "Next": "Check Object Etag"
+                    },
+                    "Check Object Etag":{
+                        "Type" :"Task",
+                        "Resource" : "arn:aws:states:::dynamodb:updateItem",
+                        "Arguments": {
+                            "TableName": "${tableDocumentProcessingState}",
+                            "Key": {
+                                "DocumentId": {
+                                    "S": "{% $documentId %}"
+                                }
+                            },
+                            "UpdateExpression": "REMOVE NonExistingElement",
+                            "ExpressionAttributeValues": {
+                                ":eTagValue": { "S": "{% $eTag %}" },
+                                ":detailTypeValue": { "S": "{% $detailType %}" },
+                                ":objectCreatedValue": { "S": "Object Created" }
+                            },
+                            "ConditionExpression": "(attribute_not_exists(DocumentId) OR ETag <> :eTagValue OR :detailTypeValue <> :objectCreatedValue)"
+
+                        },
+                        "Catch": [
+                            {
+                                "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+                                "Next": "Expired Request"
+                            }
+                        ],
                         "Next": "Lock Record"
+
                     },
                     "Lock Record": {
                         "Type": "Task",
@@ -67,7 +97,7 @@
                                     "S": "{% $documentId %}"
                                 }
                             },
-                            "UpdateExpression": "SET ExecutionId = :executionIdValue, BucketName = :bucketNameValue, ObjectName = :objectNameValue, DocumentStatus = :documentStatusValue, ProcessingStartedOn = :processedOnValue, DocumentType = :documentTypeValue, Extension = :extensionValue, LockedBy = :executionIdValue, TextExtractionStatus= :textExtractionStatusValue",
+                            "UpdateExpression": "SET ExecutionId = :executionIdValue, BucketName = :bucketNameValue, ObjectName = :objectNameValue, DocumentStatus = :documentStatusValue, ProcessingStartedOn = :processedOnValue, DocumentType = :documentTypeValue, Extension = :extensionValue, LockedBy = :executionIdValue, TextExtractionStatus= :textExtractionStatusValue, ETag= :eTagValue",
                             "ExpressionAttributeValues": {
                                 ":executionIdValue": { "S": "{% $executionId %}" },
                                 ":bucketNameValue": { "S": "{% $bucket %}" },
@@ -76,7 +106,8 @@
                                 ":processedOnValue": { "S": "{% $processedOn %}" },
                                 ":documentTypeValue": { "S": "{% $documentType %}" },
                                 ":extensionValue": { "S": "{% $documentExtension %}" },
-                                ":textExtractionStatusValue": { "S": "UNDEFINED" }
+                                ":textExtractionStatusValue": { "S": "UNDEFINED" },
+                                ":eTagValue": { "S": "{% $eTag %}" }
                             },
                             "ConditionExpression": "(attribute_not_exists(LockedBy))"
                         },
