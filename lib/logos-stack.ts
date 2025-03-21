@@ -81,6 +81,11 @@ export class LogosStack extends cdk.Stack {
         const actionGroups = new ActionGroups(this, "ActionGroupsConstruct", {
             shared: shared,
             config: props.config,
+            createActionGroupFilter: new Set(
+                Object.values(props.config.agentParameters ?? {})
+                    .map((agent) => agent.actionGroups ?? [])
+                    .flat()
+            ),
         });
 
         const agents: { [key: string]: Agent } = Object.fromEntries(

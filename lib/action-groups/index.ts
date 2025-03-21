@@ -25,6 +25,7 @@ import { ActionGroupName } from "../shared/types";
 interface ActionGroupsProps {
     readonly shared: Shared;
     readonly config: SystemConfig;
+    readonly createActionGroupFilter: Set<String>;
 }
 
 export class ActionGroups extends Construct {
@@ -35,16 +36,37 @@ export class ActionGroups extends Construct {
         super(scope, id);
 
         const prefix = generatePrefix(this, props.config.prefix);
+        this.actionGroups = {} as Record<ActionGroupName, bedrock.AgentActionGroup>;
 
+        if (props.createActionGroupFilter.has(ActionGroupName.DATETIME)) {
+            console.log("Creating DateTime Action Group");
+            const agDateTime = this.createDateTimeActionGroup(this, props.shared, prefix);
+            this.actionGroups[ActionGroupName.DATETIME] = agDateTime;
+        }
+    }
+
+    /**
+     * Creates a DateTime action group for the Bedrock agent
+     * @param scope The construct scope
+     * @param shared Shared resources
+     * @param prefix Prefix for naming resources
+     * @returns A Bedrock agent action group
+     */
+
+    private createDateTimeActionGroup(
+        scope: Construct,
+        shared: Shared,
+        prefix: string
+    ): bedrock.AgentActionGroup {
         // TODO - separate the action Group From the Agent
         const lambdaTimeout = 3;
-        const funcTime = createLambda(this, {
+        const funcTime = createLambda(scope, {
             name: `${prefix}-actiongroup-datetime`,
             asset: "ag-datetime",
             handler: "index.handler",
             timeout: lambdaTimeout,
             memorySize: 512,
-            shared: props.shared,
+            shared: shared,
             envs: {
                 DEFAULT_TIME_ZONE: "UTC",
             },
@@ -76,8 +98,6 @@ export class ActionGroups extends Construct {
             true
         );
 
-        this.actionGroups = {
-            [ActionGroupName.DATETIME]: agDateTime,
-        };
+        return agDateTime;
     }
 }
