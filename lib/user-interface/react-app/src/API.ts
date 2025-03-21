@@ -21,6 +21,14 @@ export type DeleteConfigurationResult = {
   deleted: boolean,
 };
 
+export enum CreateConfigurationResponse {
+  SUCCESSFUL = "SUCCESSFUL",
+  INVALID_CONFIG = "INVALID_CONFIG",
+  INVALID_NAME = "INVALID_NAME",
+  UNKNOWN_ERROR = "UNKNOWN_ERROR",
+}
+
+
 export type Session = {
   __typename: "Session",
   id: string,
@@ -112,7 +120,7 @@ export type CreateConfigurationMutationVariables = {
 };
 
 export type CreateConfigurationMutation = {
-  createConfiguration?: boolean | null,
+  createConfiguration?: CreateConfigurationResponse | null,
 };
 
 export type PublishFeedbackMutationVariables = {

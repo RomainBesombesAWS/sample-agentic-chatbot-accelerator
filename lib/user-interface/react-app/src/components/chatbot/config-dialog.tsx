@@ -22,7 +22,7 @@ import {
 } from "@cloudscape-design/components";
 
 import { CodeEditorProps } from "@cloudscape-design/components/code-editor";
-import { Configuration } from "../../API";
+import { Configuration, CreateConfigurationResponse } from "../../API";
 
 import { createConfiguration as createConfigurationMut } from "../../graphql/mutations";
 import { useTranslation } from "react-i18next";
@@ -153,7 +153,7 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
     const addConfiguration = async () => {
         if (!props.configDialog.id || !props.configDialog.value) return;
 
-        let mutationSuccessful = false;
+        let mutationSuccessful = CreateConfigurationResponse.UNKNOWN_ERROR;
 
         try {
             const response = await client.graphql({
@@ -165,14 +165,28 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
                 },
             });
             mutationSuccessful = response.data.createConfiguration;
+            console.log(mutationSuccessful);
 
-            if (!mutationSuccessful) {
-                setError("Configuration is not valid");
+            if (mutationSuccessful === CreateConfigurationResponse.INVALID_NAME) {
+                setError(
+                    "Configuration name already exists. Please choose a different name for your configuration."
+                );
+            } else if (mutationSuccessful === CreateConfigurationResponse.INVALID_CONFIG) {
+                setError(
+                    "Invalid configuration format. Please verify that all required fields are properly filled and try again."
+                );
+            } else if (mutationSuccessful === CreateConfigurationResponse.UNKNOWN_ERROR) {
+                setError(
+                    "Unable to save the configuration. Please try again later or contact support if the problem persists."
+                );
             }
         } catch (err) {
             console.error("Mutation error:", err);
+            setError(
+                "An unexpected error occurred while saving your configuration. Please try again or contact support if the issue persists."
+            );
         }
-        if (mutationSuccessful) {
+        if (mutationSuccessful === CreateConfigurationResponse.SUCCESSFUL) {
             props.setConfigDialog((previousConfigDialog) => ({
                 ...previousConfigDialog,
                 visible: false,
@@ -187,17 +201,19 @@ export default function ConfigurationManager(props: ConfigurationManagerProps) {
             value: "",
             visible: false,
         }));
+        setError("");
         setFile(null);
     };
 
     return (
         <Modal
-            onDismiss={() =>
+            onDismiss={() => {
                 props.setConfigDialog((previousConfigDialog) => ({
                     ...previousConfigDialog,
                     visible: false,
-                }))
-            }
+                }));
+                setError("");
+            }}
             visible={props.configDialog.visible}
             footer={
                 <Box float="right">

@@ -45,6 +45,13 @@ type DeleteConfigurationResult @aws_cognito_user_pools {
     deleted: Boolean!
 }
 
+enum CreateConfigurationResponse {
+    SUCCESSFUL
+    INVALID_CONFIG
+    INVALID_NAME
+    UNKNOWN_ERROR
+}
+
 type Mutation {
     sendQuery(data: String): String @aws_cognito_user_pools
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
@@ -53,7 +60,7 @@ type Mutation {
         @aws_iam
     # Configurations
     deleteConfiguration(configName: String!): DeleteConfigurationResult @aws_cognito_user_pools
-    createConfiguration(configName: String!, configValue: String!, isAgenticMode: Boolean): Boolean @aws_cognito_user_pools
+    createConfiguration(configName: String!, configValue: String!, isAgenticMode: Boolean): CreateConfigurationResponse @aws_cognito_user_pools
     # Feedback
     publishFeedback(feedback: String!, messageId: String!, messageType:String!, sessionId: String!): Boolean @aws_cognito_user_pools
 }

@@ -17,6 +17,7 @@ from genai_core.bedrock.types import (
     KnowledgeBaseInferenceConfiguration,
     AgentInferenceConfiguration,
 )
+from genai_core.api_helper.types import CreateConfigurationResponse
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -141,17 +142,29 @@ def delete_configuration(user_id: str, configName: str) -> Mapping:
 @fetch_user_id(router)
 def create_configuration(
     user_id: str, configName: str, configValue: str, isAgenticMode: bool
-) -> bool:
+) -> str:
     """Creates a new configuration for a given user.
+
+    This function validates the configuration JSON, checks for naming conflicts with shared
+    configurations, and stores the configuration in DynamoDB. The configuration can be either
+    an agent configuration or a knowledge base configuration based on the isAgenticMode flag.
 
     Args:
         user_id (str): The ID of the user creating the configuration
-        configName (str): The name/identifier for the new configuration
-        configValue (str): JSON string containing the configuration value/content
-        isAgenticMode (bool): Flag indicating if this is an agent configuration
+        configName (str): The name/identifier for the new configuration. Must not conflict
+            with any existing shared configuration names.
+        configValue (str): JSON string containing the configuration value/content. Must be
+            valid JSON and match either AgentInferenceConfiguration or
+            KnowledgeBaseInferenceConfiguration schema.
+        isAgenticMode (bool): Flag indicating if this is an agent configuration (True) or
+            knowledge base configuration (False)
 
     Returns:
-        bool: True if configuration was created successfully, False otherwise
+        CreateConfigurationResponse: Enum indicating the result of the operation:
+            - SUCCESSFUL: Configuration created successfully
+            - INVALID_CONFIG: Configuration JSON is invalid or does not match schema
+            - INVALID_NAME: Configuration name conflicts with existing shared config
+            - UNKNOWN_ERROR: Error occurred while accessing DynamoDB
 
     Raises:
         ClientError: If there is an error accessing DynamoDB, logged as exception
@@ -173,18 +186,19 @@ def create_configuration(
             )
     except (json.JSONDecodeError, pydantic.ValidationError):
         logger.error("Invalid configuration")
-        return False
+        return CreateConfigurationResponse.INVALID_CONFIG.value
 
     try:
-
-        # Check if item exists
-        existing_item = TABLE.get_item(
+        shared_check_response = TABLE.get_item(
             Key={"ConfigName": configName, "UserId": "shared"}
-        ).get("Item")
+        )
+        custom_check_response = TABLE.get_item(
+            Key={"ConfigName": configName, "UserId": user_id}
+        )
 
-        if existing_item:
-            logger.error(f"Not allowed to use configuration name '{configName}'.")
-            return False
+        if ("Item" in shared_check_response) or ("Item" in custom_check_response):
+            logger.warning(f"Configuration name '{configName}' already exists.")
+            return CreateConfigurationResponse.INVALID_NAME.value
 
         TABLE.put_item(
             Item={
@@ -193,9 +207,10 @@ def create_configuration(
                 "Value": configValue,
                 "IsCustom": True,
                 "AgentMode": isAgenticMode,
-            }
+            },
         )
-        return True
+        logger.info(f"Created new config {configName} for user {user_id}")
     except ClientError as error:
         logger.exception(error)
-        return False
+        return CreateConfigurationResponse.UNKNOWN_ERROR.value
+    return CreateConfigurationResponse.SUCCESSFUL.value

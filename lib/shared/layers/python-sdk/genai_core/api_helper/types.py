@@ -19,3 +19,10 @@ class ChatbotAction(Enum):
     RUN = "run"
     ON_NEW_LLM_TOKEN = "on_new_llm_token"
     FINAL_RESPONSE = "final_response"
+
+
+class CreateConfigurationResponse(Enum):
+    SUCCESSFUL = "SUCCESSFUL"
+    INVALID_CONFIG = "INVALID_CONFIG"
+    INVALID_NAME = "INVALID_NAME"
+    UNKNOWN_ERROR = "UNKNOWN_ERROR"
