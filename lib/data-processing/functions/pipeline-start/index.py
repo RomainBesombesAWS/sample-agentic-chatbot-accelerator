@@ -227,7 +227,7 @@ def handler(event: SQSEvent, _: LambdaContext):
 
         SFN_CLIENT.start_execution(
             stateMachineArn=STATE_MACHINE_ARN,
-            input=json.dumps([d.__dict__ for d in documents]),
+            input=json.dumps([d.model_dump() for d in documents]),
         )
 
         body_returned = f"Number of documents started: {len(documents)}"

@@ -23,6 +23,7 @@
                             "eTag": "{% $states.input.etag %}",
                             "detailType": "{% $states.input.detailType %}",
 
+                            "prefixInput": "{% $states.input.prefixInput %}",
                             "prefixProcessing": "{% $states.input.prefixProcessing %}",
                             "prefixDataSource": "{% $states.input.prefixDataSource %}",
                             "midfixStaging": "{% $states.input.midfixStaging %}",
@@ -97,7 +98,7 @@
                                     "S": "{% $documentId %}"
                                 }
                             },
-                            "UpdateExpression": "SET ExecutionId = :executionIdValue, BucketName = :bucketNameValue, ObjectName = :objectNameValue, DocumentStatus = :documentStatusValue, ProcessingStartedOn = :processedOnValue, DocumentType = :documentTypeValue, Extension = :extensionValue, LockedBy = :executionIdValue, TextExtractionStatus= :textExtractionStatusValue, ETag= :eTagValue",
+                            "UpdateExpression": "SET ExecutionId = :executionIdValue, BucketName = :bucketNameValue, ObjectName = :objectNameValue, DocumentStatus = :documentStatusValue, ProcessingStartedOn = :processedOnValue, DocumentType = :documentTypeValue, Extension = :extensionValue, LockedBy = :executionIdValue, TextExtractionStatus= :textExtractionStatusValue, ETag= :eTagValue, RawInputPrefix = :rawPrefix, DataSourcePrefix = :dstPrefix",
                             "ExpressionAttributeValues": {
                                 ":executionIdValue": { "S": "{% $executionId %}" },
                                 ":bucketNameValue": { "S": "{% $bucket %}" },
@@ -107,7 +108,9 @@
                                 ":documentTypeValue": { "S": "{% $documentType %}" },
                                 ":extensionValue": { "S": "{% $documentExtension %}" },
                                 ":textExtractionStatusValue": { "S": "UNDEFINED" },
-                                ":eTagValue": { "S": "{% $eTag %}" }
+                                ":eTagValue": { "S": "{% $eTag %}" },
+                                ":rawPrefix": { "S": "{% $prefixInput %}" },
+                                ":dstPrefix": { "S": "{% $prefixDataSource %}" }
                             },
                             "ConditionExpression": "(attribute_not_exists(LockedBy))"
                         },
