@@ -134,6 +134,7 @@ export class LogosStack extends cdk.Stack {
             userPool: auth.userPool,
             dataBucket: DataProcessing._dataBucket,
             configTable: inferenceConfigTable,
+            documentTable: DataProcessing._documentTable,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {

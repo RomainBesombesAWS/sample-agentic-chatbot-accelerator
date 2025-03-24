@@ -6,13 +6,17 @@
 import os
 import json
 import boto3
+from boto3.dynamodb.conditions import Attr
+
 from typing import Sequence, Mapping
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from genai_core.api_helper.auth import fetch_user_id
 from botocore.exceptions import ClientError
 
-from genai_core.api_helper.types import KnowledgeBase, S3DataSource
+from genai_core.api_helper.types import KnowledgeBase, S3DataSource, S3Document
+
+from genai_core.exceptions import ReadFromDynamoError
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -20,14 +24,16 @@ router = Router()
 logger = Logger(service="graphQL-knowledgeBasesRoute")
 # -------------------------------------------------------------------- #
 
-# --------------------------- AWS CLIENTS ---------------------------- #
+# ---------------------- AWS CLIENTS/RESOURCES ----------------------- #
 CLIENT = boto3.client("bedrock-agent")
+DYNAMO_DB_RESOURCE = boto3.resource("dynamodb")
 # -------------------------------------------------------------------- #
 
 # ------------------------- Environment Variables ------------------------ #
 AWS_REGION = os.environ.get("AWS_DEFAULT_REGION")
 AWS_ACCOUNT = boto3.client("sts").get_caller_identity().get("Account")
 ENV_PREFIX = os.environ["ENV_PREFIX"]
+DOCUMENT_TABLE_NAME = os.environ.get("DOCUMENT_TABLE_NAME")
 # ------------------------------------------------------------------------ #
 
 
@@ -136,7 +142,7 @@ def list_data_sources(user_id: str, kbId: str) -> Sequence[Mapping]:
                     description=data_source.get("description"),
                 )
                 logger.info(match_ds)
-                data_sources.append(match_ds.model_dump())
+                data_sources.append(match_ds.model_dump(exclude_none=True))
 
     except ClientError as err:
         logger.exception(err)
@@ -144,3 +150,33 @@ def list_data_sources(user_id: str, kbId: str) -> Sequence[Mapping]:
 
     logger.info(f"Found {len(data_sources)} data sources")
     return data_sources
+
+
+@router.resolver(field_name="listDocuments")
+@tracer.capture_method
+@fetch_user_id(router)
+def list_documents(user_id: str, prefixes: Sequence[str]) -> Sequence[Mapping]:
+    if not DOCUMENT_TABLE_NAME:
+        raise ValueError("Environment variable DOCUMENT_TABLE_NAME is not defined")
+
+    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)
+
+    def _query() -> Sequence:
+        filter_expression = Attr("DataSourcePrefix").is_in(prefixes)
+        projection_expression = "BucketName, DocumentType, ObjectName, RawInputPrefix"
+
+        response = table.scan(
+            FilterExpression=filter_expression,
+            ProjectionExpression=projection_expression,
+        )
+        return response.get("Items", [])
+
+    try:
+        documents = _query()
+    except ClientError as err:
+        logger.exception(err)
+        raise ReadFromDynamoError from err
+    logger.info(
+        f"[User {user_id}]: Found {len(documents)} under S3 data sources prefixes {prefixes}"
+    )
+    return [S3Document(**item).as_query_response() for item in documents]

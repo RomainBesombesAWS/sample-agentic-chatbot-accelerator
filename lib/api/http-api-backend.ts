@@ -31,6 +31,7 @@ export interface HttpApiBackendProps {
     readonly api: appsync.GraphqlApi;
     readonly dataBucket: s3.Bucket;
     readonly configTable: dynamodb.Table;
+    readonly documentTable: dynamodb.Table;
 }
 
 /**
@@ -64,6 +65,7 @@ export class HttpApiBackend extends Construct {
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 CONFIGURATION_TABLE_NAME: props.configTable.tableName,
                 ENV_PREFIX: props.config.prefix,
+                DOCUMENT_TABLE_NAME: props.documentTable.tableName,
             },
             runtime: props.shared.pythonRuntime,
             timeout: cdk.Duration.minutes(2),
@@ -73,6 +75,7 @@ export class HttpApiBackend extends Construct {
         props.dataBucket.grantRead(lambdaResolver);
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
+        props.documentTable.grantReadData(lambdaResolver);
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({
                 actions: [

@@ -66,6 +66,12 @@ type S3DataSource {
     description: String
 }
 
+type S3Document {
+    name: String!
+    uri: String!
+    documentType: String!
+}
+
 type Mutation {
     sendQuery(data: String): String @aws_cognito_user_pools
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
@@ -94,6 +100,7 @@ type Query {
     # Knowledge bases
     listKnowledgeBases: [KnowledgeBase!]! @aws_cognito_user_pools
     listDataSources(kbId: String!): [S3DataSource!]! @aws_cognito_user_pools
+    listDocuments(prefixes: [String!]!): [S3Document!]! @aws_cognito_user_pools
 }
 
 schema {

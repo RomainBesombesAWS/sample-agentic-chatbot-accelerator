@@ -3,6 +3,7 @@
 # This is AWS Content subject to the terms of the Customer Agreement
 # ----------------------------------------------------------------------
 from enum import Enum
+from pathlib import Path
 from pydantic import BaseModel
 from typing import Optional, Sequence
 
@@ -59,3 +60,20 @@ class S3DataSource(BaseModel):
     id: str
     prefixes: Sequence[str]
     description: Optional[str]
+
+
+class S3Document(BaseModel):
+    BucketName: str
+    DocumentType: str
+    ObjectName: str
+    RawInputPrefix: str
+
+    def as_query_response(self):
+        return {
+            "name": Path(self.ObjectName).stem,
+            "uri": self._get_uri(),
+            "documentType": self.DocumentType,
+        }
+
+    def _get_uri(self):
+        return f"s3://{self.BucketName}/{self.RawInputPrefix}/{self.ObjectName}"
