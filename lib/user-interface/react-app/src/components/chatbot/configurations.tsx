@@ -89,7 +89,7 @@ export default function Configurations(props: ConfigurationsProps) {
                 sortingColumn: {
                     sortingField: "id", // Default sort by name
                 },
-                isDescending: true,
+                isDescending: false,
             },
         },
     });

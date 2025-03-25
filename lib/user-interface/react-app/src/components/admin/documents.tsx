@@ -5,7 +5,20 @@
 //
 // -----------------------------------------------------------------------
 import { useCallback, useContext, useEffect, useState } from "react";
-import { Select, Container, FormField, Table, Button } from "@cloudscape-design/components";
+import {
+    Select,
+    Container,
+    FormField,
+    Table,
+    Button,
+    CollectionPreferences,
+    Pagination,
+    Header,
+    SpaceBetween,
+    Box,
+    TextFilter,
+} from "@cloudscape-design/components";
+import { useCollection } from "@cloudscape-design/collection-hooks";
 
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
@@ -37,6 +50,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
     const [tableLoading, setTableLoading] = useState<boolean>(false);
     // state for documents
     const [documents, setDocuments] = useState<S3Document[]>([]);
+    const [selectedItems, setSelectedItems] = useState<S3Document[]>([]);
+    const [preferences, setPreferences] = useState({ pageSize: 20 });
 
     const apiClient = generateClient();
 
@@ -101,9 +116,53 @@ export default function DocumentManager(props: DocumentManagerProps) {
         })();
     }, [selectedKB, selectedDS]);
 
-    useEffect(() => {
-        // todo
-    }, []);
+    const EmptyState = ({
+        title,
+        subtitle,
+        action,
+    }: {
+        title: string;
+        subtitle?: string;
+        action: React.ReactNode;
+    }) => {
+        return (
+            <Box textAlign="center" color="inherit">
+                <Box variant="strong" textAlign="center" color="inherit">
+                    {title}
+                </Box>
+                <Box variant="p" padding={{ bottom: "s" }} color="inherit">
+                    {subtitle}
+                </Box>
+                {action}
+            </Box>
+        );
+    }; //
+    const { items, actions, collectionProps, filterProps, filteredItemsCount, paginationProps } =
+        useCollection(documents, {
+            pagination: { pageSize: preferences.pageSize },
+            selection: {},
+            sorting: {
+                defaultState: {
+                    sortingColumn: {
+                        sortingField: "name",
+                    },
+                    isDescending: false,
+                },
+            },
+            filtering: {
+                empty: (
+                    <EmptyState title="No instances" action={<Button>Create instance</Button>} />
+                ),
+                noMatch: (
+                    <EmptyState
+                        title="No matches"
+                        action={
+                            <Button onClick={() => actions.setFiltering("")}>Clear filter</Button>
+                        }
+                    />
+                ),
+            },
+        });
 
     return (
         <Container header="Document Manager">
@@ -113,10 +172,14 @@ export default function DocumentManager(props: DocumentManagerProps) {
                         data-locator="select-knowledge-base"
                         placeholder="Select a Knowledge Base"
                         filteringType="auto"
-                        selectedOption={{
-                            value: JSON.stringify(selectedKB) || "",
-                            label: selectedKB?.name || "",
-                        }}
+                        selectedOption={
+                            selectedKB
+                                ? {
+                                      value: JSON.stringify(selectedKB),
+                                      label: selectedKB.name,
+                                  }
+                                : null
+                        }
                         onChange={({ detail }) => {
                             if (!detail.selectedOption.value) return;
                             setSelectedKB(JSON.parse(detail.selectedOption.value) as KnowledgeBase);
@@ -133,10 +196,15 @@ export default function DocumentManager(props: DocumentManagerProps) {
                         data-locator="select-data-sources"
                         placeholder="Select a Data Source"
                         filteringType="auto"
-                        selectedOption={{
-                            value: JSON.stringify(selectedDS) || "",
-                            label: selectedDS?.name || "",
-                        }}
+                        disabled={!selectedKB}
+                        selectedOption={
+                            selectedDS
+                                ? {
+                                      value: JSON.stringify(selectedDS),
+                                      label: selectedDS.name,
+                                  }
+                                : null
+                        }
                         onChange={({ detail }) => {
                             if (!detail.selectedOption.value) return;
                             setSelectedDS(JSON.parse(detail.selectedOption.value) as S3DataSource);
@@ -150,9 +218,82 @@ export default function DocumentManager(props: DocumentManagerProps) {
             </div>
             {selectedKB && selectedDS && (
                 <Table
-                    items={documents}
+                    {...collectionProps}
+                    items={items}
+                    onSelectionChange={({ detail }) => {
+                        setSelectedItems(detail.selectedItems);
+                    }}
+                    selectedItems={selectedItems}
+                    selectionType="multi"
+                    trackBy="name"
                     loading={tableLoading}
                     loadingText="Loading documents..."
+                    stickyHeader={true}
+                    resizableColumns
+                    pagination={<Pagination {...paginationProps} />}
+                    preferences={
+                        <CollectionPreferences
+                            onConfirm={({ detail }) =>
+                                setPreferences({ pageSize: detail.pageSize ?? 20 })
+                            }
+                            title="Preferences"
+                            confirmLabel="Confirm"
+                            cancelLabel="Cancel"
+                            preferences={preferences}
+                            pageSizePreference={{
+                                title: "Page size",
+                                options: [
+                                    { value: 10, label: "10" },
+                                    { value: 20, label: "20" },
+                                    { value: 50, label: "50" },
+                                ],
+                            }}
+                        />
+                    }
+                    header={
+                        <Header
+                            description="Documents"
+                            variant="awsui-h1-sticky"
+                            actions={
+                                <SpaceBetween direction="horizontal" size="m" alignItems="center">
+                                    <Button
+                                        iconAlt="Add"
+                                        iconName="add-plus"
+                                        variant="inline-link"
+                                        onClick={() => console.log("Upload TODO")}
+                                    >
+                                        {"Upload documents"}
+                                    </Button>
+                                    <Button
+                                        iconAlt="Refresh"
+                                        iconName="refresh"
+                                        variant="inline-link"
+                                        onClick={() => listDocuments()}
+                                    >
+                                        {"Refresh"}
+                                    </Button>
+                                    <Button
+                                        disabled={selectedItems.length == 0}
+                                        iconAlt="Delete"
+                                        iconName="delete-marker"
+                                        variant="inline-link"
+                                        onClick={() => console.log("Delete TODO")}
+                                    >
+                                        {"Delete"}
+                                    </Button>
+                                </SpaceBetween>
+                            }
+                        >
+                            {"Data source content"}
+                        </Header>
+                    }
+                    filter={
+                        <TextFilter
+                            {...filterProps}
+                            countText={`${filteredItemsCount} matches`}
+                            filteringAriaLabel="Filter instances"
+                        />
+                    }
                     columnDefinitions={[
                         {
                             id: "name",
@@ -180,8 +321,15 @@ export default function DocumentManager(props: DocumentManagerProps) {
                                     {item.name}
                                 </Button>
                             ),
+                            sortingField: "name",
+                            isRowHeader: true,
                         },
-                        { id: "type", header: "Type", cell: (item) => item.documentType },
+                        {
+                            id: "type",
+                            header: "Type",
+                            cell: (item) => item.documentType,
+                            isRowHeader: true,
+                        },
                     ]}
                     data-locator="documents-table"
                 />
