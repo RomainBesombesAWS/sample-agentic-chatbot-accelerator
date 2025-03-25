@@ -108,3 +108,15 @@ export const listDataSources = /* GraphQL */ `query ListDataSources($kbId: Strin
   APITypes.ListDataSourcesQueryVariables,
   APITypes.ListDataSourcesQuery
 >;
+export const listDocuments = /* GraphQL */ `query ListDocuments($prefixes: [String!]!) {
+  listDocuments(prefixes: $prefixes) {
+    name
+    uri
+    documentType
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListDocumentsQueryVariables,
+  APITypes.ListDocumentsQuery
+>;

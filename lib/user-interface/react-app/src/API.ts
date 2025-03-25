@@ -71,6 +71,13 @@ export type S3DataSource = {
   description?: string | null,
 };
 
+export type S3Document = {
+  __typename: "S3Document",
+  name: string,
+  uri: string,
+  documentType: string,
+};
+
 export type SendQueryMutationVariables = {
   data?: string | null,
 };
@@ -251,6 +258,19 @@ export type ListDataSourcesQuery = {
     id: string,
     prefixes: Array< string >,
     description?: string | null,
+  } >,
+};
+
+export type ListDocumentsQueryVariables = {
+  prefixes: Array< string >,
+};
+
+export type ListDocumentsQuery = {
+  listDocuments:  Array< {
+    __typename: "S3Document",
+    name: string,
+    uri: string,
+    documentType: string,
   } >,
 };
 

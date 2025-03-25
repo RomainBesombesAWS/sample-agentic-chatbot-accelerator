@@ -12,6 +12,7 @@ import NotFound from "./pages/not-found";
 
 import SessionPage from "./pages/chatbot/sessions";
 import ConfigurationPage from "./pages/chatbot/configurations";
+import DocumentManagerPage from "./pages/admin/documents";
 
 function App() {
     // const appContext = useContext(AppContext);
@@ -28,6 +29,7 @@ function App() {
                         <Route path="/:sessionId" element={<Playground />} />
                         <Route path="/sessions" element={<SessionPage />} />
                         <Route path="/configurations" element={<ConfigurationPage />} />
+                        <Route path="/documents" element={<DocumentManagerPage />} />
                         <Route path="*" element={<NotFound />} />
                     </Routes>
                 </div>

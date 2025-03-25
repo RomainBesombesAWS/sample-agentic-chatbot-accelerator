@@ -26,6 +26,12 @@ export default function NavigationPanel() {
                 href: "/configurations",
                 info: <Icon name="settings" />,
             },
+            {
+                type: "link",
+                text: "Document Manager",
+                href: "/documents",
+                info: <Icon name="folder-open" />,
+            },
             { type: "divider" },
             {
                 type: "link",
