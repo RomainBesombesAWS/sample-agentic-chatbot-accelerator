@@ -131,7 +131,7 @@ class AgentBaseCaller(BaseCaller):
 
     Args:
         client (BaseClient): Boto3 client for making API calls to Bedrock.
-        config_kbs (AgentKnowledgeBaseConfiguration): KBs configuration for agent inference.
+        config (AgentInferenceConfiguration): KBs configuration for agent inference.
         logger (Union[StdLogger, Logger]): Logger instance for tracking operations.
     """
 

@@ -74,7 +74,7 @@ This subscription architecture is optimized for real-time chat applications, ens
 - All [natively supported Bedrock Knowledge Bases formats](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-ds.html#kb-ds-supported-doc-formats-limits)
 - Multimedia content (video and audio files)
 
-The workflow architecture is shown in [Figure 2](#fig-doc-processing). The high-level steps are as follows:
+The workflow architecture is shown in [Figure 2](#fig-pipeline). The high-level steps are as follows:
 
 1. **Kick-off condition**
     - Triggered by file uploads to the _inputPrefix_ (see `configs.ts`, e.g. `inputs/`) prefix in the Amazon S3 _data-bucket_ (handled by Amazon EventBridge)

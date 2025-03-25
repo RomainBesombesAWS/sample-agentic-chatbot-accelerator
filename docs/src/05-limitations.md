@@ -6,7 +6,7 @@ The project deliberately concentrates on Retrieval-Augmented Generation (RAG) an
 
 ## Configuration
 
-Current configuration management relies on a [CLI tool](../../scripts/create_inference_configuration.py), which, while functional, presents certain usability challenges. Users might inadvertently introduce errors, such as referencing knowledge base IDs that don't align with CDK-deployed resources, potentially causing IAM permission issues. A planned enhancement includes implementing a guided, multi-page configuration wizard to mitigate these risks and improve user experience.
+Current configuration management relies on two separate CLI tools for [Agents](../../scripts/create_agent_inference_configuration.py) and [KBs](../../scripts/create_kb_inference_configuration.py), which, while functional, present certain usability challenges. Users might inadvertently introduce errors, such as referencing knowledge base IDs that don't align with CDK-deployed resources, potentially causing IAM permission issues. A planned enhancement includes implementing a guided, multi-page configuration wizard to mitigate these risks and improve user experience.
 
 ## Metadata
 
