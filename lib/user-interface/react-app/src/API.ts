@@ -76,6 +76,7 @@ export type S3Document = {
   name: string,
   uri: string,
   documentType: string,
+  inputPrefix: string,
 };
 
 export type SendQueryMutationVariables = {
@@ -271,6 +272,7 @@ export type ListDocumentsQuery = {
     name: string,
     uri: string,
     documentType: string,
+    inputPrefix: string,
   } >,
 };
 

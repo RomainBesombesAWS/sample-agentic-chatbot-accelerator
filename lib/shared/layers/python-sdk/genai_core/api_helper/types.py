@@ -73,6 +73,7 @@ class S3Document(BaseModel):
             "name": Path(self.ObjectName).stem,
             "uri": self._get_uri(),
             "documentType": self.DocumentType,
+            "inputPrefix": self.RawInputPrefix,
         }
 
     def _get_uri(self):

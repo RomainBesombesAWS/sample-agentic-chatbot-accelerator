@@ -113,6 +113,7 @@ export const listDocuments = /* GraphQL */ `query ListDocuments($prefixes: [Stri
     name
     uri
     documentType
+    inputPrefix
     __typename
   }
 }

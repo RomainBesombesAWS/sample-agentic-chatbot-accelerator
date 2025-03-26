@@ -34,8 +34,6 @@ export default function AppConfigured() {
 
                 const currentConfig = awsExports;
 
-                // Extract the query string from the current URL
-
                 setConfig(currentConfig);
             } catch (e) {
                 console.error(e);

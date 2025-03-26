@@ -70,6 +70,7 @@ type S3Document {
     name: String!
     uri: String!
     documentType: String!
+    inputPrefix: String!
 }
 
 type Mutation {

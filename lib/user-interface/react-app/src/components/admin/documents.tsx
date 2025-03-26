@@ -17,13 +17,19 @@ import {
     SpaceBetween,
     Box,
     TextFilter,
+    FileUpload,
+    Modal,
+    ProgressBar,
 } from "@cloudscape-design/components";
 import { useCollection } from "@cloudscape-design/collection-hooks";
 
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 
+import { Amplify } from "aws-amplify";
 import { generateClient } from "aws-amplify/api";
+import { uploadData } from "aws-amplify/storage";
+
 import { KnowledgeBase, S3DataSource, S3Document } from "../../API";
 import {
     listKnowledgeBases as listKnowledgeBasesQuery,
@@ -52,6 +58,11 @@ export default function DocumentManager(props: DocumentManagerProps) {
     const [documents, setDocuments] = useState<S3Document[]>([]);
     const [selectedItems, setSelectedItems] = useState<S3Document[]>([]);
     const [preferences, setPreferences] = useState({ pageSize: 20 });
+    // states for document upload
+    const [uploadModalVisible, setUploadModalVisible] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({});
+    const [uploadError, setUploadError] = useState<string | null>(null);
+    const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
 
     const apiClient = generateClient();
 
@@ -164,6 +175,124 @@ export default function DocumentManager(props: DocumentManagerProps) {
             },
         });
 
+    useEffect(() => {
+        console.log("Current Amplify config:", Amplify.getConfig());
+    }, []);
+
+    const handleFileUpload = async () => {
+        // TODO - think how to solve situation where data source is empty (!documents.length)
+        if (!selectedFiles.length || !selectedKB || !selectedDS || !documents.length || !appContext)
+            return;
+
+        setUploadError(null);
+
+        // Find the most common input prefix from documents
+        const prefixCounts = documents.reduce((acc: { [key: string]: number }, doc) => {
+            acc[doc.inputPrefix] = (acc[doc.inputPrefix] || 0) + 1;
+            return acc;
+        }, {});
+        const mostCommonPrefix = Object.entries(prefixCounts).reduce((a, b) =>
+            a[1] > b[1] ? a : b
+        )[0];
+        try {
+            const uploadPromises = selectedFiles.map(async (file) => {
+                const key = `${mostCommonPrefix}/${file.name}`;
+                try {
+                    const result = await uploadData({
+                        path: key,
+                        data: file,
+                        options: {
+                            contentType: file.type,
+                            onProgress: ({ transferredBytes, totalBytes }) => {
+                                if (!totalBytes) return;
+
+                                const percentage = (transferredBytes / totalBytes) * 100;
+                                setUploadProgress((prev) => ({
+                                    ...prev,
+                                    [file.name]: percentage,
+                                }));
+                            },
+                        },
+                    }).result;
+
+                    return result;
+                } catch (error) {
+                    console.error(`Error uploading ${file.name}:`, error);
+                    throw error;
+                }
+            });
+
+            await Promise.all(uploadPromises);
+            // TODO check that something was written into DynamoDB
+            await listDocuments();
+            setUploadModalVisible(false);
+            setUploadProgress({});
+            setSelectedFiles([]);
+        } catch (error) {}
+    };
+
+    const uploadModal = (
+        <Modal
+            visible={uploadModalVisible}
+            onDismiss={() => {
+                setUploadModalVisible(false);
+                setSelectedFiles([]);
+                setUploadProgress({});
+                setUploadError(null);
+            }}
+            header="Upload Documents"
+            closeAriaLabel="Close modal"
+            footer={
+                <Box float="right">
+                    <SpaceBetween direction="horizontal" size="xs">
+                        <Button variant="link" onClick={() => setUploadModalVisible(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleFileUpload}
+                            disabled={selectedFiles.length === 0}
+                        >
+                            Upload
+                        </Button>
+                    </SpaceBetween>
+                </Box>
+            }
+        >
+            <SpaceBetween size="l">
+                <FileUpload
+                    onChange={({ detail }) => {
+                        setSelectedFiles(detail.value);
+                        setUploadError(null);
+                    }}
+                    value={selectedFiles}
+                    i18nStrings={{
+                        uploadButtonText: () => `Choose files`,
+                        dropzoneText: () => `Drop files to upload`,
+                        removeFileAriaLabel: (e) => `Remove file ${e + 1}`,
+                        limitShowFewer: "Show fewer files",
+                        limitShowMore: "Show more files",
+                        errorIconAriaLabel: "Error",
+                    }}
+                    multiple
+                    showFileLastModified
+                    showFileSize
+                    tokenLimit={3}
+                    constraintText="File types supported: PDF, DOC, DOCX, TXT, MD, MP4, MOV, MP3,"
+                    accept=".pdf,.doc,.docx,.txt,.md,.mp4,.mov,.mp3"
+                    errorText={uploadError}
+                />
+
+                {Object.entries(uploadProgress).map(([fileName, progress]) => (
+                    <Box key={fileName}>
+                        <Box variant="p">{fileName}</Box>
+                        <ProgressBar value={progress} label={`${Math.round(progress)}%`} />
+                    </Box>
+                ))}
+            </SpaceBetween>
+        </Modal>
+    );
+
     return (
         <Container header="Document Manager">
             <div className={styles.document_container}>
@@ -260,7 +389,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                                         iconAlt="Add"
                                         iconName="add-plus"
                                         variant="inline-link"
-                                        onClick={() => console.log("Upload TODO")}
+                                        onClick={() => setUploadModalVisible(true)}
                                     >
                                         {"Upload documents"}
                                     </Button>
@@ -268,7 +397,11 @@ export default function DocumentManager(props: DocumentManagerProps) {
                                         iconAlt="Refresh"
                                         iconName="refresh"
                                         variant="inline-link"
-                                        onClick={() => listDocuments()}
+                                        onClick={async () => {
+                                            setTableLoading(true);
+                                            await listDocuments();
+                                            setTableLoading(false);
+                                        }}
                                     >
                                         {"Refresh"}
                                     </Button>
@@ -334,6 +467,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     data-locator="documents-table"
                 />
             )}
+            {uploadModal}
         </Container>
     );
 }

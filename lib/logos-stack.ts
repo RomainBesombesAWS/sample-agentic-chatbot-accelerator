@@ -47,7 +47,7 @@ export class LogosStack extends cdk.Stack {
 
         const shared = new Shared(this, "Shared", lambdaArchitecture);
 
-        const pipelines: { [key: string]: DataProcessing } = Object.fromEntries(
+        Object.fromEntries(
             Object.entries(props.config.dataProcessingParameters ?? {}).map(([_name, _config]) => [
                 _name,
                 new DataProcessing(this, `DataProcessingPipeline-${_name}`, {
@@ -167,6 +167,7 @@ export class LogosStack extends cdk.Stack {
             userPoolClientId: auth.userPoolClient.userPoolClientId,
             identityPool: auth.identityPool,
             api: api,
+            dataBucket: DataProcessing._dataBucket,
         });
 
         // Suppressing CDK-NAG errors:

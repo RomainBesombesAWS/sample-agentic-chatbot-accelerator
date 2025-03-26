@@ -6,6 +6,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 import * as cdk from "aws-cdk-lib";
 import * as cognitoIdentityPool from "@aws-cdk/aws-cognito-identitypool-alpha";
 import * as s3 from "aws-cdk-lib/aws-s3";
+import * as iam from "aws-cdk-lib/aws-iam";
 import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
@@ -28,6 +29,7 @@ export interface UserInterfaceProps {
     readonly userPoolClientId: string;
     readonly identityPool: cognitoIdentityPool.IdentityPool;
     readonly api: ChatbotApi;
+    readonly dataBucket: s3.Bucket;
 }
 
 /**
@@ -76,7 +78,16 @@ export class UserInterface extends Construct {
         });
         const distribution = publicWebsite.distribution;
         this.publishedDomain = publicWebsite.distribution.distributionDomainName;
-        const redirectSignIn = `https://${this.publishedDomain}`;
+
+        // Add permissions for authenticated users to upload to the data bucket
+
+        props.identityPool.authenticatedRole.addToPrincipalPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["s3:PutObject", "s3:GetObject", "s3:ListBucket", "s3:DeleteObject"],
+                resources: [props.dataBucket.bucketArn, `${props.dataBucket.bucketArn}/*`],
+            })
+        );
 
         const exportsAsset = s3deploy.Source.jsonData("aws-exports.json", {
             aws_project_region: cdk.Aws.REGION,
@@ -89,7 +100,6 @@ export class UserInterface extends Construct {
                 userPoolId: props.userPoolId,
                 userPoolWebClientId: props.userPoolClientId,
             },
-            // TODO - uncomment when APO added
             aws_appsync_graphqlEndpoint: props.api.graphqlApi.graphqlUrl,
             aws_appsync_region: cdk.Aws.REGION,
             aws_appsync_authenticationType: "AMAZON_COGNITO_USER_POOLS",
@@ -100,19 +110,39 @@ export class UserInterface extends Construct {
             aws_transcribe_region: cdk.Aws.REGION,
             aws_transcribe_default_languageCode:
                 props.config.transcribeDefaultParameters.languageCode,
-            // Todo - uncomment if source files in S3 bucket
-            // Storage: {
-            //   AWSS3: {
-            //     bucket: props.chatbotFilesBucket.bucketName,
-            //     region: cdk.Aws.REGION,
-            //   },
-            // },
-            // Todo - uncomment if you want to keep track of deployment configuration.
+            // Allow authenticated users to upload-delete files
+            aws_user_files_s3_bucket: props.dataBucket.bucketName,
+            aws_user_files_s3_bucket_region: cdk.Aws.REGION,
+            // Todo - fill if you want to keep track of deployment configuration.
             config: {},
         });
 
-        // Todo - add permissions if you want to allow users to upload files for chat
-        // props.identityPool
+        const cfnBucket = props.dataBucket.node.defaultChild as s3.CfnBucket;
+
+        cfnBucket.addPropertyOverride("CorsConfiguration", {
+            CorsRules: [
+                {
+                    AllowedHeaders: ["*"],
+                    AllowedMethods: [
+                        s3.HttpMethods.PUT,
+                        s3.HttpMethods.POST,
+                        s3.HttpMethods.GET,
+                        s3.HttpMethods.DELETE,
+                        s3.HttpMethods.HEAD,
+                    ],
+                    AllowedOrigins: [
+                        cdk.Token.asString(`https://${this.publishedDomain}`),
+                        "http://localhost:3000",
+                    ],
+                    ExposedHeaders: [
+                        "ETag",
+                        "x-amz-server-side-encryption",
+                        "x-amz-request-id",
+                        "x-amz-id-2",
+                    ],
+                },
+            ],
+        });
 
         const asset = s3deploy.Source.asset(pathToApp, {
             bundling: {
@@ -167,5 +197,15 @@ export class UserInterface extends Construct {
                 reason: "Bucket is the server access logs bucket for websiteBucket.",
             },
         ]);
+        NagSuppressions.addResourceSuppressions(
+            props.identityPool.authenticatedRole,
+            [
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "The wildcard is to cover all the objects in the data bucket.",
+                },
+            ],
+            true
+        );
     }
 }
