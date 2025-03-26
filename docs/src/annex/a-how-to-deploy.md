@@ -7,6 +7,15 @@ You can choose between two deployment methods:
 
 If you are facing challenges with local deployment that might be because peculiarities of your local setting. In that case, please proceed with deployment from an EC2 instance as described in this guide.
 
+**Note about Finch**
+
+We heard that some users struggled when using `finch` instead of `docker` for deployment. If you find yourself in the same situation:
+
+1. Open `~/.finch/finch.yaml` and set `rosetta: true`
+2. Rebuild the finch VM:
+      - `finch vm remove --force`
+      - `finch vm init`
+
 ## IAM Role Setup
 
 1. Create a new IAM role named `genaiic-deploy-from-ec2`:
