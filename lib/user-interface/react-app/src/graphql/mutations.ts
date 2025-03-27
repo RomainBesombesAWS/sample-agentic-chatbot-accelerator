@@ -92,3 +92,14 @@ export const publishFeedback = /* GraphQL */ `mutation PublishFeedback(
   APITypes.PublishFeedbackMutationVariables,
   APITypes.PublishFeedbackMutation
 >;
+export const deleteDocument = /* GraphQL */ `mutation DeleteDocument($uri: String!) {
+  deleteDocument(uri: $uri) {
+    id
+    deleted
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.DeleteDocumentMutationVariables,
+  APITypes.DeleteDocumentMutation
+>;

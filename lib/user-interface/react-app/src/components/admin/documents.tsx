@@ -37,6 +37,7 @@ import {
     listDocuments as listDocumentsQuery,
     getPresignedUrl as getPresignedUrlQuery,
 } from "../../graphql/queries";
+import { deleteDocument as deleteDocumentMut } from "../../graphql/mutations";
 
 import styles from "../../styles/admin.module.scss";
 
@@ -49,9 +50,11 @@ export default function DocumentManager(props: DocumentManagerProps) {
     // state saves options for knowledge bases - to set with query
     const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
     const [selectedKB, setSelectedKB] = useState<KnowledgeBase | null>(null);
+    const [isLoadingKB, setIsLoadingKB] = useState<boolean>(false);
     // state saves options for data sources- to set with query
     const [dataSources, setDataSources] = useState<S3DataSource[]>([]);
     const [selectedDS, setSelectedDS] = useState<S3DataSource | null>(null);
+    const [isLoadingDS, setIsLoadingDS] = useState<boolean>(false);
     // state for loading tables
     const [tableLoading, setTableLoading] = useState<boolean>(false);
     // state for documents
@@ -63,6 +66,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
     const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({});
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+    // states for document delete
+    const [showModalDelete, setShowModalDelete] = useState(false);
 
     const apiClient = generateClient();
 
@@ -70,8 +75,10 @@ export default function DocumentManager(props: DocumentManagerProps) {
         if (!appContext) return;
 
         try {
+            setIsLoadingKB(true);
             const result = await apiClient.graphql({ query: listKnowledgeBasesQuery });
             setKnowledgeBases(result.data!.listKnowledgeBases);
+            setIsLoadingKB(false);
         } catch (error) {
             console.log(Utils.getErrorMessage(error));
         }
@@ -81,6 +88,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
         if (!appContext || !selectedKB) return;
 
         try {
+            setIsLoadingDS(true);
             const result = await apiClient.graphql({
                 query: listDataSourcesQuery,
                 variables: {
@@ -88,6 +96,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                 },
             });
             setDataSources(result.data!.listDataSources);
+            setIsLoadingDS(false);
         } catch (error) {
             console.log(Utils.getErrorMessage(error));
         }
@@ -223,11 +232,14 @@ export default function DocumentManager(props: DocumentManagerProps) {
             });
 
             await Promise.all(uploadPromises);
-            // TODO check that something was written into DynamoDB
-            await listDocuments();
             setUploadModalVisible(false);
             setUploadProgress({});
             setSelectedFiles([]);
+
+            // TODO check that something was written into DynamoDB
+            setTableLoading(true);
+            await listDocuments();
+            setTableLoading(false);
         } catch (error) {}
     };
 
@@ -293,6 +305,55 @@ export default function DocumentManager(props: DocumentManagerProps) {
         </Modal>
     );
 
+    const deleteSelectedSessions = async () => {
+        if (!appContext) return;
+
+        try {
+            await Promise.all(
+                selectedItems.map((s) =>
+                    apiClient.graphql({
+                        query: deleteDocumentMut,
+                        variables: { uri: s.uri },
+                    })
+                )
+            );
+        } catch (error) {
+            console.error("Error deleting documents:", error);
+        }
+
+        setShowModalDelete(false);
+
+        setTableLoading(true);
+        await listDocuments();
+        setTableLoading(false);
+    };
+
+    const deleteModal = (
+        <Modal
+            onDismiss={() => setShowModalDelete(false)}
+            visible={showModalDelete}
+            footer={
+                <Box float="right">
+                    <SpaceBetween direction="horizontal" size="xs">
+                        {" "}
+                        <Button variant="link" onClick={() => setShowModalDelete(false)}>
+                            {"Cancel"}
+                        </Button>
+                        <Button variant="primary" onClick={deleteSelectedSessions}>
+                            {"OK"}
+                        </Button>
+                    </SpaceBetween>{" "}
+                </Box>
+            }
+            header={"Delete session" + (selectedItems.length > 1 ? "s" : "")}
+        >
+            {"Do you want to delete"}{" "}
+            {selectedItems.length == 1
+                ? `the document "${selectedItems[0].name}"?`
+                : `${selectedItems.length} documents?`}
+        </Modal>
+    );
+
     return (
         <Container header="Document Manager">
             <div className={styles.document_container}>
@@ -300,6 +361,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     <Select
                         data-locator="select-knowledge-base"
                         placeholder="Select a Knowledge Base"
+                        loadingText="Loading Knowledge Bases"
+                        statusType={isLoadingKB ? "loading" : undefined}
                         filteringType="auto"
                         selectedOption={
                             selectedKB
@@ -324,6 +387,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     <Select
                         data-locator="select-data-sources"
                         placeholder="Select a Data Source"
+                        loadingText="Loading Data Sources"
+                        statusType={isLoadingDS ? "loading" : undefined}
                         filteringType="auto"
                         disabled={!selectedKB}
                         selectedOption={
@@ -410,7 +475,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                                         iconAlt="Delete"
                                         iconName="delete-marker"
                                         variant="inline-link"
-                                        onClick={() => console.log("Delete TODO")}
+                                        onClick={() => setShowModalDelete(true)}
                                     >
                                         {"Delete"}
                                     </Button>
@@ -468,6 +533,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                 />
             )}
             {uploadModal}
+            {deleteModal}
         </Container>
     );
 }

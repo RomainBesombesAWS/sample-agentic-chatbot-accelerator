@@ -27,6 +27,7 @@ logger = Logger(service="graphQL-knowledgeBasesRoute")
 # ---------------------- AWS CLIENTS/RESOURCES ----------------------- #
 CLIENT = boto3.client("bedrock-agent")
 DYNAMO_DB_RESOURCE = boto3.resource("dynamodb")
+S3_CLIENT = boto3.client("s3")
 # -------------------------------------------------------------------- #
 
 # ------------------------- Environment Variables ------------------------ #
@@ -156,6 +157,19 @@ def list_data_sources(user_id: str, kbId: str) -> Sequence[Mapping]:
 @tracer.capture_method
 @fetch_user_id(router)
 def list_documents(user_id: str, prefixes: Sequence[str]) -> Sequence[Mapping]:
+    """List documents stored in DynamoDB that match the given S3 prefixes.
+
+    Args:
+        user_id (str): ID of the current user making the request
+        prefixes (Sequence[str]): List of S3 prefixes to filter documents by
+
+    Returns:
+        Sequence[Mapping]: List of matching documents with their details defined according to S3Document interface
+
+    Raises:
+        ValueError: If DOCUMENT_TABLE_NAME environment variable is not defined
+        ReadFromDynamoError: If there is an error querying the DynamoDB table
+    """
     if not DOCUMENT_TABLE_NAME:
         raise ValueError("Environment variable DOCUMENT_TABLE_NAME is not defined")
 
@@ -180,3 +194,47 @@ def list_documents(user_id: str, prefixes: Sequence[str]) -> Sequence[Mapping]:
         f"[User {user_id}]: Found {len(documents)} under S3 data sources prefixes {prefixes}"
     )
     return [S3Document(**item).as_query_response() for item in documents]
+
+
+@router.resolver(field_name="deleteDocument")
+@tracer.capture_method
+@fetch_user_id(router)
+def delete_document(user_id: str, uri: str) -> Mapping:
+    """Remove S3 document given uri.
+
+    Args:
+        user_id (str): ID of the current user making the request
+        uri (str): S3 URI of document to delete in format s3://bucket/key
+
+    Returns:
+        Mapping: Dictionary containing:
+            - id (str): The original S3 URI
+            - deleted (bool): True if document was deleted successfully, False otherwise
+
+    Raises:
+        ClientError: If there is an error deleting from S3
+        ValueError: If URI is not in valid format (must be s3://bucket/key)
+    """
+    logger.info(f"[User {user_id}]: Deleting document {uri}")
+    response = {"id": uri, "deleted": False}
+
+    try:
+        if not uri.startswith("s3://"):
+            raise ValueError("URI must start with s3://")
+
+        parts = uri.replace("s3://", "").split("/", 1)
+        if len(parts) != 2:
+            raise ValueError("Invalid S3 URI format")
+
+        bucket = parts[0]
+        key = parts[1]
+
+        S3_CLIENT.delete_object(Bucket=bucket, Key=key)
+
+        logger.info(f"Successfully deleted s3://{bucket}/{key}")
+        response["deleted"] = True
+
+    except ClientError as err:
+        logger.exception(err)
+
+    return response

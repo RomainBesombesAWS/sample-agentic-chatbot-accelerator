@@ -72,7 +72,7 @@ export class HttpApiBackend extends Construct {
             tracing: lambda.Tracing.ACTIVE,
         });
 
-        props.dataBucket.grantRead(lambdaResolver);
+        props.dataBucket.grantReadWrite(lambdaResolver);
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
         props.documentTable.grantReadData(lambdaResolver);

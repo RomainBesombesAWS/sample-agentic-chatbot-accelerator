@@ -29,6 +29,12 @@ export enum CreateConfigurationResponse {
 }
 
 
+export type DeleteDocumentResult = {
+  __typename: "DeleteDocumentResult",
+  id?: string | null,
+  deleted: boolean,
+};
+
 export type Session = {
   __typename: "Session",
   id: string,
@@ -156,6 +162,18 @@ export type PublishFeedbackMutationVariables = {
 
 export type PublishFeedbackMutation = {
   publishFeedback?: boolean | null,
+};
+
+export type DeleteDocumentMutationVariables = {
+  uri: string,
+};
+
+export type DeleteDocumentMutation = {
+  deleteDocument?:  {
+    __typename: "DeleteDocumentResult",
+    id?: string | null,
+    deleted: boolean,
+  } | null,
 };
 
 export type ListSessionsQueryVariables = {

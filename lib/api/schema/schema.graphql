@@ -73,6 +73,11 @@ type S3Document {
     inputPrefix: String!
 }
 
+type DeleteDocumentResult @aws_cognito_user_pools {
+    id: String
+    deleted: Boolean!
+}
+
 type Mutation {
     sendQuery(data: String): String @aws_cognito_user_pools
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
@@ -84,6 +89,8 @@ type Mutation {
     createConfiguration(configName: String!, configValue: String!, isAgenticMode: Boolean): CreateConfigurationResponse @aws_cognito_user_pools
     # Feedback
     publishFeedback(feedback: String!, messageId: String!, messageType:String!, sessionId: String!): Boolean @aws_cognito_user_pools
+    # Knowledge bases
+    deleteDocument(uri: String!): DeleteDocumentResult @aws_cognito_user_pools
 }
 
 type Subscription {
