@@ -294,6 +294,15 @@ export type ListDocumentsQuery = {
   } >,
 };
 
+export type GetInputPrefixQueryVariables = {
+  kbId: string,
+  dataSourceID: string,
+};
+
+export type GetInputPrefixQuery = {
+  getInputPrefix?: string | null,
+};
+
 export type ReceiveMessagesSubscriptionVariables = {
   sessionId?: string | null,
 };

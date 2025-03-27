@@ -32,6 +32,7 @@ export interface HttpApiBackendProps {
     readonly dataBucket: s3.Bucket;
     readonly configTable: dynamodb.Table;
     readonly documentTable: dynamodb.Table;
+    readonly kbInventoryTable: dynamodb.Table;
 }
 
 /**
@@ -66,6 +67,7 @@ export class HttpApiBackend extends Construct {
                 CONFIGURATION_TABLE_NAME: props.configTable.tableName,
                 ENV_PREFIX: props.config.prefix,
                 DOCUMENT_TABLE_NAME: props.documentTable.tableName,
+                KB_INVENTORY_TABLE_NAME: props.kbInventoryTable.tableName,
             },
             runtime: props.shared.pythonRuntime,
             timeout: cdk.Duration.minutes(2),
@@ -76,6 +78,7 @@ export class HttpApiBackend extends Construct {
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
         props.documentTable.grantReadData(lambdaResolver);
+        props.kbInventoryTable.grantReadData(lambdaResolver);
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({
                 actions: [

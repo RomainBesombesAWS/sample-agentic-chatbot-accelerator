@@ -109,6 +109,7 @@ type Query {
     listKnowledgeBases: [KnowledgeBase!]! @aws_cognito_user_pools
     listDataSources(kbId: String!): [S3DataSource!]! @aws_cognito_user_pools
     listDocuments(prefixes: [String!]!): [S3Document!]! @aws_cognito_user_pools
+    getInputPrefix(kbId: String!, dataSourceID: String!): String @aws_cognito_user_pools
 }
 
 schema {

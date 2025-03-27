@@ -36,6 +36,7 @@ import {
     listDataSources as listDataSourcesQuery,
     listDocuments as listDocumentsQuery,
     getPresignedUrl as getPresignedUrlQuery,
+    getInputPrefix as getInputPrefixQuery,
 } from "../../graphql/queries";
 import { deleteDocument as deleteDocumentMut } from "../../graphql/mutations";
 
@@ -196,22 +197,22 @@ export default function DocumentManager(props: DocumentManagerProps) {
     }, []);
 
     const handleFileUpload = async () => {
-        // TODO - think how to solve situation where data source is empty (!documents.length)
         if (!selectedFiles.length || !selectedKB || !selectedDS || !appContext) return;
 
         setUploadError(null);
 
         // Find the most common input prefix from documents
-        const prefixCounts = documents.reduce((acc: { [key: string]: number }, doc) => {
-            acc[doc.inputPrefix] = (acc[doc.inputPrefix] || 0) + 1;
-            return acc;
-        }, {});
-        const mostCommonPrefix = Object.entries(prefixCounts).reduce((a, b) =>
-            a[1] > b[1] ? a : b
-        )[0];
+        const prefixResult = await apiClient.graphql({
+            query: getInputPrefixQuery,
+            variables: {
+                kbId: selectedKB.id,
+                dataSourceID: selectedDS.id,
+            },
+        });
+        const prefix = prefixResult.data.getInputPrefix;
         try {
             const uploadPromises = selectedFiles.map(async (file) => {
-                const key = `${mostCommonPrefix}/${file.name}`;
+                const key = `${prefix}/${file.name}`;
                 try {
                     const result = await uploadData({
                         path: key,
@@ -311,7 +312,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
         </Modal>
     );
 
-    const deleteSelectedSessions = async () => {
+    const deleteSelectedDocuments = async () => {
         if (!appContext) return;
 
         try {
@@ -345,7 +346,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                         <Button variant="link" onClick={() => setShowModalDelete(false)}>
                             {"Cancel"}
                         </Button>
-                        <Button variant="primary" onClick={deleteSelectedSessions}>
+                        <Button variant="primary" onClick={deleteSelectedDocuments}>
                             {"OK"}
                         </Button>
                     </SpaceBetween>{" "}

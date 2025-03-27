@@ -121,3 +121,10 @@ export const listDocuments = /* GraphQL */ `query ListDocuments($prefixes: [Stri
   APITypes.ListDocumentsQueryVariables,
   APITypes.ListDocumentsQuery
 >;
+export const getInputPrefix = /* GraphQL */ `query GetInputPrefix($kbId: String!, $dataSourceID: String!) {
+  getInputPrefix(kbId: $kbId, dataSourceID: $dataSourceID)
+}
+` as GeneratedQuery<
+  APITypes.GetInputPrefixQueryVariables,
+  APITypes.GetInputPrefixQuery
+>;

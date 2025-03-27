@@ -135,6 +135,7 @@ export class LogosStack extends cdk.Stack {
             dataBucket: DataProcessing._dataBucket,
             configTable: inferenceConfigTable,
             documentTable: DataProcessing._documentTable,
+            kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {

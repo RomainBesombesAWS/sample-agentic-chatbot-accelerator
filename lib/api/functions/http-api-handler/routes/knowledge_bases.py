@@ -6,7 +6,7 @@
 import os
 import json
 import boto3
-from boto3.dynamodb.conditions import Attr
+from boto3.dynamodb.conditions import Attr, Key
 
 from typing import Sequence, Mapping
 from aws_lambda_powertools import Logger, Tracer
@@ -35,6 +35,7 @@ AWS_REGION = os.environ.get("AWS_DEFAULT_REGION")
 AWS_ACCOUNT = boto3.client("sts").get_caller_identity().get("Account")
 ENV_PREFIX = os.environ["ENV_PREFIX"]
 DOCUMENT_TABLE_NAME = os.environ.get("DOCUMENT_TABLE_NAME")
+KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE_NAME")
 # ------------------------------------------------------------------------ #
 
 
@@ -189,7 +190,7 @@ def list_documents(user_id: str, prefixes: Sequence[str]) -> Sequence[Mapping]:
         documents = _query()
     except ClientError as err:
         logger.exception(err)
-        raise ReadFromDynamoError from err
+        raise ReadFromDynamoError(DOCUMENT_TABLE_NAME) from err
     logger.info(
         f"[User {user_id}]: Found {len(documents)} under S3 data sources prefixes {prefixes}"
     )
@@ -238,3 +239,55 @@ def delete_document(user_id: str, uri: str) -> Mapping:
         logger.exception(err)
 
     return response
+
+
+@router.resolver(field_name="getInputPrefix")
+@tracer.capture_method
+@fetch_user_id(router)
+def get_input_prefix(user_id: str, kbId: str, dataSourceID: str) -> str:
+    """Get the raw input prefix associated with a knowledge base data source.
+
+    Args:
+        user_id (str): ID of the current user making the request
+        kbId (str): ID of the knowledge base
+        dataSourceID (str): ID of the data source within the knowledge base
+
+    Returns:
+        str: The raw input prefix associated with the data source
+
+    Raises:
+        ValueError: If KB_INVENTORY_TABLE_NAME environment variable is not defined
+        ReadFromDynamoError: If there is an error querying the DynamoDB table
+        AssertionError: If the query returns more than one item (should be unique)
+        KeyError: If the RawInputPrefix attribute is missing from the item
+    """
+    if not KB_INVENTORY_TABLE_NAME:
+        raise ValueError("Environment variable KB_INVENTORY_TABLE_NAME is not defined")
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+
+    logger.info(
+        f"User {user_id} is asking for the input data prefix associated with data source [{dataSourceID}] of the KB [{kbId}]"
+    )
+
+    try:
+        response = table.query(
+            KeyConditionExpression=Key("KnowledgeBaseId").eq(kbId)
+            & Key("DataSourceId").eq(dataSourceID),
+            ProjectionExpression="RawInputPrefix",
+        )
+
+    except ClientError as err:
+        logger.exception(err)
+        raise ReadFromDynamoError(KB_INVENTORY_TABLE_NAME) from err
+
+    items = response.get("Items", [])
+    if len(items) != 1:
+        raise AssertionError(False, "Key combination should be unique")
+
+    prefix = items[0].get("RawInputPrefix")
+    if not prefix:
+        raise KeyError(
+            f"Missing attribute [RawInputPrefix] for KB [{kbId}] and data source [{dataSourceID}]"
+        )
+
+    return prefix

@@ -32,6 +32,7 @@ export interface ChatbotApiProps {
     readonly dataBucket: s3.Bucket;
     readonly configTable: dynamodb.Table;
     readonly documentTable: dynamodb.Table;
+    readonly kbInventoryTable: dynamodb.Table;
 }
 
 /**

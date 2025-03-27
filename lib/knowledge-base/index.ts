@@ -56,7 +56,7 @@ export class VectorKnowledgeBase extends Construct {
 
     // KB syncs are handled universally for all instances of the VectorKnowledgeBase
     // leveraging singleton/static resources at the class level
-    private static _kbInventoryTable: dynamodb.Table;
+    public static _kbInventoryTable: dynamodb.Table;
     private static _queueSyncPipeline: sqs.Queue;
     private static _funcStartSync: lambda.Function;
 
