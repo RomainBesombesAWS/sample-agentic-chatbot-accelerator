@@ -128,3 +128,17 @@ export const getInputPrefix = /* GraphQL */ `query GetInputPrefix($kbId: String!
   APITypes.GetInputPrefixQueryVariables,
   APITypes.GetInputPrefixQuery
 >;
+export const checkOnProcessStarted = /* GraphQL */ `query CheckOnProcessStarted($s3ObjectNames: [String!]!) {
+  checkOnProcessStarted(s3ObjectNames: $s3ObjectNames)
+}
+` as GeneratedQuery<
+  APITypes.CheckOnProcessStartedQueryVariables,
+  APITypes.CheckOnProcessStartedQuery
+>;
+export const checkOnProcessCompleted = /* GraphQL */ `query CheckOnProcessCompleted($s3ObjectNames: [String!]!) {
+  checkOnProcessCompleted(s3ObjectNames: $s3ObjectNames)
+}
+` as GeneratedQuery<
+  APITypes.CheckOnProcessCompletedQueryVariables,
+  APITypes.CheckOnProcessCompletedQuery
+>;

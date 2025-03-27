@@ -303,6 +303,22 @@ export type GetInputPrefixQuery = {
   getInputPrefix?: string | null,
 };
 
+export type CheckOnProcessStartedQueryVariables = {
+  s3ObjectNames: Array< string >,
+};
+
+export type CheckOnProcessStartedQuery = {
+  checkOnProcessStarted?: boolean | null,
+};
+
+export type CheckOnProcessCompletedQueryVariables = {
+  s3ObjectNames: Array< string >,
+};
+
+export type CheckOnProcessCompletedQuery = {
+  checkOnProcessCompleted?: boolean | null,
+};
+
 export type ReceiveMessagesSubscriptionVariables = {
   sessionId?: string | null,
 };

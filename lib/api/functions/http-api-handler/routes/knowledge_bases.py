@@ -18,6 +18,8 @@ from genai_core.api_helper.types import KnowledgeBase, S3DataSource, S3Document
 
 from genai_core.exceptions import ReadFromDynamoError
 
+from genai_core.processing.utils import generate_doc_hash
+
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
 router = Router()
@@ -291,3 +293,88 @@ def get_input_prefix(user_id: str, kbId: str, dataSourceID: str) -> str:
         )
 
     return prefix
+
+
+@router.resolver(field_name="checkOnProcessStarted")
+@tracer.capture_method
+@fetch_user_id(router)
+def check_on_process_started(user_id: str, s3ObjectNames: Sequence[str]) -> bool:
+    logger.info(s3ObjectNames)
+    key_values = [{"DocumentId": generate_doc_hash(elem)} for elem in s3ObjectNames]
+
+    if not key_values:
+        return False
+
+    logger.info(key_values)
+
+    # Query DynamoDB for all keys
+    try:
+        response = DYNAMO_DB_RESOURCE.meta.client.batch_get_item(
+            RequestItems={DOCUMENT_TABLE_NAME: {"Keys": key_values}}
+        )
+    except ClientError as err:
+        logger.exception(err)
+        raise ReadFromDynamoError(KB_INVENTORY_TABLE_NAME) from err
+
+    # Check if all items were found
+    found_items = response.get("Responses", {}).get(DOCUMENT_TABLE_NAME, [])
+    return len(found_items) == len(s3ObjectNames)
+
+
+@router.resolver(field_name="checkOnProcessStarted")
+@tracer.capture_method
+@fetch_user_id(router)
+def check_on_process_started(user_id: str, s3ObjectNames: Sequence[str]) -> bool:
+    logger.info(s3ObjectNames)
+    key_values = [{"DocumentId": generate_doc_hash(elem)} for elem in s3ObjectNames]
+
+    if not key_values:
+        return False
+
+    logger.info(key_values)
+
+    # Query DynamoDB for all keys
+    try:
+        response = DYNAMO_DB_RESOURCE.meta.client.batch_get_item(
+            RequestItems={DOCUMENT_TABLE_NAME: {"Keys": key_values}}
+        )
+    except ClientError as err:
+        logger.exception(err)
+        raise ReadFromDynamoError(KB_INVENTORY_TABLE_NAME) from err
+
+    # Check if all items were found
+    found_items = response.get("Responses", {}).get(DOCUMENT_TABLE_NAME, [])
+    return len(found_items) == len(s3ObjectNames)
+
+
+@router.resolver(field_name="checkOnProcessCompleted")
+@tracer.capture_method
+@fetch_user_id(router)
+def check_on_process_completed(user_id: str, s3ObjectNames: Sequence[str]) -> bool:
+    logger.info(s3ObjectNames)
+    key_values = [{"DocumentId": generate_doc_hash(elem)} for elem in s3ObjectNames]
+
+    if not key_values:
+        return False
+
+    logger.info(key_values)
+
+    # Query DynamoDB for all keys
+    try:
+        response = DYNAMO_DB_RESOURCE.meta.client.batch_get_item(
+            RequestItems={
+                DOCUMENT_TABLE_NAME: {
+                    "Keys": key_values,
+                    "ProjectionExpression": "DocumentId, DocumentStatus",
+                }
+            }
+        )
+    except ClientError as err:
+        logger.exception(err)
+        raise ReadFromDynamoError(KB_INVENTORY_TABLE_NAME) from err
+
+    # Check if all items were found
+    found_items = response.get("Responses", {}).get(DOCUMENT_TABLE_NAME, [])
+    return len(found_items) == len(s3ObjectNames) and all(
+        item.get("DocumentStatus") != "IN_PROGRESS" for item in found_items
+    )

@@ -197,7 +197,7 @@ export class DataProcessing extends Construct {
             funcStartPipeline.addEventSource(
                 new eventsources.SqsEventSource(this._queueStartPipeline, {
                     batchSize: 20,
-                    maxBatchingWindow: cdk.Duration.minutes(1),
+                    maxBatchingWindow: cdk.Duration.seconds(10),
                 })
             );
 

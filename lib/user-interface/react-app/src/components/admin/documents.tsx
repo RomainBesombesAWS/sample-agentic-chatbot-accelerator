@@ -37,6 +37,8 @@ import {
     listDocuments as listDocumentsQuery,
     getPresignedUrl as getPresignedUrlQuery,
     getInputPrefix as getInputPrefixQuery,
+    checkOnProcessStarted as checkOnProcessStartedQuery,
+    checkOnProcessCompleted as checkOnProcessCompletedQuery,
 } from "../../graphql/queries";
 import { deleteDocument as deleteDocumentMut } from "../../graphql/mutations";
 
@@ -58,6 +60,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
     const [isLoadingDS, setIsLoadingDS] = useState<boolean>(false);
     // state for loading tables
     const [tableLoading, setTableLoading] = useState<boolean>(false);
+    const [tableLoadingText, setTableLoadingText] = useState<string>("");
     // state for documents
     const [documents, setDocuments] = useState<S3Document[]>([]);
     const [selectedItems, setSelectedItems] = useState<S3Document[]>([]);
@@ -132,6 +135,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
 
         (async () => {
             setTableLoading(true);
+            setTableLoadingText("Loading list of documents...");
             await listDocuments();
             setTableLoading(false);
         })();
@@ -196,6 +200,77 @@ export default function DocumentManager(props: DocumentManagerProps) {
         console.log("Current Amplify config:", Amplify.getConfig());
     }, []);
 
+    const pollForProcessStarted = async (
+        prefix: string,
+        selectedFiles: File[]
+    ): Promise<boolean> => {
+        const POLLING_INTERVAL = 5000; // 5 seconds in milliseconds
+        const TIMEOUT = 5 * 60 * 1000; // 5 minutes in milliseconds
+        const startTime = Date.now();
+
+        while (true) {
+            try {
+                const result = await apiClient.graphql({
+                    query: checkOnProcessStartedQuery,
+                    variables: {
+                        s3ObjectNames: selectedFiles.map((file) => `${prefix}/${file.name}`),
+                    },
+                });
+
+                // Assuming the query returns a boolean in result.data.checkProcess
+                if (result.data.checkOnProcessStarted === true) {
+                    return true;
+                }
+
+                // Check if we've exceeded the timeout
+                if (Date.now() - startTime >= TIMEOUT) {
+                    throw new Error("Polling timed out after 5 minutes");
+                }
+
+                // Wait for 5 seconds before next attempt
+                await new Promise((resolve) => setTimeout(resolve, POLLING_INTERVAL));
+            } catch (error) {
+                // If query fails, stop polling and throw the error
+                throw error;
+            }
+        }
+    };
+    const pollForProcessCompleted = async (
+        prefix: string,
+        selectedFiles: File[]
+    ): Promise<boolean> => {
+        const POLLING_INTERVAL = 30000; // 30 seconds in milliseconds
+        const TIMEOUT = 60 * 60 * 1000; // 60 minutes in milliseconds
+        const startTime = Date.now();
+
+        while (true) {
+            try {
+                const result = await apiClient.graphql({
+                    query: checkOnProcessCompletedQuery,
+                    variables: {
+                        s3ObjectNames: selectedFiles.map((file) => `${prefix}/${file.name}`),
+                    },
+                });
+
+                // Assuming the query returns a boolean in result.data.checkProcess
+                if (result.data.checkOnProcessCompleted === true) {
+                    return true;
+                }
+
+                // Check if we've exceeded the timeout
+                if (Date.now() - startTime >= TIMEOUT) {
+                    throw new Error("Polling timed out after 5 minutes");
+                }
+
+                // Wait for 5 seconds before next attempt
+                await new Promise((resolve) => setTimeout(resolve, POLLING_INTERVAL));
+            } catch (error) {
+                // If query fails, stop polling and throw the error
+                throw error;
+            }
+        }
+    };
+
     const handleFileUpload = async () => {
         if (!selectedFiles.length || !selectedKB || !selectedDS || !appContext) return;
 
@@ -209,6 +284,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                 dataSourceID: selectedDS.id,
             },
         });
+
         const prefix = prefixResult.data.getInputPrefix;
         try {
             const uploadPromises = selectedFiles.map(async (file) => {
@@ -245,6 +321,23 @@ export default function DocumentManager(props: DocumentManagerProps) {
 
             // TODO check that something was written into DynamoDB
             setTableLoading(true);
+            setTableLoadingText("Starting processing pipeline...");
+
+            try {
+                await pollForProcessStarted(prefix!, selectedFiles);
+                console.log("Processing pipeline successfully started");
+            } catch (error) {
+                console.error("Polling failed");
+            }
+            setTableLoadingText("Processing pipeline...");
+            try {
+                await pollForProcessCompleted(prefix!, selectedFiles);
+                console.log("Process pipeline successfully completed");
+            } catch (error) {
+                console.error("Polling failed");
+            }
+
+            setTableLoadingText("Loading list of documents...");
             await listDocuments();
             setTableLoading(false);
         } catch (error) {}
@@ -331,6 +424,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
         setShowModalDelete(false);
 
         setTableLoading(true);
+        setTableLoadingText("Loading list of documents...");
         await listDocuments();
         setTableLoading(false);
     };
@@ -428,7 +522,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     selectionType="multi"
                     trackBy="name"
                     loading={tableLoading}
-                    loadingText="Loading documents..."
+                    loadingText={tableLoadingText}
                     stickyHeader={true}
                     resizableColumns
                     pagination={<Pagination {...paginationProps} />}
@@ -471,6 +565,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                                         variant="inline-link"
                                         onClick={async () => {
                                             setTableLoading(true);
+                                            setTableLoadingText("Loading list of documents...");
                                             await listDocuments();
                                             setTableLoading(false);
                                         }}
