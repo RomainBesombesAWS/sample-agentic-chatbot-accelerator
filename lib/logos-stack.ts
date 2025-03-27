@@ -43,8 +43,6 @@ export class LogosStack extends cdk.Stack {
                 : lambda.Architecture.X86_64;
         process.env.DOCKER_DEFAULT_PLATFORM = lambdaArchitecture.dockerPlatform;
 
-        const prefix = generatePrefix(this, props.config.prefix);
-
         const shared = new Shared(this, "Shared", lambdaArchitecture);
 
         Object.fromEntries(
@@ -74,6 +72,8 @@ export class LogosStack extends cdk.Stack {
                         ])
                     ),
                     shared: shared,
+                    dataSourcePrefixToInputPrefixes:
+                        DataProcessing._dataSourcePrefixToInputPrefixes,
                 }),
             ])
         );

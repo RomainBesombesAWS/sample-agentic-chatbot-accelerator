@@ -171,7 +171,14 @@ export default function DocumentManager(props: DocumentManagerProps) {
             },
             filtering: {
                 empty: (
-                    <EmptyState title="No instances" action={<Button>Create instance</Button>} />
+                    <EmptyState
+                        title={`No documents found in the data source ${selectedDS?.name}`}
+                        action={
+                            <Button onClick={() => setUploadModalVisible(true)}>
+                                Upload documents
+                            </Button>
+                        }
+                    />
                 ),
                 noMatch: (
                     <EmptyState
@@ -190,8 +197,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
 
     const handleFileUpload = async () => {
         // TODO - think how to solve situation where data source is empty (!documents.length)
-        if (!selectedFiles.length || !selectedKB || !selectedDS || !documents.length || !appContext)
-            return;
+        if (!selectedFiles.length || !selectedKB || !selectedDS || !appContext) return;
 
         setUploadError(null);
 

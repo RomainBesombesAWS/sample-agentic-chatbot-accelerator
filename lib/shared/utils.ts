@@ -143,3 +143,32 @@ export function createQueue(construct: Construct, props: QueueProps) {
         removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
 }
+
+/**
+ * A Map subclass that automatically creates and sets default values for missing keys.
+ * Similar to Python's collections.defaultdict.
+ *
+ * @typeparam K - The type of keys in the map
+ * @typeparam V - The type of values in the map
+ */
+export class DefaultMap<K, V> extends Map<K, V> {
+    /**
+     * Creates a new DefaultMap instance
+     * @param defaultFactory - A function that returns the default value for missing keys
+     */
+    constructor(private defaultFactory: () => V) {
+        super();
+    }
+
+    /**
+     * Gets the value for a key, creating and setting a default value if the key doesn't exist
+     * @param key - The key to look up
+     * @returns The value associated with the key, or a new default value if the key was missing
+     */
+    get(key: K): V {
+        if (!this.has(key)) {
+            this.set(key, this.defaultFactory());
+        }
+        return super.get(key)!;
+    }
+}

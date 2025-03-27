@@ -19,6 +19,9 @@ import { NagSuppressions } from "cdk-nag";
 import { generatePrefix, createLambda, createQueue } from "../shared/utils";
 import { Shared } from "../shared";
 import { KnowledgeBaseParameters } from "../shared/types";
+import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
+
+import { DefaultMap } from "../shared/utils";
 
 const VALID_EMBEDDING_MODELS = [
     "amazon.titan-embed-text-v2:0",
@@ -45,6 +48,7 @@ interface VectorKnowledgeBaseProps {
     readonly dataSourceBucket: s3.Bucket;
     readonly dataSourcePrefixes: { [key: string]: string };
     readonly shared: Shared;
+    readonly dataSourcePrefixToInputPrefixes: DefaultMap<string, string[]>;
 }
 
 export class VectorKnowledgeBase extends Construct {
@@ -166,6 +170,7 @@ export class VectorKnowledgeBase extends Construct {
             );
         }
 
+        let seeds: Record<string, unknown>[] = [];
         Object.entries(props.dataSourcePrefixes).forEach(([key, inclusionPrefix]) => {
             // KB Create data source
             const dataSource = new bedrock.S3DataSource(this, `${props.name}-${key}-dataSource`, {
@@ -201,6 +206,21 @@ export class VectorKnowledgeBase extends Construct {
                     }),
                 })
             );
+
+            const inputPrefixes = props.dataSourcePrefixToInputPrefixes.get(inclusionPrefix) ?? [];
+            inputPrefixes.forEach((elem: string) => {
+                seeds.push({
+                    KnowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
+                    DataSourceId: dataSource.dataSourceId,
+                    RawInputPrefix: elem,
+                    DataSourcePrefix: inclusionPrefix,
+                });
+            });
+        });
+
+        new DynamoDBSeeder(this, "kbInventorySeeder", {
+            table: kbInventoryTable,
+            seeds: Seeds.fromInline(seeds),
         });
 
         // Grant Bedrock permissions

@@ -3,7 +3,6 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
-import * as fs from "fs";
 import * as path from "path";
 
 import * as cdk from "aws-cdk-lib";
@@ -23,6 +22,7 @@ import { generatePrefix, createLambda, createQueue } from "../shared/utils";
 import { SfnSteps } from "./steps";
 import { NagSuppressions } from "cdk-nag";
 import { DataProcessingParameters } from "../shared/types";
+import { DefaultMap } from "../shared/utils";
 
 /**
  * Properties for the DataProcessing construct
@@ -56,6 +56,7 @@ export class DataProcessing extends Construct {
     public static _documentTable: dynamodb.Table;
     public static _dataBucket: s3.Bucket;
     public static _queueStartPipeline: cdk.aws_sqs.Queue;
+    public static _dataSourcePrefixToInputPrefixes: DefaultMap<string, string[]>;
 
     constructor(scope: Construct, id: string, props: DataProcessingProps) {
         super(scope, id);
@@ -108,6 +109,11 @@ export class DataProcessing extends Construct {
                     languageCode: props.dataProcessing.languageCode,
                 }),
             })
+        );
+
+        DataProcessing.addPair(
+            props.dataProcessing.inputPrefix,
+            props.dataProcessing.dataSourcePrefix
         );
     }
 
@@ -323,5 +329,12 @@ export class DataProcessing extends Construct {
             });
         }
         return this._documentTable;
+    }
+
+    private static addPair(inputPrefix: string, dataSourcePrefix: string) {
+        if (!this._dataSourcePrefixToInputPrefixes) {
+            this._dataSourcePrefixToInputPrefixes = new DefaultMap<string, string[]>(() => []);
+        }
+        this._dataSourcePrefixToInputPrefixes.get(dataSourcePrefix).push(inputPrefix);
     }
 }
