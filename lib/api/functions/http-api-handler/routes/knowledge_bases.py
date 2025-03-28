@@ -299,82 +299,90 @@ def get_input_prefix(user_id: str, kbId: str, dataSourceID: str) -> str:
 @tracer.capture_method
 @fetch_user_id(router)
 def check_on_process_started(user_id: str, s3ObjectNames: Sequence[str]) -> bool:
-    logger.info(s3ObjectNames)
-    key_values = [{"DocumentId": generate_doc_hash(elem)} for elem in s3ObjectNames]
-
-    if not key_values:
-        return False
-
-    logger.info(key_values)
-
-    # Query DynamoDB for all keys
-    try:
-        response = DYNAMO_DB_RESOURCE.meta.client.batch_get_item(
-            RequestItems={DOCUMENT_TABLE_NAME: {"Keys": key_values}}
-        )
-    except ClientError as err:
-        logger.exception(err)
-        raise ReadFromDynamoError(KB_INVENTORY_TABLE_NAME) from err
-
-    # Check if all items were found
-    found_items = response.get("Responses", {}).get(DOCUMENT_TABLE_NAME, [])
-    return len(found_items) == len(s3ObjectNames)
+    """Check if document processing has started for all specified S3 objects."""
+    logger.info(
+        f"User [{user_id}] requested to add {len(s3ObjectNames)} to the data source."
+    )
+    key_values, found_items = _batch_get_documents(s3ObjectNames)
+    response = bool(key_values) and len(found_items) == len(s3ObjectNames)
+    logger.info(
+        "Processing pipeline correctly started"
+        if response
+        else "Pending pipeline kick-off"
+    )
+    return response
 
 
-@router.resolver(field_name="checkOnProcessStarted")
+@router.resolver(field_name="checkOnDocumentsRemoved")
 @tracer.capture_method
 @fetch_user_id(router)
-def check_on_process_started(user_id: str, s3ObjectNames: Sequence[str]) -> bool:
+def check_on_documents_removed(user_id: str, s3ObjectNames: Sequence[str]) -> bool:
+    """Check if documents have been removed from DynamoDB."""
+    logger.info(
+        f"User [{user_id}] requested to remove {len(s3ObjectNames)} to the data source."
+    )
     logger.info(s3ObjectNames)
-    key_values = [{"DocumentId": generate_doc_hash(elem)} for elem in s3ObjectNames]
-
-    if not key_values:
-        return False
-
-    logger.info(key_values)
-
-    # Query DynamoDB for all keys
-    try:
-        response = DYNAMO_DB_RESOURCE.meta.client.batch_get_item(
-            RequestItems={DOCUMENT_TABLE_NAME: {"Keys": key_values}}
-        )
-    except ClientError as err:
-        logger.exception(err)
-        raise ReadFromDynamoError(KB_INVENTORY_TABLE_NAME) from err
-
-    # Check if all items were found
-    found_items = response.get("Responses", {}).get(DOCUMENT_TABLE_NAME, [])
-    return len(found_items) == len(s3ObjectNames)
+    key_values, found_items = _batch_get_documents(s3ObjectNames)
+    response = bool(key_values) and len(found_items) == 0
+    logger.info("Documents removed" if response else "Cleanup in progress")
+    return response
 
 
 @router.resolver(field_name="checkOnProcessCompleted")
 @tracer.capture_method
 @fetch_user_id(router)
 def check_on_process_completed(user_id: str, s3ObjectNames: Sequence[str]) -> bool:
+    """Check if document processing has completed for all specified S3 objects."""
+    logger.info(
+        f"User [{user_id}] requested to add {len(s3ObjectNames)} to the data source."
+    )
+    key_values, found_items = _batch_get_documents(
+        s3ObjectNames, projection_expression="DocumentId, DocumentStatus"
+    )
+    response = (
+        bool(key_values)
+        and len(found_items) == len(s3ObjectNames)
+        and all(item.get("DocumentStatus") != "IN_PROGRESS" for item in found_items)
+    )
+    logger.info("Documents added" if response else "Processing pipeline in progress")
+    return response
+
+
+### Helpers ###
+def _batch_get_documents(
+    s3ObjectNames: Sequence[str], projection_expression: str = None
+) -> tuple[list, list]:
+    """Common function to get documents from DynamoDB.
+
+    Args:
+        s3ObjectNames (Sequence[str]): List of S3 object names to query
+        projection_expression (str, optional): DynamoDB projection expression
+
+    Returns:
+        tuple: (key_values, found_items)
+
+    Raises:
+        ReadFromDynamoError: If there is an error querying the DynamoDB table
+    """
     logger.info(s3ObjectNames)
     key_values = [{"DocumentId": generate_doc_hash(elem)} for elem in s3ObjectNames]
 
     if not key_values:
-        return False
+        return [], []
 
     logger.info(key_values)
 
-    # Query DynamoDB for all keys
+    request_items = {"Keys": key_values}
+    if projection_expression:
+        request_items["ProjectionExpression"] = projection_expression
+
     try:
         response = DYNAMO_DB_RESOURCE.meta.client.batch_get_item(
-            RequestItems={
-                DOCUMENT_TABLE_NAME: {
-                    "Keys": key_values,
-                    "ProjectionExpression": "DocumentId, DocumentStatus",
-                }
-            }
+            RequestItems={DOCUMENT_TABLE_NAME: request_items}
         )
     except ClientError as err:
         logger.exception(err)
         raise ReadFromDynamoError(KB_INVENTORY_TABLE_NAME) from err
 
-    # Check if all items were found
     found_items = response.get("Responses", {}).get(DOCUMENT_TABLE_NAME, [])
-    return len(found_items) == len(s3ObjectNames) and all(
-        item.get("DocumentStatus") != "IN_PROGRESS" for item in found_items
-    )
+    return key_values, found_items

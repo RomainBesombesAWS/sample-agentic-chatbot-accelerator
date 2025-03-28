@@ -319,6 +319,14 @@ export type CheckOnProcessCompletedQuery = {
   checkOnProcessCompleted?: boolean | null,
 };
 
+export type CheckOnDocumentsRemovedQueryVariables = {
+  s3ObjectNames: Array< string >,
+};
+
+export type CheckOnDocumentsRemovedQuery = {
+  checkOnDocumentsRemoved?: boolean | null,
+};
+
 export type ReceiveMessagesSubscriptionVariables = {
   sessionId?: string | null,
 };

@@ -39,6 +39,7 @@ import {
     getInputPrefix as getInputPrefixQuery,
     checkOnProcessStarted as checkOnProcessStartedQuery,
     checkOnProcessCompleted as checkOnProcessCompletedQuery,
+    checkOnDocumentsRemoved as checkOnDocumentsRemovedQuery,
 } from "../../graphql/queries";
 import { deleteDocument as deleteDocumentMut } from "../../graphql/mutations";
 
@@ -135,7 +136,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
 
         (async () => {
             setTableLoading(true);
-            setTableLoadingText("Loading list of documents...");
+            setTableLoadingText("Fetching documents...");
             await listDocuments();
             setTableLoading(false);
         })();
@@ -204,7 +205,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
         prefix: string,
         selectedFiles: File[]
     ): Promise<boolean> => {
-        const POLLING_INTERVAL = 5000; // 5 seconds in milliseconds
+        const POLLING_INTERVAL = 3000; // 3 seconds in milliseconds
         const TIMEOUT = 5 * 60 * 1000; // 5 minutes in milliseconds
         const startTime = Date.now();
 
@@ -239,8 +240,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
         prefix: string,
         selectedFiles: File[]
     ): Promise<boolean> => {
-        const POLLING_INTERVAL = 30000; // 30 seconds in milliseconds
-        const TIMEOUT = 60 * 60 * 1000; // 60 minutes in milliseconds
+        const POLLING_INTERVAL = 10000; // 10 seconds in milliseconds
+        const TIMEOUT = 30 * 60 * 1000; // 60 minutes in milliseconds
         const startTime = Date.now();
 
         while (true) {
@@ -259,7 +260,47 @@ export default function DocumentManager(props: DocumentManagerProps) {
 
                 // Check if we've exceeded the timeout
                 if (Date.now() - startTime >= TIMEOUT) {
-                    throw new Error("Polling timed out after 5 minutes");
+                    throw new Error("Polling timed out after 3O minutes");
+                }
+
+                // Wait for 5 seconds before next attempt
+                await new Promise((resolve) => setTimeout(resolve, POLLING_INTERVAL));
+            } catch (error) {
+                // If query fails, stop polling and throw the error
+                throw error;
+            }
+        }
+    };
+    const pollForDeletionCompleted = async (selectedItems: S3Document[]): Promise<boolean> => {
+        const POLLING_INTERVAL = 3000; // 5 seconds in milliseconds
+        const TIMEOUT = 10 * 60 * 1000; // 60 minutes in milliseconds
+        const startTime = Date.now();
+
+        while (true) {
+            try {
+                const result = await apiClient.graphql({
+                    query: checkOnDocumentsRemovedQuery,
+                    variables: {
+                        s3ObjectNames: selectedItems.map((object) => {
+                            const parts = object.uri.replace("s3://", "").split("/");
+                            console.log(parts);
+                            if (parts.length < 2) {
+                                throw new Error("Invalid S3 URI format");
+                            }
+
+                            return parts.slice(1).join("/");
+                        }),
+                    },
+                });
+
+                // Assuming the query returns a boolean in result.data.checkProcess
+                if (result.data.checkOnDocumentsRemoved === true) {
+                    return true;
+                }
+
+                // Check if we've exceeded the timeout
+                if (Date.now() - startTime >= TIMEOUT) {
+                    throw new Error("Polling timed out after 10 minutes");
                 }
 
                 // Wait for 5 seconds before next attempt
@@ -319,17 +360,16 @@ export default function DocumentManager(props: DocumentManagerProps) {
             setUploadProgress({});
             setSelectedFiles([]);
 
-            // TODO check that something was written into DynamoDB
             setTableLoading(true);
-            setTableLoadingText("Starting processing pipeline...");
+            setTableLoadingText("Initializing process...");
 
             try {
                 await pollForProcessStarted(prefix!, selectedFiles);
-                console.log("Processing pipeline successfully started");
+                console.log("Processing successfully started");
             } catch (error) {
                 console.error("Polling failed");
             }
-            setTableLoadingText("Processing pipeline...");
+            setTableLoadingText("Processing...");
             try {
                 await pollForProcessCompleted(prefix!, selectedFiles);
                 console.log("Process pipeline successfully completed");
@@ -337,7 +377,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                 console.error("Polling failed");
             }
 
-            setTableLoadingText("Loading list of documents...");
+            setTableLoadingText("Fetching documents...");
             await listDocuments();
             setTableLoading(false);
         } catch (error) {}
@@ -424,9 +464,21 @@ export default function DocumentManager(props: DocumentManagerProps) {
         setShowModalDelete(false);
 
         setTableLoading(true);
-        setTableLoadingText("Loading list of documents...");
+        setTableLoadingText("Cleaning up documents...");
+
+        try {
+            await pollForDeletionCompleted(selectedItems);
+            console.log("Document successfully deleted...");
+        } catch (error) {
+            console.error;
+            console.error(`Polling failed: ${error}`);
+        }
+        setTableLoadingText("Fetching documents...");
+
         await listDocuments();
         setTableLoading(false);
+
+        setSelectedItems([]);
     };
 
     const deleteModal = (
@@ -565,7 +617,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                                         variant="inline-link"
                                         onClick={async () => {
                                             setTableLoading(true);
-                                            setTableLoadingText("Loading list of documents...");
+                                            setTableLoadingText("Fetching documents...");
                                             await listDocuments();
                                             setTableLoading(false);
                                         }}

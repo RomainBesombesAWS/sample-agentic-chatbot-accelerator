@@ -142,3 +142,10 @@ export const checkOnProcessCompleted = /* GraphQL */ `query CheckOnProcessComple
   APITypes.CheckOnProcessCompletedQueryVariables,
   APITypes.CheckOnProcessCompletedQuery
 >;
+export const checkOnDocumentsRemoved = /* GraphQL */ `query CheckOnDocumentsRemoved($s3ObjectNames: [String!]!) {
+  checkOnDocumentsRemoved(s3ObjectNames: $s3ObjectNames)
+}
+` as GeneratedQuery<
+  APITypes.CheckOnDocumentsRemovedQueryVariables,
+  APITypes.CheckOnDocumentsRemovedQuery
+>;
