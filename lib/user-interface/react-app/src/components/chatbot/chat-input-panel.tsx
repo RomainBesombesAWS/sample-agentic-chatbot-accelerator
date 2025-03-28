@@ -5,7 +5,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 
 */
 import { generateClient } from "aws-amplify/api";
-import { SpaceBetween, Select, FormField, Button } from "@cloudscape-design/components";
+import { SpaceBetween, Select, FormField, Button, Alert } from "@cloudscape-design/components";
 import PromptInput from "@cloudscape-design/components/prompt-input";
 import { Dispatch, SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReadyState } from "react-use-websocket";
@@ -13,7 +13,10 @@ import { ReadyState } from "react-use-websocket";
 import { Utils } from "../../common/utils";
 import { receiveMessages } from "../../graphql/subscriptions";
 import { sendQuery } from "../../graphql/mutations";
-import { listConfigurations } from "../../graphql/queries";
+import {
+    listConfigurations,
+    checkOnSyncInProgress as checkOnSyncInProgressQuery,
+} from "../../graphql/queries";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -28,6 +31,7 @@ import {
     InferenceConfiguration,
     GroupedInferenceConfiguration,
     ChatbotMode,
+    IngestionJobStatus,
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
@@ -99,6 +103,10 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     });
     const [readyState, setReadyState] = useState<ReadyState>(ReadyState.UNINSTANTIATED);
     const [options, setOptions] = useState<GroupedInferenceConfiguration[]>([]);
+    const [ingestionStatus, setIngestionStatus] = useState<IngestionJobStatus>(
+        IngestionJobStatus.Checking
+    );
+
     console.debug("Configuration:");
     console.debug(props.configuration);
 
@@ -384,11 +392,70 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         }));
     };
 
+    // Verify that for selected configuration the KB is the middle of a sync
+    const pollForSyncStatus = async (
+        selectedConfiguration: InferenceConfiguration
+    ): Promise<void> => {
+        const POLLING_INTERVAL = 3000;
+        const TIMEOUT = 10 * 60 * 1000;
+        const startTime = Date.now();
+
+        setIngestionStatus(IngestionJobStatus.Checking);
+
+        while (true) {
+            try {
+                const configValues = JSON.parse(selectedConfiguration.value);
+                let knowledgeBaseIds: string[] = [];
+                if (selectedConfiguration.mode === ChatbotMode.KnowledgeBase) {
+                    knowledgeBaseIds.push(configValues.knowledgeBaseId);
+                } else if (selectedConfiguration.mode === ChatbotMode.Agent) {
+                    configValues.knowledgeBaseConfigurations.map((kbConfig: any) =>
+                        knowledgeBaseIds.push(kbConfig.knowledgeBaseId)
+                    );
+                } else {
+                    throw new Error("Unexpected value: " + selectedConfiguration.mode);
+                }
+
+                const results = await Promise.all(
+                    knowledgeBaseIds.map((kbId) =>
+                        client.graphql({
+                            query: checkOnSyncInProgressQuery,
+                            variables: { kbId: kbId },
+                        })
+                    )
+                );
+
+                const noneInProgress = results.every(
+                    (result) => !result.data.checkOnSyncInProgress
+                );
+                if (noneInProgress === true) {
+                    setIngestionStatus(IngestionJobStatus.Ready);
+                    return;
+                }
+
+                if (Date.now() - startTime >= TIMEOUT) {
+                    throw new Error("Polling timed out");
+                }
+
+                setIngestionStatus(IngestionJobStatus.InProgress);
+                await new Promise((resolve) => setTimeout(resolve, POLLING_INTERVAL));
+            } catch (error) {
+                console.log(error);
+                setIngestionStatus(IngestionJobStatus.Broken);
+                // todo set sync status to failed
+            }
+        }
+    };
+    useEffect(() => {
+        if (!props.configuration) return;
+        setIngestionStatus(IngestionJobStatus.Checking);
+        pollForSyncStatus(props.configuration);
+    }, [props.configuration]);
+
     return (
         <SpaceBetween direction="vertical" size="l">
             <PromptInput
                 autoFocus
-                // onChange={({ detail }) => setState(detail.value)}
                 onChange={({ detail }) => {
                     setState((state) => ({
                         ...state,
@@ -412,38 +479,54 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                         ? "Send message button - suppressed"
                         : "Send message"
                 }
-                disabled={props.running || props.configuration === null}
+                disabled={
+                    props.running ||
+                    props.configuration === null ||
+                    ingestionStatus !== IngestionJobStatus.Ready
+                }
             />
 
             {/* description="Select the inference configuration for this thread" */}
             {/* <div className={styles.input_controls}> */}
             <SpaceBetween direction="vertical" size="s" alignItems="end">
                 <SpaceBetween direction="horizontal" size="s" alignItems="end">
-                    <SpeechToText callback={stt} />
-                    <SpaceBetween direction="vertical" size="s" alignItems="start">
-                        <Button onClick={props.handleNewChat} iconName={"refresh"}>
-                            {t("CHATBOT.PLAYGROUND.NEW_THREAD_MSG")}
-                        </Button>
-                    </SpaceBetween>
-                    <FormField label={undefined}>
-                        <Select
-                            data-locator="select-configuration"
-                            disabled={props.running || props.messageHistory.length > 0}
-                            placeholder="Select an inference configuration"
-                            filteringType="auto"
-                            selectedOption={props.configuration}
-                            onChange={({ detail }) =>
-                                props.setConfiguration(
-                                    detail.selectedOption as InferenceConfiguration
-                                )
-                            }
-                            options={options}
-                            loadingText="Loading configurations..."
-                            data-testid="configuration-select"
-                        />
-                    </FormField>
+                    {!(
+                        props.configuration && ingestionStatus === IngestionJobStatus.InProgress
+                    ) && (
+                        <>
+                            <SpeechToText callback={stt} />
+                            <SpaceBetween direction="vertical" size="s" alignItems="start">
+                                <Button onClick={props.handleNewChat} iconName={"refresh"}>
+                                    {t("CHATBOT.PLAYGROUND.NEW_THREAD_MSG")}
+                                </Button>
+                            </SpaceBetween>
+                            <FormField label={undefined}>
+                                <Select
+                                    data-locator="select-configuration"
+                                    disabled={props.running || props.messageHistory.length > 0}
+                                    placeholder="Select an inference configuration"
+                                    filteringType="auto"
+                                    selectedOption={props.configuration}
+                                    onChange={({ detail }) =>
+                                        props.setConfiguration(
+                                            detail.selectedOption as InferenceConfiguration
+                                        )
+                                    }
+                                    options={options}
+                                    loadingText="Loading configurations..."
+                                    data-testid="configuration-select"
+                                />
+                            </FormField>
+                        </>
+                    )}
                 </SpaceBetween>
             </SpaceBetween>
+            {props.configuration && ingestionStatus === IngestionJobStatus.InProgress && (
+                <Alert statusIconAriaLabel="Info" header="Knowledge Base Update in Progress">
+                    The chatbot will be available once the knowledge base finishes updating. This
+                    process may take a few minutes depending on the size of your content.
+                </Alert>
+            )}
         </SpaceBetween>
     );
 }

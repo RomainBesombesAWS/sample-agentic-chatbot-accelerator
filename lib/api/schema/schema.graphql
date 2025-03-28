@@ -113,6 +113,7 @@ type Query {
     checkOnProcessStarted(s3ObjectNames: [String!]!): Boolean @aws_cognito_user_pools
     checkOnProcessCompleted(s3ObjectNames: [String!]!): Boolean @aws_cognito_user_pools
     checkOnDocumentsRemoved(s3ObjectNames: [String!]!): Boolean @aws_cognito_user_pools
+    checkOnSyncInProgress(kbId: String!): Boolean @aws_cognito_user_pools
 }
 
 schema {

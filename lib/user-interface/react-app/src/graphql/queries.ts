@@ -149,3 +149,10 @@ export const checkOnDocumentsRemoved = /* GraphQL */ `query CheckOnDocumentsRemo
   APITypes.CheckOnDocumentsRemovedQueryVariables,
   APITypes.CheckOnDocumentsRemovedQuery
 >;
+export const checkOnSyncInProgress = /* GraphQL */ `query CheckOnSyncInProgress($kbId: String!) {
+  checkOnSyncInProgress(kbId: $kbId)
+}
+` as GeneratedQuery<
+  APITypes.CheckOnSyncInProgressQueryVariables,
+  APITypes.CheckOnSyncInProgressQuery
+>;

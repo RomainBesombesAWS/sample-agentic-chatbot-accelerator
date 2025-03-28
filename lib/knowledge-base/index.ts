@@ -278,7 +278,7 @@ export class VectorKnowledgeBase extends Construct {
             this._funcStartSync.addEventSource(
                 new eventsources.SqsEventSource(this._queueSyncPipeline, {
                     batchSize: 10,
-                    maxBatchingWindow: cdk.Duration.seconds(20),
+                    maxBatchingWindow: cdk.Duration.seconds(10),
                     reportBatchItemFailures: true,
                 })
             );

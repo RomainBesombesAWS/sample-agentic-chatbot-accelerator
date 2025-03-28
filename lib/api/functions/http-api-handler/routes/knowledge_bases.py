@@ -27,7 +27,7 @@ logger = Logger(service="graphQL-knowledgeBasesRoute")
 # -------------------------------------------------------------------- #
 
 # ---------------------- AWS CLIENTS/RESOURCES ----------------------- #
-CLIENT = boto3.client("bedrock-agent")
+BEDROCK_AGENT_CLIENT = boto3.client("bedrock-agent")
 DYNAMO_DB_RESOURCE = boto3.resource("dynamodb")
 S3_CLIENT = boto3.client("s3")
 # -------------------------------------------------------------------- #
@@ -67,10 +67,10 @@ def list_knowledge_bases(user_id: str) -> Sequence[Mapping]:
         f"Listing Knowledge bases created with Logos in {ENV_PREFIX if ENV_PREFIX else "???"} environment"
     )
     try:
-        response = CLIENT.list_knowledge_bases()
+        response = BEDROCK_AGENT_CLIENT.list_knowledge_bases()
         for kb in response.get("knowledgeBaseSummaries", []):
             kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kb["knowledgeBaseId"]}"
-            kb_tags = CLIENT.list_tags_for_resource(resourceArn=kb_arn)
+            kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
 
             tags = kb_tags.get("tags", {})
             created_by = tags.get("CreatedBy", "CDK")
@@ -122,11 +122,11 @@ def list_data_sources(user_id: str, kbId: str) -> Sequence[Mapping]:
         f"[User {user_id}]: Listing data sources associated to the Knowledge Base {kbId}"
     )
     try:
-        response = CLIENT.list_data_sources(knowledgeBaseId=kbId)
+        response = BEDROCK_AGENT_CLIENT.list_data_sources(knowledgeBaseId=kbId)
 
         for data_source in response.get("dataSourceSummaries", []):
             data_source_id = data_source["dataSourceId"]
-            detailed_response = CLIENT.get_data_source(
+            detailed_response = BEDROCK_AGENT_CLIENT.get_data_source(
                 knowledgeBaseId=kbId,
                 dataSourceId=data_source_id,
             )
@@ -326,6 +326,65 @@ def check_on_documents_removed(user_id: str, s3ObjectNames: Sequence[str]) -> bo
     response = bool(key_values) and len(found_items) == 0
     logger.info("Documents removed" if response else "Cleanup in progress")
     return response
+
+
+@router.resolver(field_name="checkOnSyncInProgress")
+@tracer.capture_method
+@fetch_user_id(router)
+def check_on_kb_sync_in_progress(user_id: str, kbId: str) -> bool:
+    """Check if a knowledge base data source sync is currently in progress.
+
+    This function checks the status of the latest ingestion job for a given knowledge base data source
+    to determine if synchronization is still ongoing.
+
+    Args:
+        user_id (str): ID of the current user making the request
+        kbId (str): ID of the knowledge base to check
+
+    Returns:
+        bool: True if sync is in progress (status is 'IN_PROGRESS' or 'PENDING'), False otherwise
+
+    Raises:
+        ClientError: If there is an error calling the Bedrock API
+    """
+    logger.info(
+        f"User [{user_id}] is using the playground. Check if sync is in progress."
+    )
+    is_in_progress = False
+    try:
+        response_ds_list = BEDROCK_AGENT_CLIENT.list_data_sources(knowledgeBaseId=kbId)
+
+        for data_source in response_ds_list.get("dataSourceSummaries", []):
+            data_source_id = data_source["dataSourceId"]
+
+            response = BEDROCK_AGENT_CLIENT.list_ingestion_jobs(
+                knowledgeBaseId=kbId,
+                dataSourceId=data_source_id,
+            )
+
+            if response.get("ingestionJobSummaries"):
+                # Some objects might fail because of launching sync while another is already running
+                # We remove those "known" conditions from the analysis
+                active_jobs = [
+                    job
+                    for job in response["ingestionJobSummaries"]
+                    if job.get("status") != "FAILED"
+                ]
+                if active_jobs:
+                    latest_job = response["ingestionJobSummaries"][0]
+                    job_id = latest_job.get("ingestionJobId")
+                    logger.info(f"Latest ingestion job ID is: {job_id}")
+                    job_status = latest_job.get("status")
+                    logger.info(f"Job {job_id} status = {job_status}")
+                    is_in_progress = job_status in ["IN_PROGRESS", "PENDING"]
+
+                    if is_in_progress:
+                        break
+
+    except ClientError as err:
+        logger.exception(err)
+        raise
+    return is_in_progress
 
 
 @router.resolver(field_name="checkOnProcessCompleted")

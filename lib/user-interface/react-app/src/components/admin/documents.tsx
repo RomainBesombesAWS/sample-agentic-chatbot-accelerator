@@ -205,8 +205,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
         prefix: string,
         selectedFiles: File[]
     ): Promise<boolean> => {
-        const POLLING_INTERVAL = 3000; // 3 seconds in milliseconds
-        const TIMEOUT = 5 * 60 * 1000; // 5 minutes in milliseconds
+        const POLLING_INTERVAL = 3000;
+        const TIMEOUT = 5 * 60 * 1000;
         const startTime = Date.now();
 
         while (true) {
@@ -218,17 +218,14 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     },
                 });
 
-                // Assuming the query returns a boolean in result.data.checkProcess
                 if (result.data.checkOnProcessStarted === true) {
                     return true;
                 }
 
-                // Check if we've exceeded the timeout
                 if (Date.now() - startTime >= TIMEOUT) {
                     throw new Error("Polling timed out after 5 minutes");
                 }
 
-                // Wait for 5 seconds before next attempt
                 await new Promise((resolve) => setTimeout(resolve, POLLING_INTERVAL));
             } catch (error) {
                 // If query fails, stop polling and throw the error
@@ -240,8 +237,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
         prefix: string,
         selectedFiles: File[]
     ): Promise<boolean> => {
-        const POLLING_INTERVAL = 10000; // 10 seconds in milliseconds
-        const TIMEOUT = 30 * 60 * 1000; // 60 minutes in milliseconds
+        const POLLING_INTERVAL = 10000;
+        const TIMEOUT = 30 * 60 * 1000;
         const startTime = Date.now();
 
         while (true) {
@@ -253,27 +250,23 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     },
                 });
 
-                // Assuming the query returns a boolean in result.data.checkProcess
                 if (result.data.checkOnProcessCompleted === true) {
                     return true;
                 }
 
-                // Check if we've exceeded the timeout
                 if (Date.now() - startTime >= TIMEOUT) {
                     throw new Error("Polling timed out after 3O minutes");
                 }
 
-                // Wait for 5 seconds before next attempt
                 await new Promise((resolve) => setTimeout(resolve, POLLING_INTERVAL));
             } catch (error) {
-                // If query fails, stop polling and throw the error
                 throw error;
             }
         }
     };
     const pollForDeletionCompleted = async (selectedItems: S3Document[]): Promise<boolean> => {
-        const POLLING_INTERVAL = 3000; // 5 seconds in milliseconds
-        const TIMEOUT = 10 * 60 * 1000; // 60 minutes in milliseconds
+        const POLLING_INTERVAL = 3000;
+        const TIMEOUT = 30 * 60 * 1000;
         const startTime = Date.now();
 
         while (true) {
@@ -293,20 +286,16 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     },
                 });
 
-                // Assuming the query returns a boolean in result.data.checkProcess
                 if (result.data.checkOnDocumentsRemoved === true) {
                     return true;
                 }
 
-                // Check if we've exceeded the timeout
                 if (Date.now() - startTime >= TIMEOUT) {
                     throw new Error("Polling timed out after 10 minutes");
                 }
 
-                // Wait for 5 seconds before next attempt
                 await new Promise((resolve) => setTimeout(resolve, POLLING_INTERVAL));
             } catch (error) {
-                // If query fails, stop polling and throw the error
                 throw error;
             }
         }

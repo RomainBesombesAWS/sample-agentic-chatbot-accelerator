@@ -85,6 +85,7 @@ export class HttpApiBackend extends Construct {
                     "bedrock:ListKnowledgeBases",
                     "bedrock:ListTagsForResource",
                     "bedrock:ListDataSources",
+                    "bedrock:ListIngestionJobs",
                     "bedrock:GetDataSource",
                 ],
                 resources: [

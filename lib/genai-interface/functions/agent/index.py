@@ -225,20 +225,28 @@ mutation Mutation($data: String!, $sessionId: String!, $userId: String!) {
 
 @tracer.capture_method
 def handle_run(record: InputModel) -> None:
-    """Handles the generation and delivery of a bedtime story based on user input.
+    """Handles the main chat interaction processing for the chatbot.
 
-    This function processes the user's request for a bedtime story by:
-    1. Loading any existing chat history
-    2. Adding the new user prompt to the history
-    3. Calling Bedrock to generate the story response
-    4. Sending the generated story back to the client
+    This function manages the complete flow of a chat interaction by:
+    1. Loading and managing chat history from DynamoDB
+    2. Configuring and initializing the appropriate Bedrock caller (Knowledge Base or Agent)
+    3. Streaming the response from Bedrock
+    4. Processing citations and references
+    5. Updating chat history
+    6. Sending the final response to the client
 
     Args:
-        record (InputModel): Contains user ID, session data and inference configuration
-                           needed to generate the story
+        record (InputModel): Input model containing:
+            - userId: ID of the user making the request
+            - data: CallArguments with session info and inference configuration
+            - action: Type of chatbot action being requested
 
     Returns:
-        None: Sends response to client via send_to_client function
+        None: Final response is sent to client via send_to_client function
+
+    Raises:
+        InvalidConfiguration: If the provided inference configuration is invalid
+        LogosException: If an invalid configuration mode is specified
     """
     logger.info(
         f"User {record.userId} is providing the following input in session {record.data.sessionId}: {record.data.text}"

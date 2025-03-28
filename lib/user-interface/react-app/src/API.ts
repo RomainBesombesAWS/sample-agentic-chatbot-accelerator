@@ -327,6 +327,14 @@ export type CheckOnDocumentsRemovedQuery = {
   checkOnDocumentsRemoved?: boolean | null,
 };
 
+export type CheckOnSyncInProgressQueryVariables = {
+  kbId: string,
+};
+
+export type CheckOnSyncInProgressQuery = {
+  checkOnSyncInProgress?: boolean | null,
+};
+
 export type ReceiveMessagesSubscriptionVariables = {
   sessionId?: string | null,
 };

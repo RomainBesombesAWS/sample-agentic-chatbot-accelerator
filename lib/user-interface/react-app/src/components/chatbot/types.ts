@@ -23,6 +23,13 @@ export enum ChatbotMode {
     Agent = "agent",
 }
 
+export enum IngestionJobStatus {
+    Checking = "checking",
+    InProgress = "in_progress",
+    Ready = "ready",
+    Broken = "broken",
+}
+
 // -------------------------- Interfaces -----------------------------
 export interface InferenceConfiguration {
     label: string;
