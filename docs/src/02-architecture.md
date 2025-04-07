@@ -35,6 +35,15 @@ The following read operations are available through the GraphQL API:
 - `getSession`: Fetches detailed information for a single conversation session by its unique identifier.
 - `getPresignedUrl`: Generates temporary authenticated access URLs for S3 objects. Parameters include: S3 URI of the object (required), and the page number for paginated content (optional). The presigned URLs expire after 10 minutes and are regenerated on-demand when users access source links.
 - `listConfigurations`: Returns both user-specific custom configurations and globally shared configurations available across all users.
+- `listKnowledgeBases`: Retrieves all Knowledge Bases associated with the Logos stack
+- `listDataSources`: Retrieves all S3 Data Sources connected to a specified Knowledge Base
+- `listDocuments`: Retrieves all documents within a specified S3 Data Source
+- `getInputPrefix`: Returns the S3 bucket prefix where documents should be uploaded for a given Data Source. Documents uploaded to this location automatically trigger the ingestion pipeline
+- `checkOnProcessStarted`: Verifies if the data processing pipeline has initiated
+- `checkOnProcessCompleted`: Verifies if the data processing pipeline has finished
+- `checkOnDocumentsRemoved`: Confirms whether requested documents were successfully deleted
+- `checkOnSyncInProgress`: Verifies if a Knowledge Base synchronization operation is currently running
+
 
 **Authentication Note**: All API operations require valid Amazon Cognito authentication tokens. Unauthenticated requests will be rejected.
 
@@ -49,7 +58,9 @@ The following write operations are available through the GraphQL API:
 - `publishResponse`: Handles the publication of model-generated content in two modes: 1) **Streaming Tokens**: Directly published to the API for real-time streaming; 2) **Complete Responses**: Routed through the message broker and outbound queue for guaranteed delivery. This mutation uses `aws_iam` authorization and is exclusively called by backend Lambda functions. The dual-path approach ensures optimal streaming performance while maintaining fault tolerance for final responses.
 - `createConfiguration`: Establishes user-specific custom configurations for Bedrock Knowledge Base. These configurations are private and accessible only to the creating user.
 - `deleteConfiguration`: Removes custom configurations. Protected shared configurations cannot be deleted through this mutation.
-- `publishFeedback`: Publish feedback to the respective *session*-*message*. The message has to exist in the DynamoDB sessions table. 
+- `publishFeedback`: Submits feedback for a specific message within a session. The target message must exist in the DynamoDB sessions table
+- `deleteDocument`: Removes a specified document from a Knowledge Base
+
 
 ### Subscriptions
 

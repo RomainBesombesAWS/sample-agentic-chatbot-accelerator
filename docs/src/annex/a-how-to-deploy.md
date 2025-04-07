@@ -7,7 +7,7 @@ You can choose between two deployment methods:
 
 If you are facing challenges with local deployment that might be because peculiarities of your local setting. In that case, please proceed with deployment from an EC2 instance as described in this guide.
 
-**Note about Finch**
+## Finch vs Docker
 
 We heard that some users struggled when using `finch` instead of `docker` for deployment. If you find yourself in the same situation:
 

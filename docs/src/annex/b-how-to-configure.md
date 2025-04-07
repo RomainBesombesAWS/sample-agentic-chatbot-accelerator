@@ -1,5 +1,21 @@
 # How to Manage Configurations
 
+
+## Stack Configuration
+
+To customize the CDK stack configuration:
+
+1. Create a `config.json` file in the `bin/` directory
+2. Structure your configuration according to the `SystemConfig` interface defined in [lib/shared/types.ts](../../../lib/shared/types.ts)
+
+**Important**: While default settings are available in [bin/config.ts](../../../bin/config.ts), it's recommended to:
+
+- Create your own `config.json` file for customizations
+- Only modify the default `config.ts` when schema changes require it
+
+
+## Knowledge Bases' Configurations
+
 Beyond the default configurations established during deployment, users have the flexibility to implement custom configurations as detailed in [Section 4](../04-application.md). To facilitate this process, we offer a dedicated [CLI script](../../../scripts/create_kb_inference_configuration.py) for generating new knowledge bases configurations. Below is the command-line help documentation:
 
 <details>
@@ -155,8 +171,6 @@ default: None (undefined)
 </details>
 
 We create this CLI command with `CliApp` from `Pydantic settings` package. This allows us to define CLI arguments from the definition of the `KnowledgeBaseInferenceConfiguration`. It is worth noting that for prompt templates, we pass a path to file that contains the prompt template rather than the actual prompt for readability.
-
-## Examples
 
 This section showcases common configuration examples that users can implement. While these examples utilize Nova Lite as the model, any supported model can be substituted according to your needs.
 

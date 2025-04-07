@@ -82,38 +82,85 @@ interface ChunkingStrategyProps {
     semanticChunkingProps?: SemanticChunkingProps;
 }
 
+/**
+ * Interface defining configuration parameters for text inference
+ * @property maxTokens - Maximum number of tokens to generate in the response
+ * @property temperature - Controls randomness in the output (0.0-1.0, higher = more random)
+ * @property topP - Controls diversity of output by limiting cumulative probability of tokens (0.0-1.0)
+ */
 interface TextInferenceConfiguration {
     maxTokens: number;
     temperature: number;
     topP: number;
 }
 
+/**
+ * Interface defining configuration for Amazon Bedrock Guardrail that control model output
+ * @property guardrailId - Unique identifier for the guardrail configuration
+ * @property guardrailVersion - Version string for the guardrail configuration
+ */
 interface GuardrailConfiguration {
     guardrailId: string;
     guardrailVersion: string;
 }
+/**
+ * Interface defining the configuration for text inference operations
+ * @property textInferenceConfig - Configuration parameters for text inference including token limits and generation controls
+ * @note This nested structure mirrors the boto3 API signature for consistency
+ */
 interface InferenceConfiguration {
     textInferenceConfig: TextInferenceConfiguration;
 }
+/**
+ * Interface defining the configuration for text generation operations
+ * @property inferenceConfig - Configuration for inference operations including text generation parameters
+ * @property guardrailConfiguration - Optional configuration for Amazon Bedrock Guardrails to control model output
+ * @note This nested structure mirrors the boto3 API signature for consistency
+ */
 interface GenerationConfiguration {
     inferenceConfig: InferenceConfiguration;
     guardrailConfiguration?: GuardrailConfiguration | null;
 }
 
+/**
+ * Interface defining configuration for vector retrieval operations
+ * @property numberOfResults - Number of results to return from the vector search
+ * @note This nested structure mirrors the boto3 API signature for consistency
+ */
 interface VectorSearchConfiguration {
     numberOfResults: number;
 }
 
+/**
+ * Interface defining configuration for retrieval operations
+ * @property vectorSearchConfiguration - Configuration parameters for vector search operations
+ * @note This nested structure mirrors the boto3 API signature for consistency
+ */
 interface RetrievalConfiguration {
     vectorSearchConfiguration: VectorSearchConfiguration;
 }
 
+/**
+ * Interface defining parameters for Amazon Bedrock Guardrails configuration
+ * @property version - Version string for the guardrail configuration
+ * @property relevanceThreshold - Threshold value for determining content relevance (0.0-1.0)
+ * @property groundingThreshold - Threshold value for grounding responses in source material (0.0-1.0)
+ */
 export interface GuardrailParameters {
     version: string;
     relevanceThreshold: number;
     groundingThreshold: number;
 }
 
+/**
+ * Interface defining parameters for knowledge base configuration
+ * @property chunkingStrategy - Configuration for text chunking strategy including type and specific properties
+ * @property embeddingModel - Configuration for the embedding model
+ *   - modelId: Identifier for the embedding model to use
+ *   - vectorDimension: Dimension of the embedding vectors produced by the model
+ * @property dataProcessings - Set of data processing steps to apply
+ * @property description - Optional description of the knowledge base
+ */
 export interface KnowledgeBaseParameters {
     chunkingStrategy: ChunkingStrategyProps;
 
@@ -127,10 +174,22 @@ export interface KnowledgeBaseParameters {
     description?: string;
 }
 
+/**
+ * Enum representing different action groups available for agents
+ * @enum {string}
+ * DATETIME - Action group for date and time related operations
+ */
 export enum ActionGroupName {
     DATETIME = "DATETIME",
 }
 
+/**
+ * Interface defining parameters for agent configuration
+ * @property actionGroups - Optional array of action groups that the agent can perform
+ * @property knowledgeBases - Optional array of knowledge base IDs that the agent can access
+ * @property orchestratingModelId - ID of the model used to orchestrate the agent's actions
+ * @property instruction - Optional instruction string to guide the agent's behavior
+ */
 export interface AgentParameters {
     actionGroups?: ActionGroupName[];
     knowledgeBases?: string[];
@@ -138,6 +197,15 @@ export interface AgentParameters {
     instruction?: string;
 }
 
+/**
+ * Interface defining parameters for data processing configuration
+ * @property inputPrefix - Prefix for input data files/paths
+ * @property dataSourcePrefix - Prefix for data source files/paths
+ * @property processingPrefix - Prefix for processed data files/paths
+ * @property stagingMidfix - Middle part of staging file/path names
+ * @property transcribeMidfix - Middle part of transcribe file/path names
+ * @property languageCode - Code representing the language for processing audio/video files with Amazon Transcribe
+ */
 export interface DataProcessingParameters {
     inputPrefix: string;
     dataSourcePrefix: string;

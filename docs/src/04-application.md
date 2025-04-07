@@ -41,7 +41,20 @@
       - "New Thread" button for starting fresh conversations
       - Maintains separate conversation contexts
 
-> **Note**: The interface is designed to provide a seamless experience while maintaining transparency about the sources and context used in response generation.
+> **Note**: Version `1.2.0` includes the following UI enhancements:
+>
+> - Repositioned "New Thread" button to the right side of the configuration selector
+> - Added voice input capability:
+>   - New "Microphone" button for voice recording
+>   - Requires browser microphone permission
+> - Introduced a response action bar with:
+>   - Feedback options (thumbs up/down with optional text input)
+>   - Copy to clipboard functionality
+>   - Text-to-speech playback using Amazon Polly
+> - Added sync status indicator:
+>   - Displays a notification when Knowledge Base synchronization is in progress
+>   - Informs users to wait until sync completes before using the chatbot
+
 
 ## Session Management Interface
 
@@ -108,3 +121,28 @@ It is also worth mentioning that:
 - Custom configurations are private to the creating user
 - Default configurations are protected and accessible to all users
 - Modification rights are restricted based on configuration type
+
+## Document Management Page
+
+<figure id="fig-doc-manager" style="text-align: center;">
+  <img src="../imgs/04-application/doc-manager-page.png" alt="app-doc-manager" style="max-width: 95%;">
+  <figcaption>Figure 6: Document manager page.</figcaption>
+</figure>
+
+The document management workflow consists of the following steps:
+
+1. Select a Knowledge Base
+2. Choose the associated Data Sources
+3. View the list of documents from the selected Data Source
+4. Use the action bar to manage documents:
+   - Upload documents:
+     - Adds new documents to the Data Source
+     - Initiates the data processing pipeline
+     - Triggers Knowledge Base synchronization
+     - Note: Processing time varies based on document volume
+   - Refresh document list:
+     - Updates the current view with latest changes
+   - Delete selected documents:
+     - Removes chosen documents
+     - Triggers data processing and synchronization
+     - Generally completes faster than document uploads

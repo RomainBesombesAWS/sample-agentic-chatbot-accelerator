@@ -1,8 +1,8 @@
 # Known Limitations
 
-## Focused Scope: Knowledge Base & Angets Implementation
+## Focused Scope: Knowledge Base & Agents Implementation
 
-The project deliberately concentrates on Retrieval-Augmented Generation (RAG) and Agents. 
+This project focuses specifically on RAG-based agent applications. While applications requiring specialized tools and API integrations are beyond the scope of this asset, it serves as an excellent foundation for building custom agent-based solutions with your own extensions.
 
 ## Configuration
 
@@ -17,9 +17,9 @@ The current implementation lacks several metadata-related capabilities:
 
 These features remain unimplemented primarily due to prioritization decisions and the absence of suitable test datasets combining both documents and metadata. Future releases will address these capabilities as development progresses.
 
-## Data Source and Knowledge Base Management
+## Knowledge Base Management
 
-The current version requires users to interact with the AWS Management Console for certain data source operations, such as document uploads to S3. This dependency on console access creates a reliance on administrative privileges, potentially limiting the user experience for those seeking full knowledge base customization. Additionally, users cannot create knowledge bases directly from the application to experiment with various inference configurations, including:
+Users cannot create knowledge bases directly from the application to experiment with various inference configurations, including:
 
 - Embedding model selection
 - Chunking strategy optimization

@@ -1,6 +1,6 @@
 # Logos
 
-The Logos Project is a web application deployment solution that utilizes Infrastructure as Code (CDK) to enable customers to create sophisticated Retrieval-Augmented Generation (RAG) applications. Built on Amazon Bedrock Knowledge Bases, this solution streamlines the development of AI-powered information retrieval systems.
+The Logos Project is a web application deployment solution that utilizes Infrastructure as Code (CDK) to enable customers to create sophisticated Retrieval-Augmented Generation (RAG) applications. Built on Amazon Bedrock Knowledge Bases, this solution streamlines the development of AI-powered information retrieval systems. The solutions support both plain RAG solutions as well as Bedrock agents that rely on one or more Knowledge Bases.
 
 ## Documentation Setup
 
@@ -24,7 +24,7 @@ The following commands are essential for development and deployment:
   - `npx cdk diff` View differences between deployed and local stack
   - `npx cdk synth` Generate CloudFormation template from CDK code
 
-A complete guide on how to deploy the stack can be found in the project documentation.
+For detailed deployment instructions, refer to the [deployment guide](docs/src/annex/a-how-to-deploy.md) in our project documentation.
 
 ## Note
 

@@ -19,6 +19,11 @@ nav:
   - Application: src/04-application.md
   - Known limitations : src/05-limitations.md
   - Roadmap: src/06-roadmap.md
+  - Customize: src/07-customize.md
+  - Annex:
+    - How to deploy: src/annex/a-how-to-deploy.md
+    - How to manage configurations: src/annex/b-how-to-configure.md
+    - How to test UI locally: src/annex/c-how-to-test-ui-localhost.md
   - Code References:
     - Overview: api/api.md
     - API Helper: api/api_helper/helper.md
@@ -26,10 +31,6 @@ nav:
     - Custom Errors: api/errors/errors.md
     - Data Layer: api/data/data.md
     - Data Processing Layer: api/processing/processing.md
-  - Annex:
-    - How to deploy: src/annex/a-how-to-deploy.md
-    - How to manage configurations: src/annex/b-how-to-configure.md
-    - How to test UI locally: src/annex/c-how-to-test-ui-localhost.md
 
 copyright: "AWS Generative AI Innovation Center <span style=\"margin-left: 280px;\"></span> POC Engagement Summary <span style=\"margin-left: 350px;\"></span> [Amazon Confidential]"
 
