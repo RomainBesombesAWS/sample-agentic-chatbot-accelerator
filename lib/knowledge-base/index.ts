@@ -13,6 +13,7 @@ import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
+import { VectorCollection } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearchserverless";
 import { Construct } from "constructs";
 import { SystemConfig, ChunkingStrategyType } from "../shared/types";
 import { NagSuppressions } from "cdk-nag";
@@ -53,6 +54,7 @@ interface VectorKnowledgeBaseProps {
 
 export class VectorKnowledgeBase extends Construct {
     public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
+    public readonly vectorCollection: VectorCollection;
 
     // KB syncs are handled universally for all instances of the VectorKnowledgeBase
     // leveraging singleton/static resources at the class level
@@ -110,6 +112,7 @@ export class VectorKnowledgeBase extends Construct {
                 props.knowledgeBaseParameters.description ||
                 "Knowledge Base for searching helpful information.",
         });
+        this.vectorCollection = this.knowledgeBase.vectorStore as VectorCollection;
 
         // TODO - evaluate whether it is relevant to add advanced parsing Strategy as deployment option
         // const parsingStrategy = bedrock.ParsingStrategy.foundationModel({

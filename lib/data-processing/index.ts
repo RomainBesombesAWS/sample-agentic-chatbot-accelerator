@@ -274,6 +274,7 @@ export class DataProcessing extends Construct {
             )
                 ? cdk.RemovalPolicy.RETAIN
                 : cdk.RemovalPolicy.DESTROY;
+            const autoDeleteObjects = removalCondition === cdk.RemovalPolicy.DESTROY;
 
             const stack = cdk.Stack.of(scope);
 
@@ -283,12 +284,14 @@ export class DataProcessing extends Construct {
                 enforceSSL: true,
                 versioned: true,
                 removalPolicy: removalCondition,
+                autoDeleteObjects: autoDeleteObjects,
             });
             this._dataBucket = new s3.Bucket(scope, "DataBucket", {
                 bucketName: `${prefix}-data-${stack.region}-${stack.account}`,
                 blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
                 encryption: s3.BucketEncryption.S3_MANAGED,
                 removalPolicy: removalCondition,
+                autoDeleteObjects: autoDeleteObjects,
                 enforceSSL: true,
                 // Enable access logging
                 serverAccessLogsBucket: loggingBucket,

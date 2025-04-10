@@ -17,6 +17,7 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { RetentionDays } from "aws-cdk-lib/aws-logs";
 import { Construct } from "constructs";
 import { NagSuppressions } from "cdk-nag";
+import { VectorCollection } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearchserverless";
 
 import { SystemConfig } from "../shared/types";
 import { Shared } from "../shared";
@@ -33,6 +34,7 @@ export interface ChatbotApiProps {
     readonly configTable: dynamodb.Table;
     readonly documentTable: dynamodb.Table;
     readonly kbInventoryTable: dynamodb.Table;
+    readonly vectorCollection: VectorCollection;
 }
 
 /**
