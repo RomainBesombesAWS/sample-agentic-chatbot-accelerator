@@ -4,17 +4,25 @@
 # This is AWS Content subject to the terms of the Customer Agreement
 # ---------------------------------------------------------------------------- #
 import os
-import json
 import boto3
+from retrying import retry
+
 from boto3.dynamodb.conditions import Attr, Key
 
-from typing import Sequence, Mapping
+from typing import Sequence, Mapping, Dict
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from genai_core.api_helper.auth import fetch_user_id
+from genai_core.aoss.index_ops import IndexManager
 from botocore.exceptions import ClientError
 
-from genai_core.api_helper.types import KnowledgeBase, S3DataSource, S3Document
+from genai_core.api_helper.types import (
+    KnowledgeBase,
+    S3DataSource,
+    S3Document,
+    KnowledgeBaseProps,
+)
+from genai_core.aoss.types import VectorDatabaseConfiguration, Precision, DistanceType
 
 from genai_core.exceptions import ReadFromDynamoError
 
@@ -38,6 +46,8 @@ AWS_ACCOUNT = boto3.client("sts").get_caller_identity().get("Account")
 ENV_PREFIX = os.environ["ENV_PREFIX"]
 DOCUMENT_TABLE_NAME = os.environ.get("DOCUMENT_TABLE_NAME")
 KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE_NAME")
+KB_ROLE_ARN = os.environ.get("KB_ROLE_ARN")
+COLLECTION_ID = os.environ.get("COLLECTION_ID")
 # ------------------------------------------------------------------------ #
 
 
@@ -407,6 +417,90 @@ def check_on_process_completed(user_id: str, s3ObjectNames: Sequence[str]) -> bo
     return response
 
 
+@router.resolver(field_name="createKnowledgeBase")
+@tracer.capture_method
+@fetch_user_id(router)
+def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
+    """Create a new knowledge base with vector search capabilities.
+
+    This function creates a new knowledge base in Amazon Bedrock with:
+    - OpenSearch Serverless vector index for storage
+    - Specified embedding model configuration
+    - Field mappings for vectors, text and metadata
+
+    Args:
+        user_id (str): ID of the current user making the request
+        props (Mapping): Knowledge base properties including:
+            - name (str): Name of the knowledge base
+            - description (str, optional): Description of the knowledge base
+            - model: Model configuration including:
+                - id (str): Bedrock model ID
+                - vectorSize (int): Embedding vector dimensions
+                - precision (str): Vector precision type
+
+    Returns:
+        Dict: Dictionary containing:
+            - id (str): ID of created knowledge base, or "NA" if creation failed
+            - successful (bool): True if creation succeeded, False otherwise
+
+    Raises:
+        ClientError: If there is an error creating the knowledge base
+        ValueError: If required properties are missing or invalid
+    """
+    logger.info(f"User [{user_id}] wants to create a new Knowledge base")
+    parsed_props = KnowledgeBaseProps.model_validate(props)
+
+    logger.info("Initializing open search serverless client...")
+    index_manager = IndexManager(
+        collection_id=COLLECTION_ID,
+        aws_region=AWS_REGION,
+        logger=logger,
+    )
+    logger.info(f"Ready to add index to collection {COLLECTION_ID}")
+    index_name = f"index-of-{parsed_props.name}"[:32]
+    index_manager.create_index(
+        index_name=index_name,
+        config=VectorDatabaseConfiguration(
+            dimension=parsed_props.model.vectorSize,
+            precision=Precision(parsed_props.model.precision.value.lower()),
+            distance_type=DistanceType(
+                "hamming"
+                if parsed_props.model.precision.value.lower() == "binary"
+                else "l2"
+            ),
+        ),
+    )
+    logger.info(f"Creating index named {index_name}")
+
+    opensearchServerlessConfiguration = {
+        "collectionArn": f"arn:aws:aoss:{AWS_REGION}:{AWS_ACCOUNT}:collection/{COLLECTION_ID}",
+        "vectorIndexName": index_name,
+        "fieldMapping": {
+            "vectorField": index_manager.__vector_field_name__,
+            "textField": index_manager.__text_chunk_name__,
+            "metadataField": index_manager.__metadata_name__,
+        },
+    }
+
+    successful = False
+    kb_id = "NA"
+    try:
+        response = _create_kb_with_retry(
+            parsed_props, opensearchServerlessConfiguration
+        )
+        kb_id = response.get("knowledgeBase", {}).get("knowledgeBaseId", "AssertFalse")
+        successful = True
+        logger.info(f"Successfully created the Knowledge Base {kb_id}")
+    except Exception as err:
+        logger.error(f"Knowledge base creation failed")
+        logger.exception(err)
+
+    return {
+        "id": kb_id,
+        "successful": successful,
+    }
+
+
 ### Helpers ###
 def _batch_get_documents(
     s3ObjectNames: Sequence[str], projection_expression: str = None
@@ -445,3 +539,38 @@ def _batch_get_documents(
 
     found_items = response.get("Responses", {}).get(DOCUMENT_TABLE_NAME, [])
     return key_values, found_items
+
+
+@retry(wait_random_min=5000, wait_random_max=10000, stop_max_attempt_number=4)
+def _create_kb_with_retry(
+    kb_props: KnowledgeBaseProps,
+    opensearchServerlessConfiguration: Dict,
+) -> Mapping:
+    """Helper function to create a knowledge base with retry logic."""
+    args = {
+        "name": kb_props.name,
+        "roleArn": KB_ROLE_ARN,
+        "knowledgeBaseConfiguration": {
+            "type": "VECTOR",
+            "vectorKnowledgeBaseConfiguration": {
+                "embeddingModelArn": f"arn:aws:bedrock:{AWS_REGION}::foundation-model/{kb_props.model.id}",
+                "embeddingModelConfiguration": {
+                    "bedrockEmbeddingModelConfiguration": {
+                        "dimensions": kb_props.model.vectorSize,
+                        "embeddingDataType": kb_props.model.precision_for_kb,
+                    }
+                },
+            },
+        },
+        "storageConfiguration": {
+            "type": "OPENSEARCH_SERVERLESS",
+            "opensearchServerlessConfiguration": opensearchServerlessConfiguration,
+        },
+    }
+    if kb_props.description:
+        args["description"] = kb_props.description
+
+    logger.info(args)
+    response = BEDROCK_AGENT_CLIENT.create_knowledge_base(**args)
+    logger.info(response)
+    return response

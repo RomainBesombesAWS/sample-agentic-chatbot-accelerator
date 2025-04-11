@@ -12,6 +12,8 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
+import * as oss from "aws-cdk-lib/aws-opensearchserverless";
+import { VectorCollection } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearchserverless";
 import { Construct } from "constructs";
 import { readFileSync } from "fs";
 import { parse } from "graphql";
@@ -33,6 +35,8 @@ export interface HttpApiBackendProps {
     readonly configTable: dynamodb.Table;
     readonly documentTable: dynamodb.Table;
     readonly kbInventoryTable: dynamodb.Table;
+    readonly vectorCollection: VectorCollection;
+    readonly kbRole: iam.IRole;
 }
 
 /**
@@ -57,7 +61,7 @@ export class HttpApiBackend extends Construct {
             ),
             handler: "index.handler",
             architecture: props.shared.lambdaArchitecture,
-            layers: [props.shared.powerToolsLayer],
+            layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
             logRetention: logs.RetentionDays.ONE_WEEK,
             memorySize: 512,
             environment: {
@@ -68,10 +72,61 @@ export class HttpApiBackend extends Construct {
                 ENV_PREFIX: props.config.prefix,
                 DOCUMENT_TABLE_NAME: props.documentTable.tableName,
                 KB_INVENTORY_TABLE_NAME: props.kbInventoryTable.tableName,
+                KB_ROLE_ARN: props.kbRole.roleArn,
+                COLLECTION_ID: props.vectorCollection.collectionId,
             },
             runtime: props.shared.pythonRuntime,
-            timeout: cdk.Duration.minutes(2),
+            timeout: cdk.Duration.minutes(15),
             tracing: lambda.Tracing.ACTIVE,
+        });
+
+        lambdaResolver.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ["aoss:APIAccessAll"],
+                resources: [props.vectorCollection.collectionArn],
+            })
+        );
+        lambdaResolver.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ["bedrock:CreateKnowledgeBase"],
+                resources: [
+                    `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`,
+                ],
+            })
+        );
+        lambdaResolver.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ["iam:PassRole"],
+                resources: [props.kbRole.roleArn],
+            })
+        );
+
+        new oss.CfnAccessPolicy(this, "ManageIndexPolicyFromLambda", {
+            name: "dev-logosstack-pol-from-lambda".substring(0, 32),
+            type: "data",
+            policy: JSON.stringify([
+                {
+                    Rules: [
+                        {
+                            Resource: [`index/${props.vectorCollection.collectionName}/*`],
+                            Permission: [
+                                "aoss:DescribeIndex",
+                                "aoss:CreateIndex",
+                                "aoss:DeleteIndex",
+                                // "aoss:UpdateIndex",
+                            ],
+                            ResourceType: "index",
+                        },
+                        {
+                            Resource: [`collection/${props.vectorCollection.collectionName}`],
+                            Permission: ["aoss:DescribeCollectionItems"],
+                            ResourceType: "collection",
+                        },
+                    ],
+                    Principal: [lambdaResolver.role!.roleArn],
+                    Description: "Accessing from Lambda function",
+                },
+            ]),
         });
 
         props.dataBucket.grantReadWrite(lambdaResolver);

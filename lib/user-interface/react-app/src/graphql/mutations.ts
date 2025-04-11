@@ -103,3 +103,14 @@ export const deleteDocument = /* GraphQL */ `mutation DeleteDocument($uri: Strin
   APITypes.DeleteDocumentMutationVariables,
   APITypes.DeleteDocumentMutation
 >;
+export const createKnowledgeBase = /* GraphQL */ `mutation CreateKnowledgeBase($props: KnowledgeBaseProps!) {
+  createKnowledgeBase(props: $props) {
+    id
+    successful
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.CreateKnowledgeBaseMutationVariables,
+  APITypes.CreateKnowledgeBaseMutation
+>;

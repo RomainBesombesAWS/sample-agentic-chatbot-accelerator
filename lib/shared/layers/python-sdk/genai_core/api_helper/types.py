@@ -4,7 +4,7 @@
 # ----------------------------------------------------------------------
 from enum import Enum
 from pathlib import Path
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 from typing import Optional, Sequence
 
 
@@ -78,3 +78,28 @@ class S3Document(BaseModel):
 
     def _get_uri(self):
         return f"s3://{self.BucketName}/{self.RawInputPrefix}/{self.ObjectName}"
+
+
+class Precision(Enum):
+    BINARY = "BINARY"
+    FLOAT = "FLOAT"
+
+
+class EmbeddingModel(BaseModel):
+    id: str
+    vectorSize: int
+    precision: Precision
+
+    @computed_field
+    def precision_for_kb(self) -> str:
+        return "BINARY" if self.precision == Precision.BINARY else "FLOAT32"
+
+    @computed_field
+    def distance(self) -> str:
+        return "hamming" if self.precision == Precision.BINARY else "l2"
+
+
+class KnowledgeBaseProps(BaseModel):
+    name: str
+    model: EmbeddingModel
+    description: Optional[str] = None

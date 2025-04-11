@@ -78,6 +78,68 @@ type DeleteDocumentResult @aws_cognito_user_pools {
     deleted: Boolean!
 }
 
+enum ChunkingType {
+    FIXED
+    HIERARCHICAL
+    SEMANTIC
+    NONE
+}
+
+input FixedChunkingProps {
+    maxTokens: Int!
+    overlapPercentage: Int!
+}
+
+input HierarchicalChunkingProps {
+    overlapTokens: Int!
+    maxParentTokenSize: Int!
+    maxChildTokenSize: Int!
+}
+
+input SemanticChunkingProps {
+    bufferSize: Int!
+    breakpointPercentileThreshold: Int!
+    maxTokens: Int!
+}
+
+input Chunking {
+    type: ChunkingType!
+    fixedChunkingProps: FixedChunkingProps
+    hierarchicalChunkingProps: HierarchicalChunkingProps
+    semanticChunkingProps: SemanticChunkingProps
+}
+
+enum Precision {
+    BINARY
+    FLOAT
+}
+
+input EmbeddingModel {
+    id: String!
+    vectorSize: Int!
+    precision: Precision
+}
+
+input dataSource {
+    id: String!
+    inputPrefix: String!
+    dataSourcePrefix: String!
+}
+
+input KnowledgeBaseProps {
+    name: String!
+    # chunking: Chunking!
+    model: EmbeddingModel!
+    # dataSources: [dataSource!]
+    description: String
+}
+
+type KnowledgeBaseResult @aws_cognito_user_pools {
+    id: String
+    successful: Boolean!
+}
+
+
 type Mutation {
     sendQuery(data: String): String @aws_cognito_user_pools
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
@@ -91,6 +153,7 @@ type Mutation {
     publishFeedback(feedback: String!, messageId: String!, messageType:String!, sessionId: String!): Boolean @aws_cognito_user_pools
     # Knowledge bases
     deleteDocument(uri: String!): DeleteDocumentResult @aws_cognito_user_pools
+    createKnowledgeBase(props: KnowledgeBaseProps!): KnowledgeBaseResult @aws_cognito_user_pools
 }
 
 type Subscription {

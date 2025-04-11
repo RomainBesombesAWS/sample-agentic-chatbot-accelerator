@@ -35,6 +35,30 @@ export type DeleteDocumentResult = {
   deleted: boolean,
 };
 
+export type KnowledgeBaseProps = {
+  name: string,
+  model: EmbeddingModel,
+  description?: string | null,
+};
+
+export type EmbeddingModel = {
+  id: string,
+  vectorSize: number,
+  precision?: Precision | null,
+};
+
+export enum Precision {
+  BINARY = "BINARY",
+  FLOAT = "FLOAT",
+}
+
+
+export type KnowledgeBaseResult = {
+  __typename: "KnowledgeBaseResult",
+  id?: string | null,
+  successful: boolean,
+};
+
 export type Session = {
   __typename: "Session",
   id: string,
@@ -173,6 +197,18 @@ export type DeleteDocumentMutation = {
     __typename: "DeleteDocumentResult",
     id?: string | null,
     deleted: boolean,
+  } | null,
+};
+
+export type CreateKnowledgeBaseMutationVariables = {
+  props: KnowledgeBaseProps,
+};
+
+export type CreateKnowledgeBaseMutation = {
+  createKnowledgeBase?:  {
+    __typename: "KnowledgeBaseResult",
+    id?: string | null,
+    successful: boolean,
   } | null,
 };
 
