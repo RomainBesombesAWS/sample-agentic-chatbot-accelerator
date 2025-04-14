@@ -527,7 +527,7 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
                     data_source.chunkingProps == ChunkingType.NONE
                 ), f"Add implementation for chunking type {data_source.chunkingProps.type}"
             response_ds_creation = BEDROCK_AGENT_CLIENT.create_data_source(
-                dataDeletionPolicy="RETAIN",
+                dataDeletionPolicy="DELETE",
                 dataSourceConfiguration={
                     "s3Configuration": {
                         "bucketArn": DATA_BUCKET_ARN,
@@ -644,6 +644,64 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
             logger.exception(err)
     return {
         "id": kbId,
+        "successful": successful,
+    }
+
+
+@router.resolver(field_name="deleteDataSource")
+@tracer.capture_method
+@fetch_user_id(router)
+def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
+    """Delete a data source from a knowledge base.
+
+    Only the user who created the knowledge base is allowed to delete its data sources.
+
+    Args:
+        user_id (str): ID of the current user making the request
+        kbId (str): ID of the knowledge base containing the data source
+        dataSourceId (str): ID of the data source to delete
+
+    Returns:
+        Dict: Dictionary containing:
+            - id (str): ID of the deleted data source
+            - successful (bool): True if deletion succeeded, False otherwise
+
+    Raises:
+        ClientError: If there is an error deleting the data source
+    """
+    successful = False
+
+    kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kbId}"
+    kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
+    tags = kb_tags.get("tags", {})
+    created_by = tags.get("CreatedBy", "CDK")
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+
+    if created_by != user_id:
+        logger.warning(
+            f"The knowledge [{kbId}] was created by [{created_by}], and [{user_id}] is not allowed to remove data source from it."
+        )
+    else:
+        try:
+            BEDROCK_AGENT_CLIENT.delete_data_source(
+                knowledgeBaseId=kbId,
+                dataSourceId=dataSourceId,
+            )
+            table.delete_item(
+                Key={
+                    "KnowledgeBaseId": kbId,
+                    "DataSourceId": dataSourceId,
+                }
+            )
+            logger.info(f"Remove record {kbId}-{dataSourceId} from DynamoDB table")
+            successful = True
+
+        except ClientError as err:
+            logger.error(err)
+            logger.exception(err)
+
+    return {
+        "id": dataSourceId,
         "successful": successful,
     }
 

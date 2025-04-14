@@ -140,6 +140,7 @@ export class HttpApiBackend extends Construct {
                     "bedrock:DeleteKnowledgeBase",
                     "bedrock:TagResource",
                     "bedrock:CreateDataSource",
+                    "bedrock:DeleteDataSource",
                 ],
                 resources: [
                     `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`,

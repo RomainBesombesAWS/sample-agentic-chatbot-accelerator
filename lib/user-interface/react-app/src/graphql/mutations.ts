@@ -125,3 +125,25 @@ export const deleteKnowledgeBase = /* GraphQL */ `mutation DeleteKnowledgeBase($
   APITypes.DeleteKnowledgeBaseMutationVariables,
   APITypes.DeleteKnowledgeBaseMutation
 >;
+export const createDataSource = /* GraphQL */ `mutation CreateDataSource($kbId: String!, $props: dataSource) {
+  createDataSource(kbId: $kbId, props: $props) {
+    id
+    successful
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.CreateDataSourceMutationVariables,
+  APITypes.CreateDataSourceMutation
+>;
+export const deleteDataSource = /* GraphQL */ `mutation DeleteDataSource($kbId: String!, $dataSourceId: String!) {
+  deleteDataSource(kbId: $kbId, dataSourceId: $dataSourceId) {
+    id
+    successful
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.DeleteDataSourceMutationVariables,
+  APITypes.DeleteDataSourceMutation
+>;

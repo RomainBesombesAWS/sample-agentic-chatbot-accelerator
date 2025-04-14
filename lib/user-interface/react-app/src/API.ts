@@ -265,6 +265,32 @@ export type DeleteKnowledgeBaseMutation = {
   } | null,
 };
 
+export type CreateDataSourceMutationVariables = {
+  kbId: string,
+  props?: dataSource | null,
+};
+
+export type CreateDataSourceMutation = {
+  createDataSource?:  {
+    __typename: "KnowledgeBaseResult",
+    id?: string | null,
+    successful: boolean,
+  } | null,
+};
+
+export type DeleteDataSourceMutationVariables = {
+  kbId: string,
+  dataSourceId: string,
+};
+
+export type DeleteDataSourceMutation = {
+  deleteDataSource?:  {
+    __typename: "KnowledgeBaseResult",
+    id?: string | null,
+    successful: boolean,
+  } | null,
+};
+
 export type ListSessionsQueryVariables = {
 };
 
