@@ -9,7 +9,12 @@ from __future__ import annotations
 
 import boto3
 from typing import TYPE_CHECKING, Union, Sequence, Mapping
-from opensearchpy import OpenSearch, AWSV4SignerAuth, RequestsHttpConnection
+from opensearchpy import (
+    OpenSearch,
+    AWSV4SignerAuth,
+    RequestsHttpConnection,
+    OpenSearchException,
+)
 
 from .types import (
     VectorDatabaseConfiguration,
@@ -50,6 +55,14 @@ class IndexManager:
         self._logger = logger
 
     def index_exists(self, index_name: str) -> bool:
+        """Check if an index exists in the OpenSearch collection.
+
+        Args:
+            index_name (str): Name of the index to check for existence
+
+        Returns:
+            bool: True if the index exists, False otherwise
+        """
         exists = bool(self._client.indices.exists(index_name))
         self._logger.info(f"Does index {index_name} exist? {exists}")
         return exists
@@ -57,6 +70,16 @@ class IndexManager:
     def create_index(
         self, index_name: str, config: VectorDatabaseConfiguration
     ) -> None:
+        """Create a new index in the OpenSearch collection.
+
+        Args:
+            index_name (str): Name of the index to create
+            config (VectorDatabaseConfiguration): Configuration for the vector database including
+                dimension, precision and distance type settings
+
+        Returns:
+            None
+        """
         if self.index_exists(index_name):
             self._logger.info(
                 f"The index {index_name} exists already in collection {self._collection_id}"
@@ -89,9 +112,33 @@ class IndexManager:
                 f"Successfully started the creation of index {index_name}"
             )
 
-        except Exception as err:
+        except OpenSearchException as err:
             self._logger.error(f"Error creating index: {err}")
             self._logger.exception(err)
+
+    def delete_index(self, index_name: str) -> bool:
+        """Delete an index from the OpenSearch collection.
+
+        Args:
+            index_name (str): Name of the index to delete
+
+        Returns:
+            bool: True if index was successfully deleted, False otherwise
+        """
+        successful = False
+        try:
+            if not self.index_exists(index_name):
+                self._logger.info(f"Index {index_name} does not exist")
+                return successful
+
+            self._client.indices.delete(index=index_name)
+            self._logger.info(f"Successfully deleted index {index_name}")
+            successful = True
+
+        except OpenSearchException as err:
+            self._logger.error(f"Error deleting index: {err}")
+            self._logger.exception(err)
+        return successful
 
     @classmethod
     def _create_mapping(

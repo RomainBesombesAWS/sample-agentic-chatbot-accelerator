@@ -154,6 +154,7 @@ type Mutation {
     # Knowledge bases
     deleteDocument(uri: String!): DeleteDocumentResult @aws_cognito_user_pools
     createKnowledgeBase(props: KnowledgeBaseProps!): KnowledgeBaseResult @aws_cognito_user_pools
+    deleteKnowledgeBase(kbId: String!): KnowledgeBaseResult @aws_cognito_user_pools
 }
 
 type Subscription {

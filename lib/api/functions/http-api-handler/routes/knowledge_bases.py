@@ -507,8 +507,56 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
 @router.resolver(field_name="deleteKnowledgeBase")
 @tracer.capture_method
 @fetch_user_id(router)
-def delete_knowledge_base(user_id: str) -> None:
-    pass
+def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
+    """Delete a knowledge base and its associated vector index.
+
+    Args:
+        user_id (str): ID of the current user making the request
+        kbId (str): ID of the knowledge base to delete
+
+    Returns:
+        Dict: Dictionary containing:
+            - id (str): ID of the deleted knowledge base
+            - successful (bool): True if deletion succeeded, False otherwise
+
+    Raises:
+        ClientError: If there is an error deleting the knowledge base or vector index
+    """
+    successful = False
+    kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kbId}"
+    kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
+    tags = kb_tags.get("tags", {})
+    created_by = tags.get("CreatedBy", "CDK")
+    if created_by != user_id:
+        logger.warning(
+            f"The knowledge [{kbId}] was created by [{created_by}], and [{user_id}] is not allowed to remove it."
+        )
+    else:
+        try:
+            kb_props = BEDROCK_AGENT_CLIENT.get_knowledge_base(knowledgeBaseId=kbId)
+            logger.info(kb_props)
+
+            vector_index_name = kb_props["knowledgeBase"]["storageConfiguration"][
+                "opensearchServerlessConfiguration"
+            ]["vectorIndexName"]
+            logger.info(vector_index_name)
+
+            index_manager = IndexManager(
+                collection_id=COLLECTION_ID,
+                aws_region=AWS_REGION,
+                logger=logger,
+            )
+            successful_index_delete = index_manager.delete_index(vector_index_name)
+            if successful_index_delete:
+                BEDROCK_AGENT_CLIENT.delete_knowledge_base(knowledgeBaseId=kbId)
+                successful = True
+        except ClientError as err:
+            logger.error(err)
+            logger.exception(err)
+    return {
+        "id": kbId,
+        "successful": successful,
+    }
 
 
 ### Helpers ###

@@ -212,6 +212,18 @@ export type CreateKnowledgeBaseMutation = {
   } | null,
 };
 
+export type DeleteKnowledgeBaseMutationVariables = {
+  kbId: string,
+};
+
+export type DeleteKnowledgeBaseMutation = {
+  deleteKnowledgeBase?:  {
+    __typename: "KnowledgeBaseResult",
+    id?: string | null,
+    successful: boolean,
+  } | null,
+};
+
 export type ListSessionsQueryVariables = {
 };
 

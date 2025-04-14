@@ -88,14 +88,6 @@ export class HttpApiBackend extends Construct {
         );
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({
-                actions: ["bedrock:CreateKnowledgeBase"],
-                resources: [
-                    `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`,
-                ],
-            })
-        );
-        lambdaResolver.addToRolePolicy(
-            new iam.PolicyStatement({
                 actions: ["iam:PassRole"],
                 resources: [props.kbRole.roleArn],
             })
@@ -142,6 +134,9 @@ export class HttpApiBackend extends Construct {
                     "bedrock:ListDataSources",
                     "bedrock:ListIngestionJobs",
                     "bedrock:GetDataSource",
+                    "bedrock:CreateKnowledgeBase",
+                    "bedrock:GetKnowledgeBase",
+                    "bedrock:DeleteKnowledgeBase",
                 ],
                 resources: [
                     `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`,

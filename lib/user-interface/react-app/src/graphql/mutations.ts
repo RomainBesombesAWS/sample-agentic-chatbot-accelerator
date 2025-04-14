@@ -114,3 +114,14 @@ export const createKnowledgeBase = /* GraphQL */ `mutation CreateKnowledgeBase($
   APITypes.CreateKnowledgeBaseMutationVariables,
   APITypes.CreateKnowledgeBaseMutation
 >;
+export const deleteKnowledgeBase = /* GraphQL */ `mutation DeleteKnowledgeBase($kbId: String!) {
+  deleteKnowledgeBase(kbId: $kbId) {
+    id
+    successful
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.DeleteKnowledgeBaseMutationVariables,
+  APITypes.DeleteKnowledgeBaseMutation
+>;
