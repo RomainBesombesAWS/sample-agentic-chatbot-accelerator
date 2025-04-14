@@ -43,11 +43,12 @@ S3_CLIENT = boto3.client("s3")
 # ------------------------- Environment Variables ------------------------ #
 AWS_REGION = os.environ.get("AWS_DEFAULT_REGION")
 AWS_ACCOUNT = boto3.client("sts").get_caller_identity().get("Account")
-ENV_PREFIX = os.environ["ENV_PREFIX"]
+ENV_PREFIX = os.environ.get("ENV_PREFIX")
 DOCUMENT_TABLE_NAME = os.environ.get("DOCUMENT_TABLE_NAME")
 KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE_NAME")
 KB_ROLE_ARN = os.environ.get("KB_ROLE_ARN")
 COLLECTION_ID = os.environ.get("COLLECTION_ID")
+STACK_NAME = os.environ.get("STACK_NAME", "Logos")
 # ------------------------------------------------------------------------ #
 
 
@@ -86,7 +87,7 @@ def list_knowledge_bases(user_id: str) -> Sequence[Mapping]:
             created_by = tags.get("CreatedBy", "CDK")
             if (
                 kb["status"] == "ACTIVE"
-                and tags.get("Stack", "missing").lower() == "logos"
+                and tags.get("Stack", "missing").lower() == STACK_NAME.lower()
                 and tags.get("Environment", "missing").lower() == ENV_PREFIX
                 and (created_by in ("CDK", user_id))
             ):
@@ -486,11 +487,13 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
     kb_id = "NA"
     try:
         response = _create_kb_with_retry(
-            parsed_props, opensearchServerlessConfiguration
+            user_id, parsed_props, opensearchServerlessConfiguration
         )
         kb_id = response.get("knowledgeBase", {}).get("knowledgeBaseId", "AssertFalse")
         successful = True
         logger.info(f"Successfully created the Knowledge Base {kb_id}")
+
+        # TODO - add record to *-knowledgeBaseInventory DynamoDB table
     except Exception as err:
         logger.error(f"Knowledge base creation failed")
         logger.exception(err)
@@ -499,6 +502,13 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
         "id": kb_id,
         "successful": successful,
     }
+
+
+@router.resolver(field_name="deleteKnowledgeBase")
+@tracer.capture_method
+@fetch_user_id(router)
+def delete_knowledge_base(user_id: str) -> None:
+    pass
 
 
 ### Helpers ###
@@ -543,6 +553,7 @@ def _batch_get_documents(
 
 @retry(wait_random_min=5000, wait_random_max=10000, stop_max_attempt_number=4)
 def _create_kb_with_retry(
+    user_id: str,
     kb_props: KnowledgeBaseProps,
     opensearchServerlessConfiguration: Dict,
 ) -> Mapping:
@@ -565,6 +576,11 @@ def _create_kb_with_retry(
         "storageConfiguration": {
             "type": "OPENSEARCH_SERVERLESS",
             "opensearchServerlessConfiguration": opensearchServerlessConfiguration,
+        },
+        "tags": {
+            "Stack": STACK_NAME,
+            "Environment": ENV_PREFIX,
+            "CreatedBy": user_id,
         },
     }
     if kb_props.description:
