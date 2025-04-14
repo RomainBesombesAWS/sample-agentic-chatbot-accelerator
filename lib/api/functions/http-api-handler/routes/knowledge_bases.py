@@ -9,7 +9,7 @@ from retrying import retry
 
 from boto3.dynamodb.conditions import Attr, Key
 
-from typing import Sequence, Mapping, Dict
+from typing import Sequence, Mapping, Dict, Any
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from genai_core.api_helper.auth import fetch_user_id
@@ -22,6 +22,7 @@ from genai_core.api_helper.types import (
     S3Document,
     KnowledgeBaseProps,
     ChunkingType,
+    DataSource as DataSourceInput,
 )
 from genai_core.aoss.types import VectorDatabaseConfiguration, Precision, DistanceType
 
@@ -495,69 +496,8 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
         kb_id = response.get("knowledgeBase", {}).get("knowledgeBaseId", "AssertFalse")
         logger.info(f"Successfully created the Knowledge Base {kb_id}")
 
-        for data_source in parsed_props.dataSources:
-            chunking_configuration = {
-                "chunkingStrategy": data_source.chunkingProps.type.value
-            }
-            if data_source.chunkingProps.type == ChunkingType.FIXED:
-                chunking_configuration["fixedSizeChunkingConfiguration"] = {
-                    "maxTokens": data_source.chunkingProps.fixedChunkingProps.maxTokens,
-                    "overlapPercentage": data_source.chunkingProps.fixedChunkingProps.overlapPercentage,
-                }
-            elif data_source.chunkingProps.type == ChunkingType.HIERARCHICAL:
-                chunking_configuration["hierarchicalChunkingConfiguration"] = {
-                    "levelConfigurations": [
-                        {
-                            "maxTokens": data_source.chunkingProps.hierarchicalChunkingProps.maxParentTokenSize
-                        },
-                        {
-                            "maxTokens": data_source.chunkingProps.hierarchicalChunkingProps.maxChildTokenSize
-                        },
-                    ],
-                    "overlapTokens": data_source.chunkingProps.hierarchicalChunkingProps.overlapTokens,
-                }
-            elif data_source.chunkingProps.type == ChunkingType.SEMANTIC:
-                chunking_configuration["semanticChunkingConfiguration"] = {
-                    "breakpointPercentileThreshold": data_source.chunkingProps.semanticChunkingProps.breakpointPercentileThreshold,
-                    "bufferSize": data_source.chunkingProps.semanticChunkingProps.bufferSize,
-                    "maxTokens": data_source.chunkingProps.semanticChunkingProps.maxTokens,
-                }
-            else:
-                assert (
-                    data_source.chunkingProps == ChunkingType.NONE
-                ), f"Add implementation for chunking type {data_source.chunkingProps.type}"
-            response_ds_creation = BEDROCK_AGENT_CLIENT.create_data_source(
-                dataDeletionPolicy="DELETE",
-                dataSourceConfiguration={
-                    "s3Configuration": {
-                        "bucketArn": DATA_BUCKET_ARN,
-                        "bucketOwnerAccountId": AWS_ACCOUNT,
-                        "inclusionPrefixes": [data_source.dataSourcePrefix],
-                    },
-                    "type": "S3",
-                },
-                description=data_source.description,
-                knowledgeBaseId=kb_id,
-                name=data_source.id,
-                vectorIngestionConfiguration={
-                    "chunkingConfiguration": chunking_configuration,
-                },
-            )
-
-            ds_id = response_ds_creation["dataSource"]["dataSourceId"]
-
-            table.update_item(
-                Key={
-                    "KnowledgeBaseId": kb_id,
-                    "DataSourceId": ds_id,
-                },
-                UpdateExpression="SET DataSourcePrefix = :dsPrefix, RawInputPrefix = :rawPrefix, CreatedBy = :creator",
-                ExpressionAttributeValues={
-                    ":dsPrefix": data_source.dataSourcePrefix,
-                    ":rawPrefix": data_source.inputPrefix,
-                    ":creator": user_id,
-                },
-            )
+        for data_source_props in parsed_props.dataSources:
+            _create_data_source(table, user_id, kb_id, data_source_props)
 
         successful = True
 
@@ -567,6 +507,42 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
 
     return {
         "id": kb_id,
+        "successful": successful,
+    }
+
+
+@router.resolver(field_name="createDataSource")
+@tracer.capture_method
+@fetch_user_id(router)
+def create_data_source(user_id: str, kbId: str, props: Mapping) -> Dict:
+    """Create a new data source in an existing knowledge base.
+
+    Args:
+        user_id (str): ID of the current user making the request
+        kbId (str): ID of the knowledge base to add the data source to
+        props (Mapping): See `DataSourceInput` for arguments
+
+    Returns:
+        Dict: Dictionary containing:
+            - id (str): ID of created data source, or "NA" if creation failed
+            - successful (bool): True if creation succeeded, False otherwise
+
+    Raises:
+        ClientError: If there is an error creating the data source
+    """
+    parsed_props = DataSourceInput.model_validate(props)
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+    successful = False
+    ds_id = "NA"
+    try:
+        ds_id = _create_data_source(table, user_id, kbId, parsed_props)
+        successful = True
+    except ClientError as err:
+        logger.error(err)
+        logger.exception(err)
+
+    return {
+        "id": ds_id,
         "successful": successful,
     }
 
@@ -706,6 +682,13 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
     }
 
 
+@router.resolver(field_name="syncKnowledgeBase")
+@tracer.capture_method
+@fetch_user_id(router)
+def sync_knowledge_base(user_id: str, kbId: str) -> Dict:
+    pass
+
+
 ### Helpers ###
 def _batch_get_documents(
     s3ObjectNames: Sequence[str], projection_expression: str = None
@@ -785,3 +768,70 @@ def _create_kb_with_retry(
     response = BEDROCK_AGENT_CLIENT.create_knowledge_base(**args)
     logger.info(response)
     return response
+
+
+def _create_data_source(
+    table: Any, user_id: str, kb_id: str, props: DataSourceInput
+) -> str:
+    """Implementation of association of a data source to an existing knowledge base"""
+    chunking_configuration = {"chunkingStrategy": props.chunkingProps.type.value}
+    if props.chunkingProps.type == ChunkingType.FIXED:
+        chunking_configuration["fixedSizeChunkingConfiguration"] = {
+            "maxTokens": props.chunkingProps.fixedChunkingProps.maxTokens,
+            "overlapPercentage": props.chunkingProps.fixedChunkingProps.overlapPercentage,
+        }
+    elif props.chunkingProps.type == ChunkingType.HIERARCHICAL:
+        chunking_configuration["hierarchicalChunkingConfiguration"] = {
+            "levelConfigurations": [
+                {
+                    "maxTokens": props.chunkingProps.hierarchicalChunkingProps.maxParentTokenSize
+                },
+                {
+                    "maxTokens": props.chunkingProps.hierarchicalChunkingProps.maxChildTokenSize
+                },
+            ],
+            "overlapTokens": props.chunkingProps.hierarchicalChunkingProps.overlapTokens,
+        }
+    elif props.chunkingProps.type == ChunkingType.SEMANTIC:
+        chunking_configuration["semanticChunkingConfiguration"] = {
+            "breakpointPercentileThreshold": props.chunkingProps.semanticChunkingProps.breakpointPercentileThreshold,
+            "bufferSize": props.chunkingProps.semanticChunkingProps.bufferSize,
+            "maxTokens": props.chunkingProps.semanticChunkingProps.maxTokens,
+        }
+    else:
+        assert (
+            props.chunkingProps == ChunkingType.NONE
+        ), f"Add implementation for chunking type {props.chunkingProps.type}"
+    response_ds_creation = BEDROCK_AGENT_CLIENT.create_data_source(
+        dataDeletionPolicy="DELETE",
+        dataSourceConfiguration={
+            "s3Configuration": {
+                "bucketArn": DATA_BUCKET_ARN,
+                "bucketOwnerAccountId": AWS_ACCOUNT,
+                "inclusionPrefixes": [props.dataSourcePrefix],
+            },
+            "type": "S3",
+        },
+        description=props.description,
+        knowledgeBaseId=kb_id,
+        name=props.id,
+        vectorIngestionConfiguration={
+            "chunkingConfiguration": chunking_configuration,
+        },
+    )
+
+    ds_id = response_ds_creation["dataSource"]["dataSourceId"]
+
+    table.update_item(
+        Key={
+            "KnowledgeBaseId": kb_id,
+            "DataSourceId": ds_id,
+        },
+        UpdateExpression="SET DataSourcePrefix = :dsPrefix, RawInputPrefix = :rawPrefix, CreatedBy = :creator",
+        ExpressionAttributeValues={
+            ":dsPrefix": props.dataSourcePrefix,
+            ":rawPrefix": props.inputPrefix,
+            ":creator": user_id,
+        },
+    )
+    return ds_id
