@@ -6,6 +6,7 @@
 import os
 import boto3
 from retrying import retry
+from datetime import datetime, timezone
 
 from boto3.dynamodb.conditions import Attr, Key
 
@@ -686,7 +687,55 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
 @tracer.capture_method
 @fetch_user_id(router)
 def sync_knowledge_base(user_id: str, kbId: str) -> Dict:
-    pass
+    """Synchronize all data sources in a knowledge base.
+
+    Args:
+        user_id (str): ID of the current user making the request
+        kbId (str): ID of the knowledge base to synchronize
+
+    Returns:
+        Dict: Dictionary containing:
+            - id (str): ID of the knowledge base that was synchronized
+            - successful (bool): True if sync jobs were started successfully, False otherwise
+
+    Raises:
+        ClientError: If there is an error starting the ingestion jobs
+    """
+    successful = False
+    logger.info(
+        f"User [{user_id}] is starting a sync job on all the data sources associated with the Knowledge base {kbId}"
+    )
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+    try:
+        response = BEDROCK_AGENT_CLIENT.list_data_sources(knowledgeBaseId=kbId)
+        for data_source in response.get("dataSourceSummaries", []):
+            data_source_id = data_source["dataSourceId"]
+
+            BEDROCK_AGENT_CLIENT.start_ingestion_job(
+                dataSourceId=data_source_id,
+                knowledgeBaseId=kbId,
+            )
+            timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            table.update_item(
+                Key={
+                    "KnowledgeBaseId": kbId,
+                    "DataSourceId": data_source_id,
+                },
+                UpdateExpression="SET S3RequestTimestamp = :currentTime",
+                ExpressionAttributeValues={
+                    ":currentTime": timestamp,
+                },
+            )
+
+        successful = True
+    except ClientError as err:
+        logger.error(err)
+        logger.exception(err)
+
+    return {
+        "id": kbId,
+        "successful": successful,
+    }
 
 
 ### Helpers ###

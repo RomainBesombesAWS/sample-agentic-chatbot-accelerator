@@ -147,3 +147,14 @@ export const deleteDataSource = /* GraphQL */ `mutation DeleteDataSource($kbId: 
   APITypes.DeleteDataSourceMutationVariables,
   APITypes.DeleteDataSourceMutation
 >;
+export const syncKnowledgeBase = /* GraphQL */ `mutation SyncKnowledgeBase($kbId: String!) {
+  syncKnowledgeBase(kbId: $kbId) {
+    id
+    successful
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.SyncKnowledgeBaseMutationVariables,
+  APITypes.SyncKnowledgeBaseMutation
+>;

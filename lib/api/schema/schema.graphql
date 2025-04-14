@@ -158,6 +158,7 @@ type Mutation {
     deleteKnowledgeBase(kbId: String!): KnowledgeBaseResult @aws_cognito_user_pools
     createDataSource(kbId: String!, props: dataSource): KnowledgeBaseResult @aws_cognito_user_pools
     deleteDataSource(kbId: String!, dataSourceId: String!): KnowledgeBaseResult @aws_cognito_user_pools
+    syncKnowledgeBase(kbId: String!): KnowledgeBaseResult @aws_cognito_user_pools
 }
 
 type Subscription {

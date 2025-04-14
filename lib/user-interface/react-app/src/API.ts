@@ -291,6 +291,18 @@ export type DeleteDataSourceMutation = {
   } | null,
 };
 
+export type SyncKnowledgeBaseMutationVariables = {
+  kbId: string,
+};
+
+export type SyncKnowledgeBaseMutation = {
+  syncKnowledgeBase?:  {
+    __typename: "KnowledgeBaseResult",
+    id?: string | null,
+    successful: boolean,
+  } | null,
+};
+
 export type ListSessionsQueryVariables = {
 };
 
