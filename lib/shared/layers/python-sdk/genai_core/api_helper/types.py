@@ -4,7 +4,7 @@
 # ----------------------------------------------------------------------
 from enum import Enum
 from pathlib import Path
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, computed_field, Field
 from typing import Optional, Sequence
 
 
@@ -99,7 +99,47 @@ class EmbeddingModel(BaseModel):
         return "hamming" if self.precision == Precision.BINARY else "l2"
 
 
+class FixedChunkingProps(BaseModel):
+    maxTokens: int
+    overlapPercentage: int
+
+
+class HierarchicalChunkingProps(BaseModel):
+    overlapTokens: int
+    maxParentTokenSize: int
+    maxChildTokenSize: int
+
+
+class SemanticChunkingProps(BaseModel):
+    bufferSize: int = Field(ge=0, le=1)
+    breakpointPercentileThreshold: int
+    maxTokens: int
+
+
+class ChunkingType(Enum):
+    FIXED = "FIXED_SIZE"
+    HIERARCHICAL = "HIERARCHICAL"
+    SEMANTIC = "SEMANTIC"
+    NONE = "NONE"
+
+
+class Chunking(BaseModel):
+    type: ChunkingType
+    fixedChunkingProps: Optional[FixedChunkingProps] = None
+    hierarchicalChunkingProps: Optional[HierarchicalChunkingProps] = None
+    semanticChunkingProps: Optional[SemanticChunkingProps] = None
+
+
+class DataSource(BaseModel):
+    id: str
+    inputPrefix: str
+    dataSourcePrefix: str
+    chunkingProps: Chunking
+    description: Optional[str] = None
+
+
 class KnowledgeBaseProps(BaseModel):
     name: str
     model: EmbeddingModel
+    dataSources: Sequence[DataSource]
     description: Optional[str] = None

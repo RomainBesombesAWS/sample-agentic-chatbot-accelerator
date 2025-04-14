@@ -64,9 +64,7 @@ def process_request(
                 "DataSourceId": dataSourceId,
             },
             UpdateExpression="SET S3RequestTimestamp = :s3RequestTimestampValue",
-            ExpressionAttributeValues={  # Fixed: was ExpressionAttributeNames
-                ":s3RequestTimestampValue": s3RequestTimestamp
-            },
+            ExpressionAttributeValues={":s3RequestTimestampValue": s3RequestTimestamp},
             ConditionExpression="(attribute_not_exists(S3RequestTimestamp) OR  S3RequestTimestamp <= :s3RequestTimestampValue)",
         )
     except ClientError as e:

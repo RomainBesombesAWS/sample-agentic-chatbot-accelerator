@@ -79,7 +79,7 @@ type DeleteDocumentResult @aws_cognito_user_pools {
 }
 
 enum ChunkingType {
-    FIXED
+    FIXED_SIZE
     HIERARCHICAL
     SEMANTIC
     NONE
@@ -124,13 +124,14 @@ input dataSource {
     id: String!
     inputPrefix: String!
     dataSourcePrefix: String!
+    chunkingProps: Chunking!
+    description: String
 }
 
 input KnowledgeBaseProps {
     name: String!
-    # chunking: Chunking!
     model: EmbeddingModel!
-    # dataSources: [dataSource!]
+    dataSources: [dataSource!]
     description: String
 }
 

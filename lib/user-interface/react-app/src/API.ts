@@ -38,6 +38,7 @@ export type DeleteDocumentResult = {
 export type KnowledgeBaseProps = {
   name: string,
   model: EmbeddingModel,
+  dataSources?: Array< dataSource > | null,
   description?: string | null,
 };
 
@@ -52,6 +53,46 @@ export enum Precision {
   FLOAT = "FLOAT",
 }
 
+
+export type dataSource = {
+  id: string,
+  inputPrefix: string,
+  dataSourcePrefix: string,
+  chunkingProps: Chunking,
+  description?: string | null,
+};
+
+export type Chunking = {
+  type: ChunkingType,
+  fixedChunkingProps?: FixedChunkingProps | null,
+  hierarchicalChunkingProps?: HierarchicalChunkingProps | null,
+  semanticChunkingProps?: SemanticChunkingProps | null,
+};
+
+export enum ChunkingType {
+  FIXED_SIZE = "FIXED_SIZE",
+  HIERARCHICAL = "HIERARCHICAL",
+  SEMANTIC = "SEMANTIC",
+  NONE = "NONE",
+}
+
+
+export type FixedChunkingProps = {
+  maxTokens: number,
+  overlapPercentage: number,
+};
+
+export type HierarchicalChunkingProps = {
+  overlapTokens: number,
+  maxParentTokenSize: number,
+  maxChildTokenSize: number,
+};
+
+export type SemanticChunkingProps = {
+  bufferSize: number,
+  breakpointPercentileThreshold: number,
+  maxTokens: number,
+};
 
 export type KnowledgeBaseResult = {
   __typename: "KnowledgeBaseResult",

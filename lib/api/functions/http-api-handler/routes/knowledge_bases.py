@@ -21,6 +21,7 @@ from genai_core.api_helper.types import (
     S3DataSource,
     S3Document,
     KnowledgeBaseProps,
+    ChunkingType,
 )
 from genai_core.aoss.types import VectorDatabaseConfiguration, Precision, DistanceType
 
@@ -49,6 +50,7 @@ KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE_NAME")
 KB_ROLE_ARN = os.environ.get("KB_ROLE_ARN")
 COLLECTION_ID = os.environ.get("COLLECTION_ID")
 STACK_NAME = os.environ.get("STACK_NAME", "Logos")
+DATA_BUCKET_ARN = os.environ.get("DATA_BUCKET_ARN")
 # ------------------------------------------------------------------------ #
 
 
@@ -485,16 +487,81 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
 
     successful = False
     kb_id = "NA"
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
     try:
         response = _create_kb_with_retry(
             user_id, parsed_props, opensearchServerlessConfiguration
         )
         kb_id = response.get("knowledgeBase", {}).get("knowledgeBaseId", "AssertFalse")
-        successful = True
         logger.info(f"Successfully created the Knowledge Base {kb_id}")
 
-        # TODO - add record to *-knowledgeBaseInventory DynamoDB table
-    except Exception as err:
+        for data_source in parsed_props.dataSources:
+            chunking_configuration = {
+                "chunkingStrategy": data_source.chunkingProps.type.value
+            }
+            if data_source.chunkingProps.type == ChunkingType.FIXED:
+                chunking_configuration["fixedSizeChunkingConfiguration"] = {
+                    "maxTokens": data_source.chunkingProps.fixedChunkingProps.maxTokens,
+                    "overlapPercentage": data_source.chunkingProps.fixedChunkingProps.overlapPercentage,
+                }
+            elif data_source.chunkingProps.type == ChunkingType.HIERARCHICAL:
+                chunking_configuration["hierarchicalChunkingConfiguration"] = {
+                    "levelConfigurations": [
+                        {
+                            "maxTokens": data_source.chunkingProps.hierarchicalChunkingProps.maxParentTokenSize
+                        },
+                        {
+                            "maxTokens": data_source.chunkingProps.hierarchicalChunkingProps.maxChildTokenSize
+                        },
+                    ],
+                    "overlapTokens": data_source.chunkingProps.hierarchicalChunkingProps.overlapTokens,
+                }
+            elif data_source.chunkingProps.type == ChunkingType.SEMANTIC:
+                chunking_configuration["semanticChunkingConfiguration"] = {
+                    "breakpointPercentileThreshold": data_source.chunkingProps.semanticChunkingProps.breakpointPercentileThreshold,
+                    "bufferSize": data_source.chunkingProps.semanticChunkingProps.bufferSize,
+                    "maxTokens": data_source.chunkingProps.semanticChunkingProps.maxTokens,
+                }
+            else:
+                assert (
+                    data_source.chunkingProps == ChunkingType.NONE
+                ), f"Add implementation for chunking type {data_source.chunkingProps.type}"
+            response_ds_creation = BEDROCK_AGENT_CLIENT.create_data_source(
+                dataDeletionPolicy="RETAIN",
+                dataSourceConfiguration={
+                    "s3Configuration": {
+                        "bucketArn": DATA_BUCKET_ARN,
+                        "bucketOwnerAccountId": AWS_ACCOUNT,
+                        "inclusionPrefixes": [data_source.dataSourcePrefix],
+                    },
+                    "type": "S3",
+                },
+                description=data_source.description,
+                knowledgeBaseId=kb_id,
+                name=data_source.id,
+                vectorIngestionConfiguration={
+                    "chunkingConfiguration": chunking_configuration,
+                },
+            )
+
+            ds_id = response_ds_creation["dataSource"]["dataSourceId"]
+
+            table.update_item(
+                Key={
+                    "KnowledgeBaseId": kb_id,
+                    "DataSourceId": ds_id,
+                },
+                UpdateExpression="SET DataSourcePrefix = :dsPrefix, RawInputPrefix = :rawPrefix, CreatedBy = :creator",
+                ExpressionAttributeValues={
+                    ":dsPrefix": data_source.dataSourcePrefix,
+                    ":rawPrefix": data_source.inputPrefix,
+                    ":creator": user_id,
+                },
+            )
+
+        successful = True
+
+    except ClientError as err:
         logger.error(f"Knowledge base creation failed")
         logger.exception(err)
 
@@ -527,6 +594,8 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
     kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
     tags = kb_tags.get("tags", {})
     created_by = tags.get("CreatedBy", "CDK")
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+
     if created_by != user_id:
         logger.warning(
             f"The knowledge [{kbId}] was created by [{created_by}], and [{user_id}] is not allowed to remove it."
@@ -548,7 +617,27 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
             )
             successful_index_delete = index_manager.delete_index(vector_index_name)
             if successful_index_delete:
+                logger.info(f"Deleted aoss index {vector_index_name}")
+                response_list_ds = BEDROCK_AGENT_CLIENT.list_data_sources(
+                    knowledgeBaseId=kbId
+                )
+                data_source_ids = [
+                    elem["dataSourceId"]
+                    for elem in response_list_ds.get("dataSourceSummaries", [])
+                ]
+
                 BEDROCK_AGENT_CLIENT.delete_knowledge_base(knowledgeBaseId=kbId)
+                logger.info(f"Deleted Knowledge Base {kbId}")
+
+                for ds_id in data_source_ids:
+                    table.delete_item(
+                        Key={
+                            "KnowledgeBaseId": kbId,
+                            "DataSourceId": ds_id,
+                        }
+                    )
+                    logger.info(f"Remove record {kbId}-{ds_id} from DynamoDB table")
+
                 successful = True
         except ClientError as err:
             logger.error(err)

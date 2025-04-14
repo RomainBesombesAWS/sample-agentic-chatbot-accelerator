@@ -74,6 +74,7 @@ export class HttpApiBackend extends Construct {
                 KB_INVENTORY_TABLE_NAME: props.kbInventoryTable.tableName,
                 KB_ROLE_ARN: props.kbRole.roleArn,
                 COLLECTION_ID: props.vectorCollection.collectionId,
+                DATA_BUCKET_ARN: props.dataBucket.bucketArn,
             },
             runtime: props.shared.pythonRuntime,
             timeout: cdk.Duration.minutes(15),
@@ -125,7 +126,7 @@ export class HttpApiBackend extends Construct {
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
         props.documentTable.grantReadData(lambdaResolver);
-        props.kbInventoryTable.grantReadData(lambdaResolver);
+        props.kbInventoryTable.grantReadWriteData(lambdaResolver);
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({
                 actions: [
@@ -137,6 +138,8 @@ export class HttpApiBackend extends Construct {
                     "bedrock:CreateKnowledgeBase",
                     "bedrock:GetKnowledgeBase",
                     "bedrock:DeleteKnowledgeBase",
+                    "bedrock:TagResource",
+                    "bedrock:CreateDataSource",
                 ],
                 resources: [
                     `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`,
