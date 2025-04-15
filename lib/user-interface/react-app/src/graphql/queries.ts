@@ -87,6 +87,7 @@ export const listKnowledgeBases = /* GraphQL */ `query ListKnowledgeBases {
     name
     id
     arn
+    owner
     description
     __typename
   }

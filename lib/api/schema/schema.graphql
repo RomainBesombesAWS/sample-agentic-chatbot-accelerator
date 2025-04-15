@@ -56,6 +56,7 @@ type KnowledgeBase {
     name: String!
     id: String!
     arn: String!
+    owner: String!
     description: String
 }
 

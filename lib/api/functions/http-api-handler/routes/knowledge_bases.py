@@ -88,18 +88,19 @@ def list_knowledge_bases(user_id: str) -> Sequence[Mapping]:
             kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
 
             tags = kb_tags.get("tags", {})
-            created_by = tags.get("CreatedBy", "CDK")
+            created_by = tags.get("CreatedBy", "Admin")
             if (
                 kb["status"] == "ACTIVE"
                 and tags.get("Stack", "missing").lower() == STACK_NAME.lower()
                 and tags.get("Environment", "missing").lower() == ENV_PREFIX
-                and (created_by in ("CDK", user_id))
+                and (created_by in ("Admin", user_id))
             ):
                 kb_match = KnowledgeBase(
                     name=kb["name"],
                     id=kb["knowledgeBaseId"],
                     arn=kb_arn,
                     description=kb.get("description"),
+                    owner=created_by,
                 )
                 logger.info(f"Matching KB created by {created_by}")
                 logger.info(kb_match)

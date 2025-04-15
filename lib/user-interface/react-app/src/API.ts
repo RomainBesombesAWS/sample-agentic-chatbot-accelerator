@@ -131,6 +131,7 @@ export type KnowledgeBase = {
   name: string,
   id: string,
   arn: string,
+  owner: string,
   description?: string | null,
 };
 
@@ -389,6 +390,7 @@ export type ListKnowledgeBasesQuery = {
     name: string,
     id: string,
     arn: string,
+    owner: string,
     description?: string | null,
   } >,
 };

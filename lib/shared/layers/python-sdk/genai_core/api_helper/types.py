@@ -38,12 +38,14 @@ class KnowledgeBase(BaseModel):
         name (str): The name of the knowledge base
         id (str): The unique identifier for the knowledge base
         arn (str): The Amazon Resource Name (ARN) for the knowledge base
+        owner (str): The Knowledge base owner. All those created with CDK are owned by "Admin"
         description (Optional[str]): Optional description of the knowledge base
     """
 
     name: str
     id: str
     arn: str
+    owner: str
     description: Optional[str]
 
 
