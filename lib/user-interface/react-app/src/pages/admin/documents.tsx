@@ -12,7 +12,7 @@ import { CHATBOT_NAME } from "../../common/constants";
 
 import useOnFollow from "../../common/hooks/use-on-follow";
 
-export default function ConfigurationPage() {
+export default function DocumentManagerPage() {
     const [toolsOpen, setToolsOpen] = useState(false);
     const onFollow = useOnFollow();
 

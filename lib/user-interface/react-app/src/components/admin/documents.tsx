@@ -26,7 +26,6 @@ import { useCollection } from "@cloudscape-design/collection-hooks";
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 
-import { Amplify } from "aws-amplify";
 import { generateClient } from "aws-amplify/api";
 import { uploadData } from "aws-amplify/storage";
 
@@ -196,10 +195,6 @@ export default function DocumentManager(props: DocumentManagerProps) {
                 ),
             },
         });
-
-    useEffect(() => {
-        console.log("Current Amplify config:", Amplify.getConfig());
-    }, []);
 
     const pollForProcessStarted = async (
         prefix: string,

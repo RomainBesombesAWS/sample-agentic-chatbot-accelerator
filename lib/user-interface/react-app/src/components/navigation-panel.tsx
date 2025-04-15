@@ -26,11 +26,18 @@ export default function NavigationPanel() {
                 href: "/configurations",
                 info: <Icon name="settings" />,
             },
+            { type: "divider" },
             {
                 type: "link",
                 text: "Document Manager",
                 href: "/documents",
                 info: <Icon name="folder-open" />,
+            },
+            {
+                type: "link",
+                text: "Knowledge Base Manager",
+                href: "/knowledgebase",
+                info: <Icon name="file" />,
             },
             { type: "divider" },
             {
