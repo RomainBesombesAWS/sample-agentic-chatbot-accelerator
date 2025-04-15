@@ -31,6 +31,7 @@ export default function GlobalHeader() {
             const userName = attributes.email!;
             setUserName(userName);
 
+            StorageHelper.setUserId(result.username);
             StorageHelper.setUserName(userName.split("@")[0]);
             StorageHelper.setUserInitials(userName.substring(0, 2).toUpperCase());
         })();

@@ -8,10 +8,11 @@ File:
 import { Mode, applyMode } from "@cloudscape-design/global-styles";
 import { NavigationPanelState } from "../types";
 
-const PREFIX = "sample-app";
+const PREFIX = "logos";
 const THEME_STORAGE_NAME = `${PREFIX}-theme`;
 const NAVIGATION_PANEL_STATE_STORAGE_NAME = `${PREFIX}-navigation-panel-state`;
 const USER_NAME = `${PREFIX}-userName`;
+const USER_ID = `${PREFIX}-userId`;
 const INITIALS = `${PREFIX}-userInitials`;
 
 export abstract class StorageHelper {
@@ -87,6 +88,14 @@ export abstract class StorageHelper {
         localStorage.setItem(USER_NAME, value);
     }
 
+    static setUserId(value: string) {
+        localStorage.setItem(USER_ID, value);
+    }
+
+    static getUserId() {
+        const value = localStorage.getItem(USER_ID) ?? "??";
+        return value;
+    }
     static getUserInitials() {
         const value = localStorage.getItem(INITIALS) ?? "JD";
         return value;
