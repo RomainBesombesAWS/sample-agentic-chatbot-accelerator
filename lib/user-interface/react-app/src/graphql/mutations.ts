@@ -69,7 +69,11 @@ export const createConfiguration = /* GraphQL */ `mutation CreateConfiguration(
     configName: $configName
     configValue: $configValue
     isAgenticMode: $isAgenticMode
-  )
+  ) {
+    id
+    status
+    __typename
+  }
 }
 ` as GeneratedMutation<
   APITypes.CreateConfigurationMutationVariables,
@@ -106,7 +110,7 @@ export const deleteDocument = /* GraphQL */ `mutation DeleteDocument($uri: Strin
 export const createKnowledgeBase = /* GraphQL */ `mutation CreateKnowledgeBase($props: KnowledgeBaseProps!) {
   createKnowledgeBase(props: $props) {
     id
-    successful
+    status
     __typename
   }
 }
@@ -117,7 +121,7 @@ export const createKnowledgeBase = /* GraphQL */ `mutation CreateKnowledgeBase($
 export const deleteKnowledgeBase = /* GraphQL */ `mutation DeleteKnowledgeBase($kbId: String!) {
   deleteKnowledgeBase(kbId: $kbId) {
     id
-    successful
+    status
     __typename
   }
 }
@@ -128,7 +132,7 @@ export const deleteKnowledgeBase = /* GraphQL */ `mutation DeleteKnowledgeBase($
 export const createDataSource = /* GraphQL */ `mutation CreateDataSource($kbId: String!, $props: dataSource) {
   createDataSource(kbId: $kbId, props: $props) {
     id
-    successful
+    status
     __typename
   }
 }
@@ -139,7 +143,7 @@ export const createDataSource = /* GraphQL */ `mutation CreateDataSource($kbId: 
 export const deleteDataSource = /* GraphQL */ `mutation DeleteDataSource($kbId: String!, $dataSourceId: String!) {
   deleteDataSource(kbId: $kbId, dataSourceId: $dataSourceId) {
     id
-    successful
+    status
     __typename
   }
 }
@@ -150,7 +154,7 @@ export const deleteDataSource = /* GraphQL */ `mutation DeleteDataSource($kbId: 
 export const syncKnowledgeBase = /* GraphQL */ `mutation SyncKnowledgeBase($kbId: String!) {
   syncKnowledgeBase(kbId: $kbId) {
     id
-    successful
+    status
     __typename
   }
 }

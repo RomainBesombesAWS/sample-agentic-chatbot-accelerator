@@ -24,7 +24,7 @@ class ChatbotAction(Enum):
     FINAL_RESPONSE = "final_response"
 
 
-class CreateConfigurationResponse(Enum):
+class StatusResponse(Enum):
     SUCCESSFUL = "SUCCESSFUL"
     INVALID_CONFIG = "INVALID_CONFIG"
     INVALID_NAME = "INVALID_NAME"

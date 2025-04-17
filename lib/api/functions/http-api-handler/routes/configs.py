@@ -17,7 +17,7 @@ from genai_core.bedrock.types import (
     KnowledgeBaseInferenceConfiguration,
     AgentInferenceConfiguration,
 )
-from genai_core.api_helper.types import CreateConfigurationResponse
+from genai_core.api_helper.types import StatusResponse
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -142,7 +142,7 @@ def delete_configuration(user_id: str, configName: str) -> Mapping:
 @fetch_user_id(router)
 def create_configuration(
     user_id: str, configName: str, configValue: str, isAgenticMode: bool
-) -> str:
+) -> Mapping:
     """Creates a new configuration for a given user.
 
     This function validates the configuration JSON, checks for naming conflicts with shared
@@ -160,17 +160,23 @@ def create_configuration(
             knowledge base configuration (False)
 
     Returns:
-        CreateConfigurationResponse: Enum indicating the result of the operation:
-            - SUCCESSFUL: Configuration created successfully
-            - INVALID_CONFIG: Configuration JSON is invalid or does not match schema
-            - INVALID_NAME: Configuration name conflicts with existing shared config
-            - UNKNOWN_ERROR: Error occurred while accessing DynamoDB
+        Mapping: A dictionary containing:
+            - id (str): The name of the configuration that was created
+            - status (str): The status of the operation:
+                - SUCCESSFUL: Configuration created successfully
+                - INVALID_CONFIG: Configuration JSON is invalid or does not match schema
+                - INVALID_NAME: Configuration name conflicts with existing config
+                - UNKNOWN_ERROR: Error occurred while accessing DynamoDB
 
     Raises:
         ClientError: If there is an error accessing DynamoDB, logged as exception
         json.JSONDecodeError: If config_value is not valid JSON, logged as error
         pydantic.ValidationError: If config_value does not match required schema, logged as error
     """
+    response = {
+        "id": configName,
+        "status": StatusResponse.UNKNOWN_ERROR.value,
+    }
 
     try:
         loaded_cfg = json.loads(configValue)
@@ -186,7 +192,8 @@ def create_configuration(
             )
     except (json.JSONDecodeError, pydantic.ValidationError):
         logger.error("Invalid configuration")
-        return CreateConfigurationResponse.INVALID_CONFIG.value
+        response["status"] = StatusResponse.INVALID_CONFIG.value
+        return response
 
     try:
         shared_check_response = TABLE.get_item(
@@ -198,7 +205,8 @@ def create_configuration(
 
         if ("Item" in shared_check_response) or ("Item" in custom_check_response):
             logger.warning(f"Configuration name '{configName}' already exists.")
-            return CreateConfigurationResponse.INVALID_NAME.value
+            response["status"] = StatusResponse.INVALID_NAME.value
+            return response
 
         TABLE.put_item(
             Item={
@@ -212,5 +220,5 @@ def create_configuration(
         logger.info(f"Created new config {configName} for user {user_id}")
     except ClientError as error:
         logger.exception(error)
-        return CreateConfigurationResponse.UNKNOWN_ERROR.value
-    return CreateConfigurationResponse.SUCCESSFUL.value
+    response["status"] = StatusResponse.SUCCESSFUL.value
+    return response

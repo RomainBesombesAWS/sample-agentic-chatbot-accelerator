@@ -21,7 +21,13 @@ export type DeleteConfigurationResult = {
   deleted: boolean,
 };
 
-export enum CreateConfigurationResponse {
+export type AdminOpsResult = {
+  __typename: "AdminOpsResult",
+  id?: string | null,
+  status: ResponseStatus,
+};
+
+export enum ResponseStatus {
   SUCCESSFUL = "SUCCESSFUL",
   INVALID_CONFIG = "INVALID_CONFIG",
   INVALID_NAME = "INVALID_NAME",
@@ -92,12 +98,6 @@ export type SemanticChunkingProps = {
   bufferSize: number,
   breakpointPercentileThreshold: number,
   maxTokens: number,
-};
-
-export type KnowledgeBaseResult = {
-  __typename: "KnowledgeBaseResult",
-  id?: string | null,
-  successful: boolean,
 };
 
 export type Session = {
@@ -216,7 +216,11 @@ export type CreateConfigurationMutationVariables = {
 };
 
 export type CreateConfigurationMutation = {
-  createConfiguration?: CreateConfigurationResponse | null,
+  createConfiguration?:  {
+    __typename: "AdminOpsResult",
+    id?: string | null,
+    status: ResponseStatus,
+  } | null,
 };
 
 export type PublishFeedbackMutationVariables = {
@@ -248,9 +252,9 @@ export type CreateKnowledgeBaseMutationVariables = {
 
 export type CreateKnowledgeBaseMutation = {
   createKnowledgeBase?:  {
-    __typename: "KnowledgeBaseResult",
+    __typename: "AdminOpsResult",
     id?: string | null,
-    successful: boolean,
+    status: ResponseStatus,
   } | null,
 };
 
@@ -260,9 +264,9 @@ export type DeleteKnowledgeBaseMutationVariables = {
 
 export type DeleteKnowledgeBaseMutation = {
   deleteKnowledgeBase?:  {
-    __typename: "KnowledgeBaseResult",
+    __typename: "AdminOpsResult",
     id?: string | null,
-    successful: boolean,
+    status: ResponseStatus,
   } | null,
 };
 
@@ -273,9 +277,9 @@ export type CreateDataSourceMutationVariables = {
 
 export type CreateDataSourceMutation = {
   createDataSource?:  {
-    __typename: "KnowledgeBaseResult",
+    __typename: "AdminOpsResult",
     id?: string | null,
-    successful: boolean,
+    status: ResponseStatus,
   } | null,
 };
 
@@ -286,9 +290,9 @@ export type DeleteDataSourceMutationVariables = {
 
 export type DeleteDataSourceMutation = {
   deleteDataSource?:  {
-    __typename: "KnowledgeBaseResult",
+    __typename: "AdminOpsResult",
     id?: string | null,
-    successful: boolean,
+    status: ResponseStatus,
   } | null,
 };
 
@@ -298,9 +302,9 @@ export type SyncKnowledgeBaseMutationVariables = {
 
 export type SyncKnowledgeBaseMutation = {
   syncKnowledgeBase?:  {
-    __typename: "KnowledgeBaseResult",
+    __typename: "AdminOpsResult",
     id?: string | null,
-    successful: boolean,
+    status: ResponseStatus,
   } | null,
 };
 

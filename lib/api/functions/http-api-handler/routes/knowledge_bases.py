@@ -25,6 +25,8 @@ from genai_core.api_helper.types import (
     ChunkingType,
     DataSource as DataSourceInput,
 )
+from genai_core.api_helper.types import StatusResponse
+
 from genai_core.aoss.types import VectorDatabaseConfiguration, Precision, DistanceType
 
 from genai_core.exceptions import ReadFromDynamoError
@@ -463,7 +465,7 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
         logger=logger,
     )
     logger.info(f"Ready to add index to collection {COLLECTION_ID}")
-    index_name = f"index-of-{parsed_props.name}"[:32]
+    index_name = f"index-of-{parsed_props.name.lower()}"[:32]
     index_manager.create_index(
         index_name=index_name,
         config=VectorDatabaseConfiguration(
@@ -488,7 +490,7 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
         },
     }
 
-    successful = False
+    status = StatusResponse.UNKNOWN_ERROR.value
     kb_id = "NA"
     table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
     try:
@@ -501,7 +503,7 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
         for data_source_props in parsed_props.dataSources:
             _create_data_source(table, user_id, kb_id, data_source_props)
 
-        successful = True
+        status = StatusResponse.SUCCESSFUL.value
 
     except ClientError as err:
         logger.error(f"Knowledge base creation failed")
@@ -509,7 +511,7 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
 
     return {
         "id": kb_id,
-        "successful": successful,
+        "status": status,
     }
 
 
@@ -534,18 +536,18 @@ def create_data_source(user_id: str, kbId: str, props: Mapping) -> Dict:
     """
     parsed_props = DataSourceInput.model_validate(props)
     table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
-    successful = False
+    status = StatusResponse.UNKNOWN_ERROR.value
     ds_id = "NA"
     try:
         ds_id = _create_data_source(table, user_id, kbId, parsed_props)
-        successful = True
+        status = StatusResponse.SUCCESSFUL.value
     except ClientError as err:
         logger.error(err)
         logger.exception(err)
 
     return {
         "id": ds_id,
-        "successful": successful,
+        "status": status,
     }
 
 
@@ -567,7 +569,7 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
     Raises:
         ClientError: If there is an error deleting the knowledge base or vector index
     """
-    successful = False
+    status = StatusResponse.UNKNOWN_ERROR.value
     kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kbId}"
     kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
     tags = kb_tags.get("tags", {})
@@ -616,13 +618,13 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
                     )
                     logger.info(f"Remove record {kbId}-{ds_id} from DynamoDB table")
 
-                successful = True
+                status = StatusResponse.SUCCESSFUL.value
         except ClientError as err:
             logger.error(err)
             logger.exception(err)
     return {
         "id": kbId,
-        "successful": successful,
+        "status": status,
     }
 
 
@@ -647,7 +649,7 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
     Raises:
         ClientError: If there is an error deleting the data source
     """
-    successful = False
+    status = StatusResponse.UNKNOWN_ERROR.value
 
     kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kbId}"
     kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
@@ -672,7 +674,7 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
                 }
             )
             logger.info(f"Remove record {kbId}-{dataSourceId} from DynamoDB table")
-            successful = True
+            status = StatusResponse.SUCCESSFUL.value
 
         except ClientError as err:
             logger.error(err)
@@ -680,7 +682,7 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
 
     return {
         "id": dataSourceId,
-        "successful": successful,
+        "status": status,
     }
 
 
@@ -702,7 +704,7 @@ def sync_knowledge_base(user_id: str, kbId: str) -> Dict:
     Raises:
         ClientError: If there is an error starting the ingestion jobs
     """
-    successful = False
+    status = StatusResponse.UNKNOWN_ERROR.value
     logger.info(
         f"User [{user_id}] is starting a sync job on all the data sources associated with the Knowledge base {kbId}"
     )
@@ -728,14 +730,14 @@ def sync_knowledge_base(user_id: str, kbId: str) -> Dict:
                 },
             )
 
-        successful = True
+        status = StatusResponse.SUCCESSFUL.value
     except ClientError as err:
         logger.error(err)
         logger.exception(err)
 
     return {
         "id": kbId,
-        "successful": successful,
+        "status": status,
     }
 
 
