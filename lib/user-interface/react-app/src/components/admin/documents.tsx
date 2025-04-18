@@ -454,7 +454,6 @@ export default function DocumentManager(props: DocumentManagerProps) {
             await pollForDeletionCompleted(selectedItems);
             console.log("Document successfully deleted...");
         } catch (error) {
-            console.error;
             console.error(`Polling failed: ${error}`);
         }
         setTableLoadingText("Fetching documents...");

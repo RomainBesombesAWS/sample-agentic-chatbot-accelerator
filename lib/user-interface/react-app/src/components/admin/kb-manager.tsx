@@ -15,6 +15,9 @@ import {
     Container,
     Header,
     SpaceBetween,
+    Modal,
+    Select,
+    Flashbar,
 } from "@cloudscape-design/components";
 import { useCollection } from "@cloudscape-design/collection-hooks";
 
@@ -23,13 +26,18 @@ import { generateClient } from "aws-amplify/api";
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 
-import { KnowledgeBase } from "../../API";
-import { listKnowledgeBases as listKnowledgeBasesQuery } from "../../graphql/queries";
+import { KnowledgeBase, S3DataSource } from "../../API";
+import {
+    listKnowledgeBases as listKnowledgeBasesQuery,
+    listDataSources as listDataSourcesQuery,
+} from "../../graphql/queries";
+import { deleteDataSource as deleteDataSourceMut } from "../../graphql/mutations";
 import { StorageHelper } from "../../common/helpers/storage-helper";
 
 import { KbConfigurationManager } from "../admin/configure/kb-config";
 import { DataSourceConfigurationManager } from "../admin/configure/data-source-config";
 import { DataSourceConfig, KbConfig } from "../admin/configure/types";
+import { OperationStatus } from "./configure/types";
 
 export interface KBManagerProps {
     readonly toolsOpen: boolean;
@@ -60,6 +68,13 @@ export default function KBManager(props: KBManagerProps) {
     const [kbConfigDialog, setKbConfigDialog] = useState<KbConfig>(resetKbConfigDialogValue);
     const [dsConfigDialog, setDsConfigDialog] =
         useState<DataSourceConfig>(resetDsConfigDialogValue);
+
+    const [isDsRemoverVisible, setIsDsRemoverVisible] = useState<boolean>(false);
+    const [dataSources, setDataSources] = useState<S3DataSource[]>([]);
+    const [selectedDS, setSelectedDS] = useState<S3DataSource | null>(null);
+    const [isLoadingDS, setIsLoadingDS] = useState<boolean>(false);
+    const [delStatus, setDelStatus] = useState<OperationStatus | undefined>(undefined);
+
     // ---------------------------------------------------------------------------------- //
 
     const apiClient = generateClient();
@@ -95,6 +110,138 @@ export default function KBManager(props: KBManagerProps) {
             setIsLoading(false);
         })();
     }, [kbConfigDialog.visible, dsConfigDialog.visible]);
+
+    useEffect(() => {
+        if (!appContext || selectedItems.length !== 1) return;
+
+        setDsConfigDialog({
+            ...dsConfigDialog,
+            kbId: selectedItems[0].id,
+        });
+    }, [selectedItems]);
+    // ---------------------------------------------------------------------------------- //
+
+    // ---------------------------------------------------------------------------------- //
+    //                          Required for removal of data sources
+    // ---------------------------------------------------------------------------------- //
+    const fetchDataSources = useCallback(async () => {
+        if (!appContext || !dsConfigDialog.kbId) return;
+
+        try {
+            setIsLoadingDS(true);
+            const result = await apiClient.graphql({
+                query: listDataSourcesQuery,
+                variables: {
+                    kbId: dsConfigDialog.kbId,
+                },
+            });
+            setDataSources(result.data!.listDataSources);
+        } catch (error) {
+            console.log(Utils.getErrorMessage(error));
+        } finally {
+            setIsLoadingDS(false);
+        }
+    }, [appContext, dsConfigDialog.kbId]);
+
+    useEffect(() => {
+        fetchDataSources();
+    }, [dsConfigDialog.kbId, fetchDataSources, isDsRemoverVisible]);
+
+    const deleteSelectedDataSource = async () => {
+        if (!appContext || !dsConfigDialog.kbId || selectedDS === null) return;
+
+        try {
+            setDelStatus("in-progress");
+            apiClient.graphql({
+                query: deleteDataSourceMut,
+                variables: {
+                    kbId: dsConfigDialog.kbId,
+                    dataSourceId: selectedDS.id,
+                },
+            });
+            setDelStatus("success");
+            setTimeout(() => {
+                setDelStatus("success");
+                setSelectedDS(null);
+                setIsDsRemoverVisible(false);
+                setDelStatus(undefined);
+            }, 1000);
+        } catch (error) {
+            console.error("Failed to delete DS");
+            setDelStatus("failed");
+            setSelectedDS(null);
+        }
+    };
+
+    const resetDsDeletionState = () => {
+        setIsDsRemoverVisible(false);
+        setSelectedDS(null);
+        setIsLoadingDS(false);
+        setDelStatus(undefined);
+    };
+
+    const deleteDsModal = (
+        <Modal
+            onDismiss={() => resetDsDeletionState()}
+            visible={isDsRemoverVisible}
+            footer={
+                <Box float="right">
+                    <SpaceBetween direction="horizontal" size="xs">
+                        {" "}
+                        <Button variant="link" onClick={() => resetDsDeletionState()}>
+                            {"Cancel"}
+                        </Button>
+                        <Button variant="primary" onClick={deleteSelectedDataSource}>
+                            {"OK"}
+                        </Button>
+                    </SpaceBetween>{" "}
+                </Box>
+            }
+            header={`Select the data source that you want to remove`}
+        >
+            <SpaceBetween direction="vertical" size="m">
+                <Select
+                    data-locator="select-data-source"
+                    placeholder="Select a Data Source"
+                    loadingText="Loading Data Sources"
+                    statusType={isLoadingDS ? "loading" : undefined}
+                    filteringType="auto"
+                    selectedOption={
+                        selectedDS
+                            ? { value: JSON.stringify(selectedDS), label: selectedDS.name }
+                            : null
+                    }
+                    onChange={({ detail }) => {
+                        if (!detail.selectedOption.value) return;
+                        setSelectedDS(JSON.parse(detail.selectedOption.value) as S3DataSource);
+                    }}
+                    options={dataSources.map((ds) => ({
+                        value: JSON.stringify(ds),
+                        label: ds.name,
+                    }))}
+                ></Select>
+
+                {delStatus && (
+                    <Flashbar
+                        items={[
+                            {
+                                type: delStatus === "failed" ? "error" : "success",
+                                content:
+                                    delStatus === "failed"
+                                        ? "Failed to remove the data source"
+                                        : delStatus === "in-progress"
+                                        ? `Removing the data source...`
+                                        : "Successful",
+                                loading: status === "in-progress",
+                                id: `message-ds-${delStatus}`,
+                            },
+                        ]}
+                    />
+                )}
+            </SpaceBetween>{" "}
+        </Modal>
+    );
+
     // ---------------------------------------------------------------------------------- //
 
     // ---------------------------------------------------------------------------------- //
@@ -257,7 +404,7 @@ export default function KBManager(props: KBManagerProps) {
                                             visible: true,
                                             kbId: selectedItems[0].id,
                                         })
-                                    } // TODO update this
+                                    }
                                 >
                                     {"Add data source"}
                                 </Button>
@@ -271,7 +418,7 @@ export default function KBManager(props: KBManagerProps) {
                                     iconAlt="rm-ds"
                                     iconName="undo"
                                     variant="inline-link"
-                                    onClick={() => fetchKnowledgeBases()} // TODO update this
+                                    onClick={() => setIsDsRemoverVisible(true)}
                                 >
                                     {"Remove data source"}
                                 </Button>
@@ -332,6 +479,7 @@ export default function KBManager(props: KBManagerProps) {
                     },
                 ]}
             />
+            {deleteDsModal}
         </Container>
     );
 }
