@@ -20,6 +20,7 @@ from .types import (
     VectorDatabaseConfiguration,
     MetadataManagementField,
 )
+from genai_core.exceptions import FailedIndexCreation, FailedIndexDeletion
 
 if TYPE_CHECKING:
     from aws_lambda_powertools import Logger
@@ -115,6 +116,7 @@ class IndexManager:
         except OpenSearchException as err:
             self._logger.error(f"Error creating index: {err}")
             self._logger.exception(err)
+            raise FailedIndexCreation() from err
 
     def delete_index(self, index_name: str) -> bool:
         """Delete an index from the OpenSearch collection.
@@ -138,6 +140,7 @@ class IndexManager:
         except OpenSearchException as err:
             self._logger.error(f"Error deleting index: {err}")
             self._logger.exception(err)
+            raise FailedIndexDeletion() from err
         return successful
 
     @classmethod

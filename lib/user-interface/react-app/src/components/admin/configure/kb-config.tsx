@@ -7,7 +7,6 @@ import { generateClient } from "aws-amplify/api";
 
 import { KbConfig } from "./types";
 import { createKnowledgeBase as createKnowledgeBaseMut } from "../../../graphql/mutations";
-import { KnowledgeBaseProps } from "../../../API";
 
 import { ConfigurationCommonManager } from "./common";
 
@@ -20,7 +19,8 @@ export function KbConfigurationManager(props: {
         const response = await client.graphql({
             query: createKnowledgeBaseMut,
             variables: {
-                props: JSON.parse(config.value) as KnowledgeBaseProps,
+                kbName: config.id,
+                props: config.value,
             },
         });
         return response.data.createKnowledgeBase;

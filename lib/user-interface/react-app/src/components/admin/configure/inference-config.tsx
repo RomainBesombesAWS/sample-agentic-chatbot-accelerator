@@ -6,7 +6,7 @@
 import { generateClient } from "aws-amplify/api";
 
 import { InferenceConfig } from "./types";
-import { SpaceBetween, Input, Toggle } from "@cloudscape-design/components";
+import { Toggle } from "@cloudscape-design/components";
 import { createConfiguration as createConfigurationMut } from "../../../graphql/mutations";
 
 import { ConfigurationCommonManager } from "./common";
@@ -16,29 +16,17 @@ export function InferenceConfigurationManager(props: {
     setConfigDialog: React.Dispatch<React.SetStateAction<InferenceConfig>>;
 }) {
     const additionalControls = (
-        <SpaceBetween size="m">
-            <Input
-                value={props.configDialog.id}
-                onChange={({ detail }) =>
-                    props.setConfigDialog((prev) => ({
-                        ...prev,
-                        id: detail.value,
-                    }))
-                }
-                placeholder="Enter configuration name"
-            />
-            <Toggle
-                onChange={({ detail }) =>
-                    props.setConfigDialog((prev) => ({
-                        ...prev,
-                        agentMode: detail.checked,
-                    }))
-                }
-                checked={props.configDialog.agentMode ?? false}
-            >
-                Agentic mode
-            </Toggle>
-        </SpaceBetween>
+        <Toggle
+            onChange={({ detail }) =>
+                props.setConfigDialog((prev) => ({
+                    ...prev,
+                    agentMode: detail.checked,
+                }))
+            }
+            checked={props.configDialog.agentMode ?? false}
+        >
+            Agentic mode
+        </Toggle>
     );
 
     const handleSave = async (config: InferenceConfig) => {

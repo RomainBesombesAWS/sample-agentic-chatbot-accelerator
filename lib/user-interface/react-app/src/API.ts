@@ -31,6 +31,7 @@ export enum ResponseStatus {
   SUCCESSFUL = "SUCCESSFUL",
   INVALID_CONFIG = "INVALID_CONFIG",
   INVALID_NAME = "INVALID_NAME",
+  SERVICE_ERROR = "SERVICE_ERROR",
   UNKNOWN_ERROR = "UNKNOWN_ERROR",
 }
 
@@ -39,65 +40,6 @@ export type DeleteDocumentResult = {
   __typename: "DeleteDocumentResult",
   id?: string | null,
   deleted: boolean,
-};
-
-export type KnowledgeBaseProps = {
-  name: string,
-  model: EmbeddingModel,
-  dataSources?: Array< dataSource > | null,
-  description?: string | null,
-};
-
-export type EmbeddingModel = {
-  id: string,
-  vectorSize: number,
-  precision?: Precision | null,
-};
-
-export enum Precision {
-  BINARY = "BINARY",
-  FLOAT = "FLOAT",
-}
-
-
-export type dataSource = {
-  id: string,
-  inputPrefix: string,
-  dataSourcePrefix: string,
-  chunkingProps: Chunking,
-  description?: string | null,
-};
-
-export type Chunking = {
-  type: ChunkingType,
-  fixedChunkingProps?: FixedChunkingProps | null,
-  hierarchicalChunkingProps?: HierarchicalChunkingProps | null,
-  semanticChunkingProps?: SemanticChunkingProps | null,
-};
-
-export enum ChunkingType {
-  FIXED_SIZE = "FIXED_SIZE",
-  HIERARCHICAL = "HIERARCHICAL",
-  SEMANTIC = "SEMANTIC",
-  NONE = "NONE",
-}
-
-
-export type FixedChunkingProps = {
-  maxTokens: number,
-  overlapPercentage: number,
-};
-
-export type HierarchicalChunkingProps = {
-  overlapTokens: number,
-  maxParentTokenSize: number,
-  maxChildTokenSize: number,
-};
-
-export type SemanticChunkingProps = {
-  bufferSize: number,
-  breakpointPercentileThreshold: number,
-  maxTokens: number,
 };
 
 export type Session = {
@@ -247,7 +189,8 @@ export type DeleteDocumentMutation = {
 };
 
 export type CreateKnowledgeBaseMutationVariables = {
-  props: KnowledgeBaseProps,
+  kbName: string,
+  props: string,
 };
 
 export type CreateKnowledgeBaseMutation = {
@@ -272,7 +215,8 @@ export type DeleteKnowledgeBaseMutation = {
 
 export type CreateDataSourceMutationVariables = {
   kbId: string,
-  props?: dataSource | null,
+  dsName: string,
+  props: string,
 };
 
 export type CreateDataSourceMutation = {

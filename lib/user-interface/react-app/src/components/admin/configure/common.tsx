@@ -16,6 +16,7 @@ import {
     CodeEditor,
     CopyToClipboard,
     Flashbar,
+    Input,
 } from "@cloudscape-design/components";
 import { CodeEditorProps } from "@cloudscape-design/components/code-editor";
 import { Mode } from "@cloudscape-design/global-styles";
@@ -176,6 +177,12 @@ export function ConfigurationCommonManager<T extends BaseConfig>(
                     setStatus("failed");
                     setError(`${props.configType} exists already`);
                     break;
+                case ResponseStatus.SERVICE_ERROR:
+                    setStatus("failed");
+                    setError(
+                        "A service error occurred. Please contact support if the issue persists."
+                    );
+                    break;
                 default:
                     setStatus("failed");
                     setError(
@@ -245,6 +252,17 @@ export function ConfigurationCommonManager<T extends BaseConfig>(
                 <Container header={`${props.configType} Manager`}>
                     <SpaceBetween size="m">
                         {props.additionalControls}
+
+                        <Input
+                            value={props.configDialog.id}
+                            onChange={({ detail }) =>
+                                props.setConfigDialog((prev) => ({
+                                    ...prev,
+                                    id: detail.value,
+                                }))
+                            }
+                            placeholder={`Enter ${props.configType} name`}
+                        />
 
                         <CodeEditor
                             ace={ace}

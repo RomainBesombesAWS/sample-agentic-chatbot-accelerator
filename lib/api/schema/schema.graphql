@@ -49,6 +49,7 @@ enum ResponseStatus {
     SUCCESSFUL
     INVALID_CONFIG
     INVALID_NAME
+    SERVICE_ERROR
     UNKNOWN_ERROR
 }
 
@@ -79,63 +80,6 @@ type DeleteDocumentResult @aws_cognito_user_pools {
     deleted: Boolean!
 }
 
-enum ChunkingType {
-    FIXED_SIZE
-    HIERARCHICAL
-    SEMANTIC
-    NONE
-}
-
-input FixedChunkingProps {
-    maxTokens: Int!
-    overlapPercentage: Int!
-}
-
-input HierarchicalChunkingProps {
-    overlapTokens: Int!
-    maxParentTokenSize: Int!
-    maxChildTokenSize: Int!
-}
-
-input SemanticChunkingProps {
-    bufferSize: Int!
-    breakpointPercentileThreshold: Int!
-    maxTokens: Int!
-}
-
-input Chunking {
-    type: ChunkingType!
-    fixedChunkingProps: FixedChunkingProps
-    hierarchicalChunkingProps: HierarchicalChunkingProps
-    semanticChunkingProps: SemanticChunkingProps
-}
-
-enum Precision {
-    BINARY
-    FLOAT
-}
-
-input EmbeddingModel {
-    id: String!
-    vectorSize: Int!
-    precision: Precision
-}
-
-input dataSource {
-    id: String!
-    inputPrefix: String!
-    dataSourcePrefix: String!
-    chunkingProps: Chunking!
-    description: String
-}
-
-input KnowledgeBaseProps {
-    name: String!
-    model: EmbeddingModel!
-    dataSources: [dataSource!]
-    description: String
-}
-
 type AdminOpsResult @aws_cognito_user_pools {
     id: String
     status: ResponseStatus!
@@ -155,9 +99,9 @@ type Mutation {
     publishFeedback(feedback: String!, messageId: String!, messageType:String!, sessionId: String!): Boolean @aws_cognito_user_pools
     # Knowledge bases
     deleteDocument(uri: String!): DeleteDocumentResult @aws_cognito_user_pools
-    createKnowledgeBase(props: KnowledgeBaseProps!): AdminOpsResult @aws_cognito_user_pools
+    createKnowledgeBase(kbName: String!, props: String!): AdminOpsResult @aws_cognito_user_pools
     deleteKnowledgeBase(kbId: String!): AdminOpsResult @aws_cognito_user_pools
-    createDataSource(kbId: String!, props: dataSource): AdminOpsResult @aws_cognito_user_pools
+    createDataSource(kbId: String!, dsName: String!, props: String!): AdminOpsResult @aws_cognito_user_pools
     deleteDataSource(kbId: String!, dataSourceId: String!): AdminOpsResult @aws_cognito_user_pools
     syncKnowledgeBase(kbId: String!): AdminOpsResult @aws_cognito_user_pools
 }

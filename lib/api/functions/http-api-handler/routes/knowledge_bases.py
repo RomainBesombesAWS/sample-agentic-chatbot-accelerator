@@ -4,11 +4,13 @@
 # This is AWS Content subject to the terms of the Customer Agreement
 # ---------------------------------------------------------------------------- #
 import os
+import json
 import boto3
 from retrying import retry
 from datetime import datetime, timezone
 
 from boto3.dynamodb.conditions import Attr, Key
+import pydantic
 
 from typing import Sequence, Mapping, Dict, Any
 from aws_lambda_powertools import Logger, Tracer
@@ -29,7 +31,7 @@ from genai_core.api_helper.types import StatusResponse
 
 from genai_core.aoss.types import VectorDatabaseConfiguration, Precision, DistanceType
 
-from genai_core.exceptions import ReadFromDynamoError
+from genai_core.exceptions import ReadFromDynamoError, LogosException
 
 from genai_core.processing.utils import generate_doc_hash
 
@@ -428,7 +430,7 @@ def check_on_process_completed(user_id: str, s3ObjectNames: Sequence[str]) -> bo
 @router.resolver(field_name="createKnowledgeBase")
 @tracer.capture_method
 @fetch_user_id(router)
-def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
+def create_knowledge_base(user_id: str, kbName: str, props: str) -> Dict:
     """Create a new knowledge base with vector search capabilities.
 
     This function creates a new knowledge base in Amazon Bedrock with:
@@ -438,25 +440,58 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
 
     Args:
         user_id (str): ID of the current user making the request
-        props (Mapping): Knowledge base properties including:
-            - name (str): Name of the knowledge base
-            - description (str, optional): Description of the knowledge base
-            - model: Model configuration including:
-                - id (str): Bedrock model ID
-                - vectorSize (int): Embedding vector dimensions
-                - precision (str): Vector precision type
+        kbName (str): Name of the knowledge base to create
+        props (str): JSON string containing data source properties. See `KnowledgeBaseProps` for schema.
 
     Returns:
         Dict: Dictionary containing:
-            - id (str): ID of created knowledge base, or "NA" if creation failed
-            - successful (bool): True if creation succeeded, False otherwise
+            - id (str): ID of created knowledge base
+            - status (str): Status code indicating success/failure:
+                - SUCCESSFUL: Knowledge base created successfully
+                - INVALID_CONFIG: Invalid configuration provided
+                - ALREADY_EXISTS: Knowledge base with same name exists
+                - SERVICE_ERROR: Error creating vector index
+                - UNKNOWN_ERROR: Unexpected error occurred
 
     Raises:
         ClientError: If there is an error creating the knowledge base
         ValueError: If required properties are missing or invalid
     """
     logger.info(f"User [{user_id}] wants to create a new Knowledge base")
-    parsed_props = KnowledgeBaseProps.model_validate(props)
+
+    # Validate arguments
+    try:
+        loaded_props = json.loads(props)
+        loaded_props["name"] = kbName.replace(" ", "-")
+        parsed_props = KnowledgeBaseProps(**loaded_props)
+    except (json.JSONDecodeError, pydantic.ValidationError):
+        logger.error("Invalid configuration")
+        return {"status": StatusResponse.INVALID_CONFIG.value}
+
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+
+    # Check if Kb created by user exists already
+    try:
+        response = BEDROCK_AGENT_CLIENT.list_knowledge_bases()
+        for kb in response.get("knowledgeBaseSummaries", []):
+            kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kb["knowledgeBaseId"]}"
+            kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
+            tags = kb_tags.get("tags", {})
+            created_by = tags.get("CreatedBy", "Admin")
+            if (
+                kb["name"] == parsed_props.name
+                and tags.get("Stack", "missing").lower() == STACK_NAME.lower()
+                and tags.get("Environment", "missing").lower() == ENV_PREFIX
+                and created_by == user_id
+            ):
+                logger.warning(
+                    f"Knowledge base with name {parsed_props.name} already exists"
+                )
+                return {"status": StatusResponse.ALREADY_EXISTS.value}
+    except ClientError as err:
+        logger.error(err)
+        logger.exception(err)
+        return {"status": StatusResponse.UNKNOWN_ERROR.value}
 
     logger.info("Initializing open search serverless client...")
     index_manager = IndexManager(
@@ -466,18 +501,23 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
     )
     logger.info(f"Ready to add index to collection {COLLECTION_ID}")
     index_name = f"index-of-{parsed_props.name.lower()}"[:32]
-    index_manager.create_index(
-        index_name=index_name,
-        config=VectorDatabaseConfiguration(
-            dimension=parsed_props.model.vectorSize,
-            precision=Precision(parsed_props.model.precision.value.lower()),
-            distance_type=DistanceType(
-                "hamming"
-                if parsed_props.model.precision.value.lower() == "binary"
-                else "l2"
+    try:
+        index_manager.create_index(
+            index_name=index_name,
+            config=VectorDatabaseConfiguration(
+                dimension=parsed_props.model.vectorSize,
+                precision=Precision(parsed_props.model.precision.value.lower()),
+                distance_type=DistanceType(
+                    "hamming"
+                    if parsed_props.model.precision.value.lower() == "binary"
+                    else "l2"
+                ),
             ),
-        ),
-    )
+        )
+    except LogosException as err:
+        logger.error(err)
+        return {"status": StatusResponse.SERVICE_ERROR.value}
+
     logger.info(f"Creating index named {index_name}")
 
     opensearchServerlessConfiguration = {
@@ -490,9 +530,6 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
         },
     }
 
-    status = StatusResponse.UNKNOWN_ERROR.value
-    kb_id = "NA"
-    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
     try:
         response = _create_kb_with_retry(
             user_id, parsed_props, opensearchServerlessConfiguration
@@ -503,51 +540,73 @@ def create_knowledge_base(user_id: str, props: Mapping) -> Dict:
         for data_source_props in parsed_props.dataSources:
             _create_data_source(table, user_id, kb_id, data_source_props)
 
-        status = StatusResponse.SUCCESSFUL.value
-
     except ClientError as err:
         logger.error(f"Knowledge base creation failed")
         logger.exception(err)
+        return {"status": StatusResponse.UNKNOWN_ERROR.value}
 
     return {
         "id": kb_id,
-        "status": status,
+        "status": StatusResponse.SUCCESSFUL.value,
     }
 
 
 @router.resolver(field_name="createDataSource")
 @tracer.capture_method
 @fetch_user_id(router)
-def create_data_source(user_id: str, kbId: str, props: Mapping) -> Dict:
+def create_data_source(user_id: str, kbId: str, dsName: str, props: str) -> Dict:
     """Create a new data source in an existing knowledge base.
 
     Args:
         user_id (str): ID of the current user making the request
         kbId (str): ID of the knowledge base to add the data source to
-        props (Mapping): See `DataSourceInput` for arguments
+        dsName (str): Name of the data source to create
+        props (str): JSON string containing data source properties. See `DataSourceInput` for schema.
 
     Returns:
         Dict: Dictionary containing:
-            - id (str): ID of created data source, or "NA" if creation failed
-            - successful (bool): True if creation succeeded, False otherwise
+            - id (str): ID of created data source
+            - status (str): Status code indicating success/failure:
+                - SUCCESSFUL: Data source created successfully
+                - INVALID_CONFIG: Invalid configuration provided
+                - ALREADY_EXISTS: Data source with same name exists
+                - UNKNOWN_ERROR: Unexpected error occurred
 
     Raises:
         ClientError: If there is an error creating the data source
     """
-    parsed_props = DataSourceInput.model_validate(props)
-    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
-    status = StatusResponse.UNKNOWN_ERROR.value
-    ds_id = "NA"
     try:
-        ds_id = _create_data_source(table, user_id, kbId, parsed_props)
-        status = StatusResponse.SUCCESSFUL.value
+        loaded_props = json.loads(props)
+        loaded_props["id"] = dsName.replace(" ", "-")
+        parsed_props = DataSourceInput(**loaded_props)
+    except (json.JSONDecodeError, pydantic.ValidationError):
+        logger.error("Invalid configuration")
+        return {"status": StatusResponse.INVALID_CONFIG.value}
+
+    # Check that data source dsName does not exist already
+    try:
+        response = BEDROCK_AGENT_CLIENT.list_data_sources(knowledgeBaseId=kbId)
+        for ds in response.get("dataSourceSummaries", []):
+            if ds["name"] == dsName:
+                logger.warning(f"Data source with name {dsName} already exists")
+                return {"status": StatusResponse.ALREADY_EXISTS.value}
     except ClientError as err:
         logger.error(err)
         logger.exception(err)
+        return {"status": StatusResponse.UNKNOWN_ERROR.value}
+
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+
+    try:
+        ds_id = _create_data_source(table, user_id, kbId, parsed_props)
+    except ClientError as err:
+        logger.error(err)
+        logger.exception(err)
+        return {"status": StatusResponse.UNKNOWN_ERROR.value}
 
     return {
         "id": ds_id,
-        "status": status,
+        "status": StatusResponse.SUCCESSFUL.value,
     }
 
 

@@ -107,8 +107,8 @@ export const deleteDocument = /* GraphQL */ `mutation DeleteDocument($uri: Strin
   APITypes.DeleteDocumentMutationVariables,
   APITypes.DeleteDocumentMutation
 >;
-export const createKnowledgeBase = /* GraphQL */ `mutation CreateKnowledgeBase($props: KnowledgeBaseProps!) {
-  createKnowledgeBase(props: $props) {
+export const createKnowledgeBase = /* GraphQL */ `mutation CreateKnowledgeBase($kbName: String!, $props: String!) {
+  createKnowledgeBase(kbName: $kbName, props: $props) {
     id
     status
     __typename
@@ -129,8 +129,8 @@ export const deleteKnowledgeBase = /* GraphQL */ `mutation DeleteKnowledgeBase($
   APITypes.DeleteKnowledgeBaseMutationVariables,
   APITypes.DeleteKnowledgeBaseMutation
 >;
-export const createDataSource = /* GraphQL */ `mutation CreateDataSource($kbId: String!, $props: dataSource) {
-  createDataSource(kbId: $kbId, props: $props) {
+export const createDataSource = /* GraphQL */ `mutation CreateDataSource($kbId: String!, $dsName: String!, $props: String!) {
+  createDataSource(kbId: $kbId, dsName: $dsName, props: $props) {
     id
     status
     __typename

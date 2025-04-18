@@ -208,3 +208,25 @@ class KnowledgeBaseWithNoIndexedDocuments(LogosException):
 
     def __str__(self):
         return f"[{self.get_error_code()}] No indexed documents found in knowledge base '{self.bedrock_session_id}'. Please sync your data sources to populate the knowledge base."
+
+
+@dataclass
+class FailedIndexCreation(LogosException):
+
+    __error_code__ = 12
+
+    def __str__(self):
+        return (
+            f"[{self.get_error_code()}] Failed to create opensearch serverless index."
+        )
+
+
+@dataclass
+class FailedIndexDeletion(LogosException):
+
+    __error_code__ = 123
+
+    def __str__(self):
+        return (
+            f"[{self.get_error_code()}] Failed to delete opensearch serverless index."
+        )

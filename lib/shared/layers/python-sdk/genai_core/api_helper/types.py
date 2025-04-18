@@ -29,6 +29,7 @@ class StatusResponse(Enum):
     INVALID_CONFIG = "INVALID_CONFIG"
     INVALID_NAME = "INVALID_NAME"
     UNKNOWN_ERROR = "UNKNOWN_ERROR"
+    SERVICE_ERROR = "SERVICE_ERROR"
 
 
 class KnowledgeBase(BaseModel):

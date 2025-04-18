@@ -15,6 +15,8 @@ from .exceptions import (
     TranscribeJobFailed,
     UserNotFoundException,
     WriteToDynamoError,
+    FailedIndexCreation,
+    FailedIndexDeletion,
 )
 
 __all__ = [
@@ -30,4 +32,6 @@ __all__ = [
     "InvalidReference",
     "InvalidConfiguration",
     "KnowledgeBaseWithNoIndexedDocuments",
+    "FailedIndexCreation",
+    "FailedIndexDeletion",
 ]
