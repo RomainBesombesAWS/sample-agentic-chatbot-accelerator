@@ -27,7 +27,9 @@ import { listConfigurations as listConfigurationsQuery } from "../../graphql/que
 
 import { deleteConfiguration as deleteConfigurationMut } from "../../graphql/mutations";
 
-import ConfigurationManager, { ConfigDialog } from "./config-dialog";
+import { InferenceConfigurationManager } from "../admin/configure/inference-config";
+import { InferenceConfig } from "../admin/configure/types";
+
 import { useTranslation } from "react-i18next";
 import styles from "../../styles/chat.module.scss";
 
@@ -46,13 +48,13 @@ export default function Configurations(props: ConfigurationsProps) {
 
     const [selectedType, setSelectedType] = useState<string | null>(null);
     const [selectedMode, setSelectedMode] = useState<string | null>(null);
-    const resetConfigDialogValue: ConfigDialog = {
+    const resetConfigDialogValue: InferenceConfig = {
         visible: false,
         id: "",
         value: "",
         agentMode: false,
     };
-    const [configDialog, setConfigDialog] = useState<ConfigDialog>(resetConfigDialogValue);
+    const [configDialog, setConfigDialog] = useState<InferenceConfig>(resetConfigDialogValue);
 
     const { t } = useTranslation("LOGOS");
 
@@ -167,7 +169,9 @@ export default function Configurations(props: ConfigurationsProps) {
                 }
                 header={"Delete configuration"}
             >
-                {selectedItems.length > 0
+                {selectedItems.length > 1
+                    ? `Do you want to delete ${selectedItems.length} configurations?`
+                    : selectedItems.length === 1
                     ? `Do you want to delete the ${
                           selectedItems[0].isCustom ? "Custom" : "Default"
                       } configuration ${selectedItems[0].id}?`
@@ -238,7 +242,7 @@ export default function Configurations(props: ConfigurationsProps) {
                         variant="awsui-h1-sticky"
                         actions={
                             <SpaceBetween direction="horizontal" size="m" alignItems="center">
-                                <ConfigurationManager
+                                <InferenceConfigurationManager
                                     configDialog={configDialog}
                                     setConfigDialog={setConfigDialog}
                                 />
@@ -269,18 +273,43 @@ export default function Configurations(props: ConfigurationsProps) {
                                     variant="inline-link"
                                     disabled={selectedItems.length != 1}
                                     onClick={() => {
-                                        if (selectedItems.length > 0)
-                                            setConfigDialog((previousConfigDialog) => ({
-                                                ...previousConfigDialog,
-                                                visible: true,
-                                                id: selectedItems[0].id,
-                                                value: JSON.stringify(
-                                                    JSON.parse(selectedItems[0].value as string),
-                                                    null,
-                                                    4
-                                                ),
-                                                agentMode: selectedItems[0].agentMode,
-                                            }));
+                                        if (selectedItems.length === 0) return;
+
+                                        const selectedItem = selectedItems[0];
+                                        if (!selectedItem?.value) {
+                                            console.error("Selected item has no value");
+                                            return;
+                                        }
+
+                                        try {
+                                            const parsedValue = JSON.parse(
+                                                selectedItem.value as string
+                                            );
+                                            const formattedValue = JSON.stringify(
+                                                parsedValue,
+                                                null,
+                                                4
+                                            );
+
+                                            setConfigDialog(
+                                                (previousConfigDialog: InferenceConfig) => ({
+                                                    ...previousConfigDialog,
+                                                    visible: true,
+                                                    id: selectedItem.id || "",
+                                                    value: formattedValue,
+                                                    // Convert null to undefined and ensure boolean type
+                                                    agentMode:
+                                                        selectedItem.agentMode === null
+                                                            ? undefined
+                                                            : !!selectedItem.agentMode,
+                                                })
+                                            );
+                                        } catch (error) {
+                                            console.error(
+                                                "Error parsing configuration value:",
+                                                error
+                                            );
+                                        }
                                     }}
                                 >
                                     {t("CHATBOT.CONFIGURATION.VIEW_BUTTON")}

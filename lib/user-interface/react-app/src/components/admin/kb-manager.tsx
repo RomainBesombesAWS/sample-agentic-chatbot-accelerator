@@ -14,6 +14,8 @@ import {
     TextFilter,
     Modal,
     Container,
+    Header,
+    SpaceBetween,
 } from "@cloudscape-design/components";
 import { useCollection } from "@cloudscape-design/collection-hooks";
 
@@ -25,6 +27,9 @@ import { Utils } from "../../common/utils";
 import { KnowledgeBase } from "../../API";
 import { listKnowledgeBases as listKnowledgeBasesQuery } from "../../graphql/queries";
 import { StorageHelper } from "../../common/helpers/storage-helper";
+
+import { KbConfigurationManager } from "../admin/configure/kb-config";
+import { KbConfig } from "../admin/configure/types";
 
 export interface KBManagerProps {
     readonly toolsOpen: boolean;
@@ -43,6 +48,13 @@ export default function KBManager(props: KBManagerProps) {
 
     const [creationModeVisible, setCreationModeVisible] = useState<boolean>(false);
     const [selectedItems, setSelectedItems] = useState<KnowledgeBase[]>([]);
+
+    const resetConfigDialogValue: KbConfig = {
+        visible: false,
+        id: "",
+        value: "",
+    };
+    const [configDialog, setConfigDialog] = useState<KbConfig>(resetConfigDialogValue);
     // ---------------------------------------------------------------------------------- //
 
     const apiClient = generateClient();
@@ -177,7 +189,33 @@ export default function KBManager(props: KBManagerProps) {
                         }}
                     />
                 }
-                // header
+                header={
+                    <Header
+                        description="List of knowledge bases"
+                        variant="awsui-h1-sticky"
+                        actions={
+                            <SpaceBetween direction="horizontal" size="m" alignItems="center">
+                                <KbConfigurationManager
+                                    configDialog={configDialog}
+                                    setConfigDialog={setConfigDialog}
+                                />
+                                <Button
+                                    iconAlt="Add config"
+                                    iconName="add-plus"
+                                    variant="inline-link"
+                                    onClick={() =>
+                                        setConfigDialog({
+                                            ...resetConfigDialogValue,
+                                            visible: true,
+                                        })
+                                    }
+                                >
+                                    {"New"}
+                                </Button>
+                            </SpaceBetween>
+                        }
+                    ></Header>
+                }
                 filter={
                     <TextFilter
                         {...filterProps}

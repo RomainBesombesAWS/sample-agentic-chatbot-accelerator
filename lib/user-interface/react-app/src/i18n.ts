@@ -18,7 +18,7 @@ i18n.use(initReactI18next).init({
                 "CHATBOT.CONFIGURATION.NO_MATCH_MSG": "No matching configurations found",
                 "CHATBOT.CONFIGURATION.CANCEL_BUTTON": "Cancel",
                 "CHATBOT.CONFIGURATION.OK_BUTTON": "OK",
-                "CHATBOT.CONFIGURATION.SAVE_BUTTON": "Save configuration",
+                "CHATBOT.CONFIGURATION.SAVE_BUTTON": "Create",
                 "CHATBOT.CONFIGURATION.EMPTY_MSG": "No configurations",
                 //
                 "CHATBOT.SESSIONS.CANCEL_BUTTON": "Cancel",

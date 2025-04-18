@@ -1,0 +1,21 @@
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
+
+export interface BaseConfig {
+    id: string;
+    value: string;
+    visible: boolean;
+}
+
+export interface InferenceConfig extends BaseConfig {
+    agentMode?: boolean;
+}
+
+export interface KbConfig extends BaseConfig {}
+
+export type ConfigType = "Inference Profile" | "Knowledge Base" | "Data Source";
+
+export type OperationStatus = "success" | "in-progress" | "failed";
