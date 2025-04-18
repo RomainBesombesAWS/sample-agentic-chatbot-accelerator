@@ -649,36 +649,38 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
             ]["vectorIndexName"]
             logger.info(vector_index_name)
 
+            response_list_ds = BEDROCK_AGENT_CLIENT.list_data_sources(
+                knowledgeBaseId=kbId
+            )
+            data_source_ids = [
+                elem["dataSourceId"]
+                for elem in response_list_ds.get("dataSourceSummaries", [])
+            ]
+
+            BEDROCK_AGENT_CLIENT.delete_knowledge_base(knowledgeBaseId=kbId)
+
+            _check_on_kb_delete(kbId)
+
+            logger.info(f"Deleted Knowledge Base {kbId}")
+
             index_manager = IndexManager(
                 collection_id=COLLECTION_ID,
                 aws_region=AWS_REGION,
                 logger=logger,
             )
             successful_index_delete = index_manager.delete_index(vector_index_name)
-            if successful_index_delete:
-                logger.info(f"Deleted aoss index {vector_index_name}")
-                response_list_ds = BEDROCK_AGENT_CLIENT.list_data_sources(
-                    knowledgeBaseId=kbId
+            logger.info(
+                f"Deleted aoss index {vector_index_name} ? {successful_index_delete}"
+            )
+
+            for ds_id in data_source_ids:
+                table.delete_item(
+                    Key={
+                        "KnowledgeBaseId": kbId,
+                        "DataSourceId": ds_id,
+                    }
                 )
-                data_source_ids = [
-                    elem["dataSourceId"]
-                    for elem in response_list_ds.get("dataSourceSummaries", [])
-                ]
-
-                BEDROCK_AGENT_CLIENT.delete_knowledge_base(knowledgeBaseId=kbId)
-
-                _check_on_kb_delete(kbId)
-
-                logger.info(f"Deleted Knowledge Base {kbId}")
-
-                for ds_id in data_source_ids:
-                    table.delete_item(
-                        Key={
-                            "KnowledgeBaseId": kbId,
-                            "DataSourceId": ds_id,
-                        }
-                    )
-                    logger.info(f"Remove record {kbId}-{ds_id} from DynamoDB table")
+                logger.info(f"Remove record {kbId}-{ds_id} from DynamoDB table")
 
                 status = StatusResponse.SUCCESSFUL.value
         except ClientError as err:
@@ -951,7 +953,7 @@ def _create_data_source(
     return ds_id
 
 
-@retry(wait_random_min=1000, wait_random_max=2000, stop_max_attempt_number=4)
+@retry(wait_random_min=5000, wait_random_max=10000, stop_max_attempt_number=4)
 def _check_on_kb_delete(kb_id: str):
     try:
         status_response = BEDROCK_AGENT_CLIENT.get_knowledge_base(knowledgeBaseId=kb_id)

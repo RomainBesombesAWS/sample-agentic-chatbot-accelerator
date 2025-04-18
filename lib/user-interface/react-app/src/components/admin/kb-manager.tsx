@@ -518,7 +518,7 @@ export default function KBManager(props: KBManagerProps) {
                                 >
                                     {"Refresh"}
                                 </Button>
-                                <Button
+                                {/* <Button
                                     disabled={selectedItems.length !== 1}
                                     iconAlt="describe-kb"
                                     iconName="zoom-in"
@@ -526,7 +526,7 @@ export default function KBManager(props: KBManagerProps) {
                                     onClick={() => fetchKnowledgeBases()} // TODO update
                                 >
                                     {"Describe"}
-                                </Button>
+                                </Button> */}
                                 <Button
                                     disabled={selectedItems.length !== 1}
                                     iconAlt="sync-kb"
