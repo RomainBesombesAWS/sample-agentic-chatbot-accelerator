@@ -18,6 +18,7 @@ import {
     Modal,
     Select,
     Flashbar,
+    Alert,
 } from "@cloudscape-design/components";
 import { useCollection } from "@cloudscape-design/collection-hooks";
 
@@ -26,14 +27,16 @@ import { generateClient } from "aws-amplify/api";
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 
-import { KnowledgeBase, S3DataSource } from "../../API";
+import { KnowledgeBase, ResponseStatus, S3DataSource } from "../../API";
 import {
     listKnowledgeBases as listKnowledgeBasesQuery,
     listDataSources as listDataSourcesQuery,
+    checkOnSyncInProgress as checkOnSyncInProgressQuery,
 } from "../../graphql/queries";
 import {
     deleteDataSource as deleteDataSourceMut,
     deleteKnowledgeBase as deleteKnowledgeBaseMut,
+    syncKnowledgeBase as syncKnowledgeBaseMut,
 } from "../../graphql/mutations";
 import { StorageHelper } from "../../common/helpers/storage-helper";
 
@@ -79,6 +82,8 @@ export default function KBManager(props: KBManagerProps) {
     const [delStatus, setDelStatus] = useState<OperationStatus | undefined>(undefined);
 
     const [showKbModalDelete, setShowKbModalDelete] = useState<boolean>(false);
+
+    const [syncStatus, setSyncStatus] = useState<OperationStatus | undefined>(undefined);
 
     // ---------------------------------------------------------------------------------- //
 
@@ -326,6 +331,48 @@ export default function KBManager(props: KBManagerProps) {
     // ---------------------------------------------------------------------------------- //
 
     // ---------------------------------------------------------------------------------- //
+    //                          Sync
+    // ---------------------------------------------------------------------------------- //
+    useEffect(() => {
+        if (selectedItems.length !== 1) return;
+
+        const checkSync = async () => {
+            try {
+                const response = await apiClient.graphql({
+                    query: checkOnSyncInProgressQuery,
+                    variables: { kbId: selectedItems[0].id },
+                });
+                setSyncStatus(response.data?.checkOnSyncInProgress ? "in-progress" : undefined);
+            } catch (error) {
+                console.error("Error checking sync status:", error);
+                setSyncStatus(undefined);
+            }
+        };
+
+        checkSync();
+    }, [selectedItems]);
+
+    const launchSync = async () => {
+        if (!appContext) return;
+
+        try {
+            console.log("sync started");
+            const response = await apiClient.graphql({
+                query: syncKnowledgeBaseMut,
+                variables: { kbId: selectedItems[0].id },
+            });
+            if (response.data.syncKnowledgeBase.status === ResponseStatus.SUCCESSFUL) {
+                setSyncStatus("success");
+            } else {
+                setSyncStatus("failed");
+            }
+        } catch (err) {
+            setSyncStatus("failed");
+            console.error("Sync start failed");
+        }
+    };
+
+    // ---------------------------------------------------------------------------------- //
     //                          Table fancy stuff
     // ---------------------------------------------------------------------------------- //
     const EmptyState = ({
@@ -392,6 +439,17 @@ export default function KBManager(props: KBManagerProps) {
 
     return (
         <Container>
+            {syncStatus && selectedItems.length === 1 && (
+                <Alert
+                    dismissible
+                    type={syncStatus === "failed" ? "error" : "info"}
+                    onDismiss={() => setSyncStatus(undefined)}
+                >
+                    {syncStatus === "failed"
+                        ? `Failed to start synchronization of Knowledge Base ${selectedItems[0].name}`
+                        : `Knowledge Base ${selectedItems[0].id} is syncing`}
+                </Alert>
+            )}
             <Table
                 {...collectionProps}
                 items={items}
@@ -470,6 +528,15 @@ export default function KBManager(props: KBManagerProps) {
                                     {"Describe"}
                                 </Button>
                                 <Button
+                                    disabled={selectedItems.length !== 1}
+                                    iconAlt="sync-kb"
+                                    iconName="heart"
+                                    variant="inline-link"
+                                    onClick={launchSync}
+                                >
+                                    {"Sync"}
+                                </Button>
+                                <Button
                                     disabled={
                                         selectedItems.length !== 1 ||
                                         selectedItems.some(
@@ -530,15 +597,15 @@ export default function KBManager(props: KBManagerProps) {
                 }
                 columnDefinitions={[
                     {
-                        id: "name",
-                        header: "Name",
-                        cell: (item) => item.name,
-                        isRowHeader: true,
-                    },
-                    {
                         id: "id",
                         header: "Id",
                         cell: (item) => item.id,
+                        isRowHeader: true,
+                    },
+                    {
+                        id: "name",
+                        header: "Name",
+                        cell: (item) => item.name,
                         isRowHeader: true,
                     },
                     {
