@@ -12,7 +12,6 @@ import {
     Pagination,
     Box,
     TextFilter,
-    Modal,
     Container,
     Header,
     SpaceBetween,
@@ -29,7 +28,8 @@ import { listKnowledgeBases as listKnowledgeBasesQuery } from "../../graphql/que
 import { StorageHelper } from "../../common/helpers/storage-helper";
 
 import { KbConfigurationManager } from "../admin/configure/kb-config";
-import { KbConfig } from "../admin/configure/types";
+import { DataSourceConfigurationManager } from "../admin/configure/data-source-config";
+import { DataSourceConfig, KbConfig } from "../admin/configure/types";
 
 export interface KBManagerProps {
     readonly toolsOpen: boolean;
@@ -46,15 +46,20 @@ export default function KBManager(props: KBManagerProps) {
     const [tableLoadingText, setTableLoadingText] = useState<string>("");
     const [preferences, setPreferences] = useState({ pageSize: 20 });
 
-    const [creationModeVisible, setCreationModeVisible] = useState<boolean>(false);
     const [selectedItems, setSelectedItems] = useState<KnowledgeBase[]>([]);
 
-    const resetConfigDialogValue: KbConfig = {
+    const resetKbConfigDialogValue: KbConfig = {
         visible: false,
         id: "",
         value: "",
     };
-    const [configDialog, setConfigDialog] = useState<KbConfig>(resetConfigDialogValue);
+    const resetDsConfigDialogValue: DataSourceConfig = {
+        ...resetKbConfigDialogValue,
+        kbId: "",
+    };
+    const [kbConfigDialog, setKbConfigDialog] = useState<KbConfig>(resetKbConfigDialogValue);
+    const [dsConfigDialog, setDsConfigDialog] =
+        useState<DataSourceConfig>(resetDsConfigDialogValue);
     // ---------------------------------------------------------------------------------- //
 
     const apiClient = generateClient();
@@ -79,6 +84,17 @@ export default function KBManager(props: KBManagerProps) {
     useEffect(() => {
         fetchKnowledgeBases();
     }, [props.toolsOpen]);
+
+    useEffect(() => {
+        if (kbConfigDialog.visible || dsConfigDialog.visible) return;
+        if (!appContext) return;
+
+        (async () => {
+            setIsLoading(true);
+            await fetchKnowledgeBases();
+            setIsLoading(false);
+        })();
+    }, [kbConfigDialog.visible, dsConfigDialog.visible]);
     // ---------------------------------------------------------------------------------- //
 
     // ---------------------------------------------------------------------------------- //
@@ -122,7 +138,16 @@ export default function KBManager(props: KBManagerProps) {
                 empty: (
                     <EmptyState
                         title={`No knowledge bases found`}
-                        action={<Button onClick={() => setCreationModeVisible(true)}></Button>}
+                        action={
+                            <Button
+                                onClick={() =>
+                                    setKbConfigDialog({
+                                        ...resetKbConfigDialogValue,
+                                        visible: true,
+                                    })
+                                }
+                            ></Button>
+                        }
                     />
                 ),
                 noMatch: (
@@ -136,23 +161,6 @@ export default function KBManager(props: KBManagerProps) {
             },
         });
     // ---------------------------------------------------------------------------------- //
-
-    const createModal = (
-        <Modal
-            visible={creationModeVisible}
-            header="TODO create a KB"
-            closeAriaLabel="Close modal"
-            footer={
-                <Box float="right">
-                    <Button variant="link" onClick={() => setCreationModeVisible(false)}>
-                        Cancel
-                    </Button>
-                </Box>
-            }
-        >
-            This is a placeholder
-        </Modal>
-    );
 
     return (
         <Container>
@@ -194,23 +202,92 @@ export default function KBManager(props: KBManagerProps) {
                         description="List of knowledge bases"
                         variant="awsui-h1-sticky"
                         actions={
-                            <SpaceBetween direction="horizontal" size="m" alignItems="center">
+                            <SpaceBetween direction="horizontal" size="l" alignItems="center">
                                 <KbConfigurationManager
-                                    configDialog={configDialog}
-                                    setConfigDialog={setConfigDialog}
+                                    configDialog={kbConfigDialog}
+                                    setConfigDialog={setKbConfigDialog}
+                                />
+                                <DataSourceConfigurationManager
+                                    configDialog={dsConfigDialog}
+                                    setConfigDialog={setDsConfigDialog}
                                 />
                                 <Button
-                                    iconAlt="Add config"
+                                    iconAlt="add-kb"
                                     iconName="add-plus"
                                     variant="inline-link"
                                     onClick={() =>
-                                        setConfigDialog({
-                                            ...resetConfigDialogValue,
+                                        setKbConfigDialog({
+                                            ...resetKbConfigDialogValue,
                                             visible: true,
                                         })
                                     }
                                 >
-                                    {"New"}
+                                    {"New Knowledge Base"}
+                                </Button>
+                                <Button
+                                    iconAlt="refresh-list"
+                                    iconName="refresh"
+                                    variant="inline-link"
+                                    onClick={() => fetchKnowledgeBases()}
+                                >
+                                    {"Refresh"}
+                                </Button>
+                                <Button
+                                    disabled={selectedItems.length !== 1}
+                                    iconAlt="describe-kb"
+                                    iconName="zoom-in"
+                                    variant="inline-link"
+                                    onClick={() => fetchKnowledgeBases()} // TODO update
+                                >
+                                    {"Describe"}
+                                </Button>
+                                <Button
+                                    disabled={
+                                        selectedItems.length !== 1 ||
+                                        selectedItems.some(
+                                            (item) => item.owner.toLowerCase() === "admin"
+                                        )
+                                    }
+                                    iconAlt="add-ds"
+                                    iconName="upload"
+                                    variant="inline-link"
+                                    onClick={() =>
+                                        setDsConfigDialog({
+                                            ...resetDsConfigDialogValue,
+                                            visible: true,
+                                            kbId: selectedItems[0].id,
+                                        })
+                                    } // TODO update this
+                                >
+                                    {"Add data source"}
+                                </Button>
+                                <Button
+                                    disabled={
+                                        selectedItems.length !== 1 ||
+                                        selectedItems.some(
+                                            (item) => item.owner.toLowerCase() === "admin"
+                                        )
+                                    }
+                                    iconAlt="rm-ds"
+                                    iconName="undo"
+                                    variant="inline-link"
+                                    onClick={() => fetchKnowledgeBases()} // TODO update this
+                                >
+                                    {"Remove data source"}
+                                </Button>
+                                <Button
+                                    disabled={
+                                        selectedItems.length == 0 ||
+                                        selectedItems.some(
+                                            (item) => item.owner.toLowerCase() === "admin"
+                                        )
+                                    }
+                                    iconAlt="rm-kb"
+                                    iconName="remove"
+                                    variant="inline-link"
+                                    onClick={() => fetchKnowledgeBases()} // TODO update this
+                                >
+                                    {"Remove knowledge base"}
                                 </Button>
                             </SpaceBetween>
                         }
@@ -255,7 +332,6 @@ export default function KBManager(props: KBManagerProps) {
                     },
                 ]}
             />
-            {createModal}
         </Container>
     );
 }
