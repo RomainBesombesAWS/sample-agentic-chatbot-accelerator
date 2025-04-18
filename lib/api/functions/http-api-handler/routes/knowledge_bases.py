@@ -666,6 +666,9 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
                 ]
 
                 BEDROCK_AGENT_CLIENT.delete_knowledge_base(knowledgeBaseId=kbId)
+
+                _check_on_kb_delete(kbId)
+
                 logger.info(f"Deleted Knowledge Base {kbId}")
 
                 for ds_id in data_source_ids:
@@ -946,3 +949,18 @@ def _create_data_source(
         },
     )
     return ds_id
+
+
+@retry(wait_random_min=1000, wait_random_max=2000, stop_max_attempt_number=4)
+def _check_on_kb_delete(kb_id: str):
+    try:
+        status_response = BEDROCK_AGENT_CLIENT.get_knowledge_base(knowledgeBaseId=kb_id)
+        status = status_response.get("status")
+        logger.info(f"Status of KB {kb_id}: {status}")
+        raise LogosException(
+            "Delete in progress"
+        )  # raise exception here to force retry
+    except BEDROCK_AGENT_CLIENT.exceptions.ResourceNotFoundException:
+        # KB no longer exists - deletion successful
+        logger.info(f"KB {kb_id} successfully deleted.")
+        return

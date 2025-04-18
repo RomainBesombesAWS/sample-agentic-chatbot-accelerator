@@ -31,7 +31,10 @@ import {
     listKnowledgeBases as listKnowledgeBasesQuery,
     listDataSources as listDataSourcesQuery,
 } from "../../graphql/queries";
-import { deleteDataSource as deleteDataSourceMut } from "../../graphql/mutations";
+import {
+    deleteDataSource as deleteDataSourceMut,
+    deleteKnowledgeBase as deleteKnowledgeBaseMut,
+} from "../../graphql/mutations";
 import { StorageHelper } from "../../common/helpers/storage-helper";
 
 import { KbConfigurationManager } from "../admin/configure/kb-config";
@@ -69,11 +72,13 @@ export default function KBManager(props: KBManagerProps) {
     const [dsConfigDialog, setDsConfigDialog] =
         useState<DataSourceConfig>(resetDsConfigDialogValue);
 
-    const [isDsRemoverVisible, setIsDsRemoverVisible] = useState<boolean>(false);
+    const [showDsModalDelete, setShowDsModalDelete] = useState<boolean>(false);
     const [dataSources, setDataSources] = useState<S3DataSource[]>([]);
     const [selectedDS, setSelectedDS] = useState<S3DataSource | null>(null);
     const [isLoadingDS, setIsLoadingDS] = useState<boolean>(false);
     const [delStatus, setDelStatus] = useState<OperationStatus | undefined>(undefined);
+
+    const [showKbModalDelete, setShowKbModalDelete] = useState<boolean>(false);
 
     // ---------------------------------------------------------------------------------- //
 
@@ -97,19 +102,20 @@ export default function KBManager(props: KBManagerProps) {
     }, [appContext]);
 
     useEffect(() => {
-        fetchKnowledgeBases();
-    }, [props.toolsOpen]);
-
-    useEffect(() => {
-        if (kbConfigDialog.visible || dsConfigDialog.visible) return;
+        if (kbConfigDialog.visible || dsConfigDialog.visible || showKbModalDelete) return;
         if (!appContext) return;
 
-        (async () => {
+        const loadTable = async () => {
             setIsLoading(true);
-            await fetchKnowledgeBases();
-            setIsLoading(false);
-        })();
-    }, [kbConfigDialog.visible, dsConfigDialog.visible]);
+            try {
+                await fetchKnowledgeBases();
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        loadTable();
+    }, [props.toolsOpen, kbConfigDialog.visible, dsConfigDialog.visible, showKbModalDelete]);
 
     useEffect(() => {
         if (!appContext || selectedItems.length !== 1) return;
@@ -145,14 +151,14 @@ export default function KBManager(props: KBManagerProps) {
 
     useEffect(() => {
         fetchDataSources();
-    }, [dsConfigDialog.kbId, fetchDataSources, isDsRemoverVisible]);
+    }, [dsConfigDialog.kbId, fetchDataSources, showDsModalDelete]);
 
     const deleteSelectedDataSource = async () => {
         if (!appContext || !dsConfigDialog.kbId || selectedDS === null) return;
 
         try {
             setDelStatus("in-progress");
-            apiClient.graphql({
+            await apiClient.graphql({
                 query: deleteDataSourceMut,
                 variables: {
                     kbId: dsConfigDialog.kbId,
@@ -161,9 +167,8 @@ export default function KBManager(props: KBManagerProps) {
             });
             setDelStatus("success");
             setTimeout(() => {
-                setDelStatus("success");
                 setSelectedDS(null);
-                setIsDsRemoverVisible(false);
+                setShowDsModalDelete(false);
                 setDelStatus(undefined);
             }, 1000);
         } catch (error) {
@@ -174,7 +179,7 @@ export default function KBManager(props: KBManagerProps) {
     };
 
     const resetDsDeletionState = () => {
-        setIsDsRemoverVisible(false);
+        setShowDsModalDelete(false);
         setSelectedDS(null);
         setIsLoadingDS(false);
         setDelStatus(undefined);
@@ -183,7 +188,7 @@ export default function KBManager(props: KBManagerProps) {
     const deleteDsModal = (
         <Modal
             onDismiss={() => resetDsDeletionState()}
-            visible={isDsRemoverVisible}
+            visible={showDsModalDelete}
             footer={
                 <Box float="right">
                     <SpaceBetween direction="horizontal" size="xs">
@@ -200,6 +205,23 @@ export default function KBManager(props: KBManagerProps) {
             header={`Select the data source that you want to remove`}
         >
             <SpaceBetween direction="vertical" size="m">
+                {delStatus && (
+                    <Flashbar
+                        items={[
+                            {
+                                type: delStatus === "failed" ? "error" : "success",
+                                content:
+                                    delStatus === "failed"
+                                        ? "Failed to remove the data source"
+                                        : delStatus === "in-progress"
+                                        ? `Deletion in progress...`
+                                        : "Successful",
+                                loading: delStatus === "in-progress",
+                                id: `message-ds-${delStatus}`,
+                            },
+                        ]}
+                    />
+                )}
                 <Select
                     data-locator="select-data-source"
                     placeholder="Select a Data Source"
@@ -220,7 +242,62 @@ export default function KBManager(props: KBManagerProps) {
                         label: ds.name,
                     }))}
                 ></Select>
+            </SpaceBetween>{" "}
+        </Modal>
+    );
 
+    // ---------------------------------------------------------------------------------- //
+
+    // ---------------------------------------------------------------------------------- //
+    //                          Required for removal of knowledge base
+    // ---------------------------------------------------------------------------------- //
+    const deleteSelectedKbs = async () => {
+        if (!appContext) return;
+
+        try {
+            setDelStatus("in-progress");
+            await Promise.all(
+                selectedItems.map((s) =>
+                    apiClient.graphql({
+                        query: deleteKnowledgeBaseMut,
+                        variables: { kbId: s.id },
+                    })
+                )
+            );
+            setDelStatus("success");
+
+            setTimeout(() => {
+                setSelectedItems([]);
+                setShowKbModalDelete(false);
+                setDelStatus(undefined);
+            }, 1000);
+        } catch (error) {
+            console.error("Error deleting documents:", error);
+            setDelStatus("failed");
+            setSelectedItems([]);
+        }
+    };
+
+    const deleteKbModal = (
+        <Modal
+            onDismiss={() => setShowKbModalDelete(false)}
+            visible={showKbModalDelete}
+            footer={
+                <Box float="right">
+                    <SpaceBetween direction="horizontal" size="xs">
+                        {" "}
+                        <Button variant="link" onClick={() => setShowKbModalDelete(false)}>
+                            {"Cancel"}
+                        </Button>
+                        <Button variant="primary" onClick={deleteSelectedKbs}>
+                            {"OK"}
+                        </Button>
+                    </SpaceBetween>{" "}
+                </Box>
+            }
+            header={"Delete session" + (selectedItems.length > 1 ? "s" : "")}
+        >
+            <SpaceBetween direction="vertical" size="m">
                 {delStatus && (
                     <Flashbar
                         items={[
@@ -228,20 +305,24 @@ export default function KBManager(props: KBManagerProps) {
                                 type: delStatus === "failed" ? "error" : "success",
                                 content:
                                     delStatus === "failed"
-                                        ? "Failed to remove the data source"
+                                        ? "Failed to remove a Knowledge Base"
                                         : delStatus === "in-progress"
-                                        ? `Removing the data source...`
+                                        ? `Deletion in progress...`
                                         : "Successful",
-                                loading: status === "in-progress",
-                                id: `message-ds-${delStatus}`,
+                                loading: delStatus === "in-progress",
+                                id: `message-kb-${delStatus}`,
                             },
                         ]}
                     />
                 )}
+                {`Do you want to delete ${
+                    selectedItems.length == 1
+                        ? `the Knowledge Base ${selectedItems[0].name} ?`
+                        : `${selectedItems.length} Knowledge Bases?`
+                }`}
             </SpaceBetween>{" "}
         </Modal>
     );
-
     // ---------------------------------------------------------------------------------- //
 
     // ---------------------------------------------------------------------------------- //
@@ -418,7 +499,7 @@ export default function KBManager(props: KBManagerProps) {
                                     iconAlt="rm-ds"
                                     iconName="undo"
                                     variant="inline-link"
-                                    onClick={() => setIsDsRemoverVisible(true)}
+                                    onClick={() => setShowDsModalDelete(true)}
                                 >
                                     {"Remove data source"}
                                 </Button>
@@ -432,7 +513,7 @@ export default function KBManager(props: KBManagerProps) {
                                     iconAlt="rm-kb"
                                     iconName="remove"
                                     variant="inline-link"
-                                    onClick={() => fetchKnowledgeBases()} // TODO update this
+                                    onClick={() => setShowKbModalDelete(true)}
                                 >
                                     {"Remove knowledge base"}
                                 </Button>
@@ -480,6 +561,7 @@ export default function KBManager(props: KBManagerProps) {
                 ]}
             />
             {deleteDsModal}
+            {deleteKbModal}
         </Container>
     );
 }
