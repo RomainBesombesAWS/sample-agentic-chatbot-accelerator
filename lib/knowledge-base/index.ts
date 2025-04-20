@@ -66,6 +66,8 @@ export class VectorKnowledgeBase extends Construct {
     private static _queueSyncPipeline: sqs.Queue;
     private static _funcStartSync: lambda.Function;
     private static _vectorCollection: oss.VectorCollection;
+    private static _kbRole: iam.Role;
+    private static _dataSourceBucket: s3.Bucket;
 
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
@@ -80,6 +82,15 @@ export class VectorKnowledgeBase extends Construct {
             props.shared,
             prefix,
             kbInventoryTable
+        );
+        const dataSourceBucket = VectorKnowledgeBase.getOrCreateDataSourceBucket(
+            props.dataSourceBucket
+        );
+        const kbRole = VectorKnowledgeBase.getOrCreateKbRole(
+            scope,
+            prefix,
+            dataSourceBucket,
+            ossVectorCollection
         );
 
         const embeddingModelConfig = props.knowledgeBaseParameters.embeddingModel;
@@ -130,6 +141,7 @@ export class VectorKnowledgeBase extends Construct {
             description:
                 props.knowledgeBaseParameters.description ||
                 "Knowledge Base for searching helpful information.",
+            existingRole: kbRole,
         });
 
         // TODO - evaluate whether it is relevant to add advanced parsing Strategy as deployment option
@@ -196,7 +208,7 @@ export class VectorKnowledgeBase extends Construct {
             // KB Create data source
             const dataSource = new bedrock.S3DataSource(this, `${props.name}-${key}-dataSource`, {
                 dataSourceName: `${prefix}-${props.name}-${key}-dataSource`,
-                bucket: props.dataSourceBucket,
+                bucket: dataSourceBucket,
                 knowledgeBase: this.knowledgeBase,
                 description: "Default S3 Data Source that the Logos stack creates at deployment.",
                 inclusionPrefixes: [inclusionPrefix],
@@ -210,7 +222,7 @@ export class VectorKnowledgeBase extends Construct {
                     source: ["aws.s3"],
                     detailType: ["Object Created", "Object Deleted"],
                     detail: {
-                        bucket: { name: [props.dataSourceBucket.bucketName] },
+                        bucket: { name: [dataSourceBucket.bucketName] },
                         object: { key: [{ prefix: `${inclusionPrefix}/` }] },
                     },
                 },
@@ -284,6 +296,104 @@ export class VectorKnowledgeBase extends Construct {
             throw new Error("Vector collection has not been initialized");
         }
         return this._vectorCollection;
+    }
+
+    private static getOrCreateDataSourceBucket(dataSourceBucket: s3.Bucket): s3.Bucket {
+        if (!this._dataSourceBucket) {
+            this._dataSourceBucket = dataSourceBucket;
+        }
+        if (this._dataSourceBucket.bucketName != dataSourceBucket.bucketName) {
+            throw new Error("This construct assumes you always use the same dataSourceBucket");
+        }
+        return this._dataSourceBucket;
+    }
+
+    public static getKbRole(): iam.Role {
+        if (!this._kbRole) {
+            throw new Error("Role has not been initialized");
+        }
+        return this._kbRole;
+    }
+
+    private static getOrCreateKbRole(
+        scope: Construct,
+        prefix: string,
+        bucket: s3.Bucket,
+        ossVectorCollection: oss.VectorCollection
+    ): iam.Role {
+        if (!this._kbRole) {
+            console.log("Creating KB ROle", `${prefix}-kbRole`);
+            this._kbRole = new iam.Role(scope, "KnowledgeBaseRole", {
+                roleName: `${prefix}-kbRole`,
+                assumedBy: new iam.ServicePrincipal("bedrock.amazonaws.com").withConditions({
+                    StringEquals: {
+                        "aws:SourceAccount": cdk.Aws.ACCOUNT_ID,
+                    },
+                    ArnLike: {
+                        "aws:SourceArn": `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:knowledge-base/*`,
+                    },
+                }),
+            });
+        }
+
+        // Add the policy statements to the role
+        this._kbRole.addToPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock:CreateKnowledgeBase"],
+                resources: ["*"],
+            })
+        );
+
+        this._kbRole.addToPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: [
+                    "bedrock:DeleteKnowledgeBase",
+                    "bedrock:TagResource",
+                    "bedrock:UpdateKnowledgeBase",
+                ],
+                resources: [`arn:aws:bedrock:us-east-1:${cdk.Aws.ACCOUNT_ID}:knowledge-base/*`],
+            })
+        );
+
+        this._kbRole.addToPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["iam:PassRole"],
+                resources: [`arn:aws:iam::${cdk.Aws.ACCOUNT_ID}:role/${prefix}-kbRole`],
+            })
+        );
+
+        // Add the new statements
+        this._kbRole.addToPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock:InvokeModel"],
+                resources: [`arn:aws:bedrock:${cdk.Aws.REGION}::foundation-model/*`],
+            })
+        );
+
+        this._kbRole.addToPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["s3:GetBucket*", "s3:GetObject*", "s3:List*"],
+                resources: [
+                    `arn:aws:s3:::${bucket.bucketName}`,
+                    `arn:aws:s3:::${bucket.bucketName}/*`,
+                ],
+            })
+        );
+
+        this._kbRole.addToPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["aoss:APIAccessAll"],
+                resources: [ossVectorCollection.collectionArn],
+            })
+        );
+
+        return this._kbRole;
     }
 
     private static getOrCreateTable(scope: Construct, prefix: string): dynamodb.Table {

@@ -136,8 +136,8 @@ export class LogosStack extends cdk.Stack {
             configTable: inferenceConfigTable,
             documentTable: DataProcessing._documentTable,
             kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
-            vectorCollection: VectorKnowledgeBase.getOssVectorStore(), // todo - handle as static ?
-            kbRole: Object.values(knowledgeBases)[0].knowledgeBase.role, // todo - handle as static ?
+            vectorCollection: VectorKnowledgeBase.getOssVectorStore(),
+            kbRole: VectorKnowledgeBase.getKbRole(),
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {
