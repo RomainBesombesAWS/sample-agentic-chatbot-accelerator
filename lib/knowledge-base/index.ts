@@ -3,6 +3,8 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
+import * as crypto from "crypto";
+
 import * as cdk from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -13,7 +15,10 @@ import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
-import { VectorCollection } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearchserverless";
+import {
+    opensearchserverless as oss,
+    opensearch_vectorindex as osvi,
+} from "@cdklabs/generative-ai-cdk-constructs";
 import { Construct } from "constructs";
 import { SystemConfig, ChunkingStrategyType } from "../shared/types";
 import { NagSuppressions } from "cdk-nag";
@@ -54,13 +59,13 @@ interface VectorKnowledgeBaseProps {
 
 export class VectorKnowledgeBase extends Construct {
     public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
-    public readonly vectorCollection: VectorCollection;
 
     // KB syncs are handled universally for all instances of the VectorKnowledgeBase
     // leveraging singleton/static resources at the class level
     public static _kbInventoryTable: dynamodb.Table;
     private static _queueSyncPipeline: sqs.Queue;
     private static _funcStartSync: lambda.Function;
+    private static _vectorCollection: oss.VectorCollection;
 
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
@@ -68,6 +73,7 @@ export class VectorKnowledgeBase extends Construct {
         const prefix = generatePrefix(scope, props.config.prefix);
 
         // static components
+        const ossVectorCollection = VectorKnowledgeBase.getOrCreateOssVectorStore(scope, prefix);
         const kbInventoryTable = VectorKnowledgeBase.getOrCreateTable(scope, prefix);
         const [queueSyncPipeline, funcStartSync] = VectorKnowledgeBase.getOrCreateSyncQueue(
             scope,
@@ -105,14 +111,26 @@ export class VectorKnowledgeBase extends Construct {
             vectorDimensions: embeddingModelConfig.vectorDimension,
         });
 
+        const vectoField = "vector-field";
+        const vectorIndex = new osvi.VectorIndex(this, `${props.name}-vectorIndex`, {
+            collection: ossVectorCollection,
+            indexName: props.name,
+            vectorField: vectoField,
+            vectorDimensions: embeddingModelConfig.vectorDimension,
+            mappings: [],
+        });
+
         this.knowledgeBase = new bedrock.VectorKnowledgeBase(this, `${props.name}-knowledgeBase`, {
             embeddingsModel: embeddingModel,
-            name: `${prefix}-${props.name}-defaultKnowledgeBase`,
+            name: `${prefix}-${props.name}-knowledgeBase`,
+            vectorStore: ossVectorCollection,
+            vectorIndex: vectorIndex,
+            vectorField: vectoField,
+            indexName: props.name,
             description:
                 props.knowledgeBaseParameters.description ||
                 "Knowledge Base for searching helpful information.",
         });
-        this.vectorCollection = this.knowledgeBase.vectorStore as VectorCollection;
 
         // TODO - evaluate whether it is relevant to add advanced parsing Strategy as deployment option
         // const parsingStrategy = bedrock.ParsingStrategy.foundationModel({
@@ -221,9 +239,17 @@ export class VectorKnowledgeBase extends Construct {
             });
         });
 
-        new DynamoDBSeeder(this, "kbInventorySeeder", {
-            table: kbInventoryTable,
-            seeds: Seeds.fromInline(seeds),
+        seeds.forEach((seed, index) => {
+            const seedHash = crypto
+                .createHash("md5")
+                .update(JSON.stringify(seed))
+                .digest("hex")
+                .substring(0, 8); // Take first 8 characters of hash
+
+            new DynamoDBSeeder(this, `seederKbInventory-${seedHash}`, {
+                table: kbInventoryTable,
+                seeds: Seeds.fromInline([seed]),
+            });
         });
 
         // Grant Bedrock permissions
@@ -239,8 +265,30 @@ export class VectorKnowledgeBase extends Construct {
         );
     }
 
+    private static getOrCreateOssVectorStore(
+        scope: Construct,
+        prefix: string
+    ): oss.VectorCollection {
+        if (!this._vectorCollection) {
+            this._vectorCollection = new oss.VectorCollection(scope, "OssVectorCollection", {
+                collectionName: `${prefix.toLowerCase().replace(/[^a-z0-9-]/g, "")}-knowledgebase`,
+                description: `Knowledge Bases Common Collection`,
+                collectionType: oss.VectorCollectionType.VECTORSEARCH,
+            });
+        }
+        return this._vectorCollection;
+    }
+
+    public static getOssVectorStore(): oss.VectorCollection {
+        if (!this._vectorCollection) {
+            throw new Error("Vector collection has not been initialized");
+        }
+        return this._vectorCollection;
+    }
+
     private static getOrCreateTable(scope: Construct, prefix: string): dynamodb.Table {
         if (!this._kbInventoryTable) {
+            console.log("Creating table", `${prefix}-knowledgeBaseInventory`);
             this._kbInventoryTable = new dynamodb.Table(scope, "KnowledgeBaseInventory", {
                 tableName: `${prefix}-knowledgeBaseInventory`,
                 partitionKey: { name: "KnowledgeBaseId", type: dynamodb.AttributeType.STRING },
