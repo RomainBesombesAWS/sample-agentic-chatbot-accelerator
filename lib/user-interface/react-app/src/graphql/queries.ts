@@ -62,8 +62,16 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
   APITypes.GetSessionQueryVariables,
   APITypes.GetSessionQuery
 >;
-export const getPresignedUrl = /* GraphQL */ `query GetPresignedUrl($s3Uri: String!, $pageNumber: Int) {
-  getPresignedUrl(s3Uri: $s3Uri, pageNumber: $pageNumber)
+export const getPresignedUrl = /* GraphQL */ `query GetPresignedUrl(
+  $s3Uri: String!
+  $pageNumber: Int
+  $privateDataRole: Boolean
+) {
+  getPresignedUrl(
+    s3Uri: $s3Uri
+    pageNumber: $pageNumber
+    privateDataRole: $privateDataRole
+  )
 }
 ` as GeneratedQuery<
   APITypes.GetPresignedUrlQueryVariables,
@@ -157,8 +165,8 @@ export const checkOnSyncInProgress = /* GraphQL */ `query CheckOnSyncInProgress(
   APITypes.CheckOnSyncInProgressQueryVariables,
   APITypes.CheckOnSyncInProgressQuery
 >;
-export const getData = /* GraphQL */ `query GetData($s3Uri: String!) {
-  getData(s3Uri: $s3Uri)
+export const getData = /* GraphQL */ `query GetData($s3Uri: String!, $privateDataRole: Boolean) {
+  getData(s3Uri: $s3Uri, privateDataRole: $privateDataRole)
 }
 ` as GeneratedQuery<APITypes.GetDataQueryVariables, APITypes.GetDataQuery>;
 export const getPredefinedQuestions = /* GraphQL */ `query GetPredefinedQuestions {

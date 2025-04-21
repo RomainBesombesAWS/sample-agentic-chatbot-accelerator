@@ -34,6 +34,8 @@ export interface HttpApiBackendProps {
     readonly dataBucket: s3.Bucket;
     readonly configTable: dynamodb.Table;
     readonly predefinedQuestionsTable: dynamodb.Table;
+    readonly dataPrivateBucket: s3.Bucket;
+    readonly dataPrivateBucketAccessRole: iam.Role;
     readonly documentTable: dynamodb.Table;
     readonly kbInventoryTable: dynamodb.Table;
     readonly vectorCollection: VectorCollection;
@@ -77,11 +79,21 @@ export class HttpApiBackend extends Construct {
                 COLLECTION_ID: props.vectorCollection.collectionId,
                 DATA_BUCKET_ARN: props.dataBucket.bucketArn,
                 PREDEFINED_QUESTIONS_TABLE_NAME: props.predefinedQuestionsTable.tableName,
+                PRIVATE_DATA_BUCKET_ROLE_ARN: props.dataPrivateBucketAccessRole.roleArn,
+                REGION_NAME: cdk.Aws.REGION,
             },
             runtime: props.shared.pythonRuntime,
             timeout: cdk.Duration.minutes(15),
             tracing: lambda.Tracing.ACTIVE,
         });
+
+        props.dataPrivateBucketAccessRole.assumeRolePolicy!.addStatements(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                principals: [new iam.ArnPrincipal(lambdaResolver.role!.roleArn)],
+                actions: ["sts:TagSession", "sts:AssumeRole"],
+            })
+        );
 
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({

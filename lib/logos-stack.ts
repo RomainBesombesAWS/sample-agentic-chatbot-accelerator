@@ -17,6 +17,7 @@ import { ActionGroups } from "./action-groups";
 import { Agent } from "./agent";
 import { InferenceConfiguration } from "./inference-configurations";
 import { PredefinedQuestions } from "./predefined-questions";
+import { DataPrivateBucket } from "./data-private";
 
 export interface LogosProps extends cdk.StackProps {
     readonly config: SystemConfig;
@@ -78,6 +79,10 @@ export class LogosStack extends cdk.Stack {
             ])
         );
 
+        const dataPrivateBucket = new DataPrivateBucket(this, "DataPrivateBucketConstruct", {
+            config: props.config,
+        });
+
         const actionGroups = new ActionGroups(this, "ActionGroupsConstruct", {
             shared: shared,
             config: props.config,
@@ -86,6 +91,8 @@ export class LogosStack extends cdk.Stack {
                     .map((agent) => agent.actionGroups ?? [])
                     .flat()
             ),
+            dataPrivateBucket: dataPrivateBucket.dataPrivateBucket,
+            dataPrivateBucketAccessRole: dataPrivateBucket.dataPrivateBucketAccessRole,
         });
 
         const agents: { [key: string]: Agent } = Object.fromEntries(
@@ -144,6 +151,8 @@ export class LogosStack extends cdk.Stack {
             vectorCollection: VectorKnowledgeBase.getOssVectorStore(),
             kbRole: VectorKnowledgeBase.getKbRole(),
             predefinedQuestionsTable: predefinedQuestionsTable,
+            dataPrivateBucket: dataPrivateBucket.dataPrivateBucket,
+            dataPrivateBucketAccessRole: dataPrivateBucket.dataPrivateBucketAccessRole,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {

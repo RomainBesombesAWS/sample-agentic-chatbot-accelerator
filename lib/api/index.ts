@@ -37,6 +37,8 @@ export interface ChatbotApiProps {
     readonly vectorCollection: VectorCollection;
     readonly kbRole: iam.IRole;
     readonly predefinedQuestionsTable: dynamodb.Table;
+    readonly dataPrivateBucket: s3.Bucket;
+    readonly dataPrivateBucketAccessRole: iam.Role;
 }
 
 /**

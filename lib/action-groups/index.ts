@@ -16,16 +16,21 @@ import { ActionGroupName } from "../shared/types";
 import { DateTimeActionGroup } from "./constructs/ag-datetime";
 
 /**
- * Properties for initializing an ActionGroups  construct
+ * Properties for initializing an ActionGroups construct
  * @interface ActionGroupsProps
  * @property {SystemConfig} config - CDK System configuration that contains settings for the knowledge base
  * @property {Shared} shared - Shared resources and configurations
+ * @property {Set<String>} createActionGroupFilter - Set of action groups to create
+ * @property {s3.Bucket} dataPrivateBucket - Private S3 bucket for data storage
+ * @property {iam.Role} dataPrivateBucketAccessRole - IAM role for accessing the private data bucket
  */
 
 interface ActionGroupsProps {
     readonly shared: Shared;
     readonly config: SystemConfig;
     readonly createActionGroupFilter: Set<String>;
+    readonly dataPrivateBucket: s3.Bucket;
+    readonly dataPrivateBucketAccessRole: iam.Role;
 }
 
 export class ActionGroups extends Construct {
