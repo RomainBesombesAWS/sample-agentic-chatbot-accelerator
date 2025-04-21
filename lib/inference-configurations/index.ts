@@ -3,6 +3,8 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
+import * as crypto from "crypto";
+
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
@@ -49,8 +51,8 @@ export class InferenceConfiguration extends Construct {
 
         const prefix = generatePrefix(this, props.config.prefix);
 
-        this.table = new dynamodb.Table(this, "InferenceConfigurationTable", {
-            tableName: `${prefix}-InferenceConfigurationTable`,
+        this.table = new dynamodb.Table(this, "inferenceConfigurationTable", {
+            tableName: `${prefix}-inferenceConfigurationTable`,
             partitionKey: {
                 name: "ConfigName",
                 type: dynamodb.AttributeType.STRING,
@@ -131,9 +133,18 @@ export class InferenceConfiguration extends Construct {
                 Value: JSON.stringify(updatedConfig),
             });
         }
-        new DynamoDBSeeder(this, "modeSeeder", {
-            table: this.table,
-            seeds: Seeds.fromInline(seeds),
+
+        seeds.forEach((seed, index) => {
+            const seedHash = crypto
+                .createHash("md5")
+                .update(JSON.stringify(seed))
+                .digest("hex")
+                .substring(0, 8); // Take first 8 characters of hash
+
+            new DynamoDBSeeder(this, `seederConfigurations-${seedHash}`, {
+                table: this.table,
+                seeds: Seeds.fromInline([seed]),
+            });
         });
 
         const stack = cdk.Stack.of(this);
