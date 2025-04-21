@@ -102,6 +102,7 @@ export class LogosStack extends cdk.Stack {
                         _config.actionGroups?.map((agName) => actionGroups.actionGroups[agName]) ||
                         [],
                     orchestratingModelId: _config.orchestratingModelId,
+                    crossRegion: _config.crossRegion,
                     instruction: _config.instruction,
                 }),
             ])

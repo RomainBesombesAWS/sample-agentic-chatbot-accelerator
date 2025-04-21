@@ -179,6 +179,7 @@ class ChatHistoryHandler:
         inferenceConfig: Optional[Dict] = None,
         configuration_name: Optional[str] = None,
         inference_config_as_str: Optional[str] = None,
+        configuration_agent_mode: Optional[str] = None,
     ) -> None:
         """Adds a new message to the chat history.
 
@@ -231,6 +232,8 @@ class ChatHistoryHandler:
                 new_item_attributes["ConfigurationName"] = configuration_name
             if inference_config_as_str:
                 new_item_attributes["ConfigurationValue"] = inference_config_as_str
+            if configuration_agent_mode:
+                new_item_attributes["ConfigurationAgentMode"] = configuration_agent_mode
             self._table.put_item(Item=new_item_attributes)
             self._logger.info(
                 f"New chat history created for session {self._session_id} - user {self._user_id}"

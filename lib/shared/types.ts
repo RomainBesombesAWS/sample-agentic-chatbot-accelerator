@@ -194,6 +194,7 @@ export interface AgentParameters {
     actionGroups?: ActionGroupName[];
     knowledgeBases?: string[];
     orchestratingModelId: string;
+    crossRegion?: "us" | "eu" | "apac";
     instruction?: string;
 }
 
@@ -237,6 +238,7 @@ export interface DataProcessingParameters {
  *   - engine: Engine type
  * @property transcribeDefaultParameters - Default parameters for Amazon Transcribe
  *   - languageCode: Language code
+ * @property predefinedQuestions - List of predefined questions
  */
 
 export interface SystemConfig {
@@ -279,4 +281,6 @@ export interface SystemConfig {
     transcribeDefaultParameters: {
         languageCode: string;
     };
+
+    predefinedQuestions: string[];
 }

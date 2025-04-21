@@ -1084,10 +1084,16 @@ class AgentKnowledgeBaseConfiguration(BaseModel):
     retrievalConfiguration: RetrievalConfiguration
 
 
+class AgentStreamingConfigurations(BaseModel):
+    applyGuardrailInterval: int
+    streamFinalResponse: bool
+
+
 class AgentInferenceConfiguration(BaseModel):
     agentId: str
     agentAliasId: str
-    knowledgeBaseConfigurations: Optional[List[AgentKnowledgeBaseConfiguration]]
+    knowledgeBaseConfigurations: Optional[List[AgentKnowledgeBaseConfiguration]] = []
+    streamingConfigurations: Optional[AgentStreamingConfigurations] = None
 
 
 # ----------------------------------------------------------------------------------- #

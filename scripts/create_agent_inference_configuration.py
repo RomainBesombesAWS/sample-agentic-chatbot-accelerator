@@ -15,6 +15,7 @@ import sys
 sys.path.append("lib/shared/layers/python-sdk")
 
 from genai_core.bedrock.types import AgentKnowledgeBaseConfiguration
+from genai_core.bedrock.types import AgentStreamingConfigurations
 from pydantic import BaseModel
 from pydantic_settings import CliApp
 
@@ -24,6 +25,7 @@ class CliModel(BaseModel):
     agentId: str
     agentAliasId: str
     knowledgeBaseConfiguration: AgentKnowledgeBaseConfiguration
+    streamingConfigurations: AgentStreamingConfigurations
 
 
 def save_to_json(model: CliModel):
@@ -37,6 +39,9 @@ def save_to_json(model: CliModel):
         "knowledgeBaseConfigurations": [
             model.knowledgeBaseConfiguration.model_dump(exclude_none=True)
         ],
+        "streamingConfigurations": model.streamingConfigurations.model_dump(
+            exclude_none=True
+        ),
     }
 
     with open(f"{DESTINATION_FOLDER / model.name}.json", "w", encoding="utf-8") as fid:

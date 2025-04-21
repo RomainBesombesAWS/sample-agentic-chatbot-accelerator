@@ -198,13 +198,18 @@ class AgentBaseCaller(BaseCaller):
                 "knowledgeBaseConfigurations": [
                     x.model_dump(mode="json", exclude_none=True)
                     for x in self._config.knowledgeBaseConfigurations
-                ]
-            },
-            "streamingConfigurations": {
-                "applyGuardrailInterval": 100,
-                "streamFinalResponse": True,
-            },
-        }
+
+        # Add streamingConfigurations only if it exists
+        if (
+            hasattr(self._config, "streamingConfigurations")
+            and self._config.streamingConfigurations is not None
+        ):
+            input_args["streamingConfigurations"] = (
+                self._config.streamingConfigurations.model_dump(
+                    mode="json",
+                    exclude_none=True,
+                )
+            )
 
         try:
             response = self._client.invoke_agent(**input_args)

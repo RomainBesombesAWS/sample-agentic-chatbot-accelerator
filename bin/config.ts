@@ -57,9 +57,11 @@ export function getConfig(): SystemConfig {
                 actionGroups: [ActionGroupName.DATETIME],
                 knowledgeBases: ["default"],
                 orchestratingModelId: "anthropic.claude-3-haiku-20240307-v1:0",
+                crossRegion: "us",
                 instruction:
                     "You are a helpful assistant that answers questions " +
-                    "based on the provided Knowledge Bases and Action Group functions.",
+                    "based on the provided Knowledge Bases and Action Group functions. " +
+                    "Always use markdown when generating a response!",
             },
         },
 

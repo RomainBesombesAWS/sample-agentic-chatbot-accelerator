@@ -124,7 +124,17 @@ export class InferenceConfiguration extends Construct {
                         retrievalConfiguration: props.config.inferenceConfig.retrievalConfiguration,
                     };
                 }),
+                // streaming not working on cross region // TODO - recheck
+                ...(agent.agent.foundationModel instanceof bedrock.CrossRegionInferenceProfile
+                    ? {}
+                    : {
+                          streamingConfigurations: {
+                              applyGuardrailInterval: 100,
+                              streamFinalResponse: true,
+                          },
+                      }),
             };
+
             seeds.push({
                 UserId: "shared",
                 ConfigName: `agent:${agent_key}`,

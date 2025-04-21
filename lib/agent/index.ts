@@ -17,7 +17,10 @@ const VALID_ORCHESTRATING_MODELS = [
     "anthropic.claude-3-sonnet-20240229-v1:0",
     "anthropic.claude-3-5-haiku-20241022-v1:0",
     "anthropic.claude-3-5-sonnet-20240620-v1:0",
+
     "anthropic.claude-3-5-sonnet-20241022-v2:0",
+    "anthropic.claude-3-5-haiku-20241022-v1:0",
+
     "anthropic.claude-3-7-sonnet-20250219-v1:0",
 ];
 
@@ -38,9 +41,15 @@ interface AgentBaseProps {
     readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
     readonly actionGroups: bedrock.AgentActionGroup[];
     readonly orchestratingModelId: string;
+    readonly crossRegion?: "us" | "eu" | "apac";
     readonly instruction?: string;
 }
 
+const crossRegionMap = {
+    us: bedrock.CrossRegionInferenceProfileRegion.US,
+    eu: bedrock.CrossRegionInferenceProfileRegion.EU,
+    apac: bedrock.CrossRegionInferenceProfileRegion.APAC,
+};
 export class Agent extends Construct {
     public readonly agent: bedrock.Agent;
 
@@ -58,12 +67,20 @@ export class Agent extends Construct {
 
         const orchestratingModel = new bedrock.BedrockFoundationModel(props.orchestratingModelId, {
             supportsKnowledgeBase: false,
+            supportsCrossRegion: true,
         });
+
+        const foundationModel = props.crossRegion
+            ? bedrock.CrossRegionInferenceProfile.fromConfig({
+                  model: orchestratingModel,
+                  geoRegion: crossRegionMap[props.crossRegion],
+              })
+            : orchestratingModel;
 
         // create agent
         this.agent = new bedrock.Agent(this, `${props.name}-agent`, {
-            name: `${prefix}-${props.name}-defaultAgent`,
-            foundationModel: orchestratingModel,
+            name: `${prefix}-${props.name}-agent`,
+            foundationModel: foundationModel,
             instruction:
                 props.instruction ||
                 "You are a helpful assistant that answers questions " +
@@ -77,15 +94,14 @@ export class Agent extends Construct {
             this.agent.addKnowledgeBase(kb);
         });
 
-        const actionGroups = props.actionGroups;
-        actionGroups.forEach((ag) => {
+        props.actionGroups.forEach((ag) => {
             this.agent.addActionGroup(ag);
         });
 
         this.agent.role.addToPrincipalPolicy(
             new iam.PolicyStatement({
                 actions: ["lambda:InvokeFunction"],
-                resources: actionGroups
+                resources: props.actionGroups
                     .map((ag) => ag.executor?.lambdaFunction?.functionArn)
                     .filter((arn): arn is string => arn !== undefined),
             })
