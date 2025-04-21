@@ -19,7 +19,7 @@ from aws_lambda_powertools.utilities.data_classes import (
     SQSEvent,
 )
 from aws_lambda_powertools.utilities.typing import LambdaContext
-from aws_lambda_powertools.utilities.parser import BaseModel, event_parser
+from aws_lambda_powertools.utilities.parser import BaseModel
 from genai_core.processing.types import (
     BEDROCK_KB_SUPPORTED_OFFICE_EXTENSIONS,
     VIDEO_EXTENSIONS,
@@ -48,6 +48,7 @@ DOCUMENT_TYPE_MAPPING = {
     ".html": "HTML",
     ".csv": "CSV",
     ".pdf": "PDF",
+    ".json": "JSON",
 }
 # -------------------------------------------------------------------- #
 

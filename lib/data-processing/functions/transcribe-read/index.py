@@ -10,15 +10,10 @@ from datetime import datetime
 import boto3
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.parser import BaseModel, event_parser
-from aws_lambda_powertools.utilities.batch import (
-    BatchProcessor,
-    EventType,
-)
 
 # ------------------------- Lambda Powertools ------------------------ #
 logger = Logger(service="Logos-dataProcessing-readTranscribe")
 tracer = Tracer(service="Logos-dataProcessing-readTranscribe")
-processor = BatchProcessor(event_type=EventType.SQS)
 # -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #

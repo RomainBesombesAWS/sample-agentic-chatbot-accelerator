@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 from typing import Mapping
+from decimal import Decimal
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
@@ -62,6 +63,13 @@ class OutputModel(BaseModel):
     metadataKey: str
 
 
+class Encoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, Decimal):
+            return str(obj)
+        return super(Encoder, self).default(obj)
+
+
 @event_parser(model=InputModel)
 @tracer.capture_lambda_handler
 def handler(event: InputModel, _) -> Mapping:
@@ -114,7 +122,9 @@ def handler(event: InputModel, _) -> Mapping:
     s3_object = S3_RESOURCE.Object(event.bucket, metadata_key)
     try:
         s3_object.put(
-            Body=(bytes(json.dumps(metadata_file_content).encode("UTF-8"))),
+            Body=(
+                bytes(json.dumps(metadata_file_content, cls=Encoder).encode("UTF-8"))
+            ),
             ContentType="application/json",
         )
     except ClientError as err:
@@ -125,7 +135,9 @@ def handler(event: InputModel, _) -> Mapping:
         }
 
     response_body = OutputModel(
-        documentId=event.documentId, bucket=event.bucket, metadataKey=metadata_key
+        documentId=event.documentId,
+        bucket=event.bucket,
+        metadataKey=metadata_key,
     )
     return {
         "statusCode": 200,

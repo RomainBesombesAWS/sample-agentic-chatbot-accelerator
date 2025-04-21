@@ -60,9 +60,9 @@
                         ],
                         "Next": "Check Object Etag"
                     },
-                    "Check Object Etag":{
-                        "Type" :"Task",
-                        "Resource" : "arn:aws:states:::dynamodb:updateItem",
+                    "Check Object Etag": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::dynamodb:updateItem",
                         "Arguments": {
                             "TableName": "${tableDocumentProcessingState}",
                             "Key": {
@@ -77,7 +77,6 @@
                                 ":objectCreatedValue": { "S": "Object Created" }
                             },
                             "ConditionExpression": "(attribute_not_exists(DocumentId) OR ETag <> :eTagValue OR :detailTypeValue <> :objectCreatedValue)"
-
                         },
                         "Catch": [
                             {
@@ -86,7 +85,6 @@
                             }
                         ],
                         "Next": "Lock Record"
-
                     },
                     "Lock Record": {
                         "Type": "Task",
@@ -283,8 +281,13 @@
                                 "Next": "Transcribe"
                             },
                             {
+                                "Condition": "{% $documentType = 'JSON' %}",
+                                "Comment": "JSON",
+                                "Next": "JSON"
+                            },
+                            {
                                 "Condition": "{% $documentType = 'PDF' %}",
-                                "Comment": "VIDEO",
+                                "Comment": "PDF",
                                 "Next": "Update Text Extraction Status"
                             },
                             {
@@ -314,6 +317,102 @@
                             }
                         ],
                         "Default": "Update Status - Extension not supported"
+                    },
+
+                    "JSON": {
+                        "Type": "Parallel",
+                        "Branches": [
+                            {
+                                "Comment": "JSON Text  Extraction",
+                                "StartAt": "JSON - Init",
+                                "States": {
+                                    "JSON - Init": {
+                                        "Type": "Pass",
+                                        "Assign": {
+                                            "keyPreKb": "{% $join([$prefixProcessing, $documentId, $documentId], '/') & '.txt' %}"
+                                        },
+                                        "Next": "JSON - Update Text Extraction Status - START"
+                                    },
+                                    "JSON - Update Text Extraction Status - START": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                                        "Arguments": {
+                                            "TableName": "${tableDocumentProcessingState}",
+                                            "Key": {
+                                                "DocumentId": {
+                                                    "S": "{% $documentId %}"
+                                                }
+                                            },
+                                            "UpdateExpression": "SET TextExtractionStatus = :newDocStatus",
+                                            "ExpressionAttributeValues": {
+                                                ":newDocStatus": {
+                                                    "S": "START"
+                                                }
+                                            }
+                                        },
+                                        "Next": "JSON - Read"
+                                    },
+                                    "JSON - Read": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::lambda:invoke",
+                                        "Arguments": {
+                                            "FunctionName": "${lambdaReadJson}",
+                                            "Payload": {
+                                                "bucket": "{% $bucket %}",
+                                                "keyIn": "{% $keyStaging %}",
+                                                "keyOut": "{% $keyPreKb %}"
+                                            }
+                                        },
+                                        "Retry": [
+                                            {
+                                                "ErrorEquals": [
+                                                    "Lambda.ServiceException",
+                                                    "Lambda.AWSLambdaException",
+                                                    "Lambda.SdkClientException",
+                                                    "Lambda.TooManyRequestsException"
+                                                ],
+                                                "IntervalSeconds": 1,
+                                                "MaxAttempts": 3,
+                                                "BackoffRate": 2
+                                            }
+                                        ],
+                                        "Assign": {
+                                            "metadata": "{% $states.result.Payload.body.metadata %}"
+                                        },
+                                        "Next": "JSON - Update Text Extraction Status - COMPLETED"
+                                    },
+                                    "JSON - Update Text Extraction Status - COMPLETED": {
+                                        "Type": "Task",
+                                        "Resource": "arn:aws:states:::dynamodb:updateItem",
+                                        "Arguments": {
+                                            "TableName": "${tableDocumentProcessingState}",
+                                            "Key": {
+                                                "DocumentId": {
+                                                    "S": "{% $documentId %}"
+                                                }
+                                            },
+                                            "UpdateExpression": "SET TextExtractionStatus = :newDocStatus, Metadata = :metadata",
+                                            "ExpressionAttributeValues": {
+                                                ":newDocStatus": {
+                                                    "S": "COMPLETED"
+                                                },
+                                                ":metadata": {
+                                                    "M": "{% $reduce($keys($metadata), function($acc, $k) { $merge([$acc, {$k: $type($lookup($metadata, $k))='number' ? {'N': $string($lookup($metadata, $k))} : {'S': $string($lookup($metadata, $k))}}]) }, {}) %}"
+                                                }
+                                            }
+                                        },
+
+                                        "End": true
+                                    }
+                                }
+                            }
+                        ],
+                        "Next": "Copy to KB",
+                        "Assign": {
+                            "keyPreKb": "{% $join([$prefixProcessing, $documentId, $documentId], '/') & '.txt' %}",
+                            "keyKb": "{% $join([$prefixDataSource, $documentId], '/') & '.txt' %}",
+                            "metadataExtension": ".txt"
+                        }
                     },
 
                     "Transcribe": {
@@ -532,8 +631,7 @@
                                 "key": "{% $key %}",
                                 "documentId": "{% $documentId %}",
                                 "extension": "{% $metadataExtension %}",
-                                "prefixDataSource" : "{% $prefixDataSource %}"
-
+                                "prefixDataSource": "{% $prefixDataSource %}"
                             }
                         },
                         "Retry": [

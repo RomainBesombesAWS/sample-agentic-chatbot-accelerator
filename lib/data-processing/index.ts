@@ -148,6 +148,7 @@ export class DataProcessing extends Construct {
                 lambdaReadTranscribe: steps.funcReadTranscribe.functionArn,
                 tableDocumentProcessingState: documentTable.tableArn,
                 lambdaCreateMetadataFile: steps.funcCreateMetadataFile.functionArn,
+                lambdaReadJson: steps.funcReadJson.functionArn,
             };
 
             const name = "processData";
@@ -206,6 +207,7 @@ export class DataProcessing extends Construct {
             documentTable.grantReadWriteData(stateMachine);
             steps.funcCreateMetadataFile.grantInvoke(stateMachine);
             steps.funcReadTranscribe.grantInvoke(stateMachine);
+            steps.funcReadJson.grantInvoke(stateMachine);
             stateMachine.addToRolePolicy(
                 new iam.PolicyStatement({
                     actions: [

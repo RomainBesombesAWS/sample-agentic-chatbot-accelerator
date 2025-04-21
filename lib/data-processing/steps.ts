@@ -38,10 +38,12 @@ interface SfnStepsProps {
  *
  * @property {lambda.Function} funcCreateMetadataFile - Lambda function to create metadata files
  * @property {lambda.Function} funcReadTranscribe - Lambda function read/parse the transcribe output to text
+ * @property {lambda.Function} funcReadJson - Lambda function read/parse formatted json
  */
 export class SfnSteps extends Construct {
     public readonly funcCreateMetadataFile: lambda.Function;
     public readonly funcReadTranscribe: lambda.Function;
+    public readonly funcReadJson: lambda.Function;
 
     constructor(scope: Construct, id: string, props: SfnStepsProps) {
         super(scope, id);
@@ -80,34 +82,37 @@ export class SfnSteps extends Construct {
         });
         props.dataBucket.grantReadWrite(this.funcReadTranscribe);
 
-        NagSuppressions.addResourceSuppressions(
-            this.funcCreateMetadataFile,
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-                {
-                    id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-            ],
-            true
-        );
+        this.funcReadJson = createLambda(this, {
+            name: `${prefix}-dataProcessing-readJson`,
+            asset: "json-read",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 256,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+        });
+        props.dataBucket.grantReadWrite(this.funcReadJson);
 
-        NagSuppressions.addResourceSuppressions(
-            this.funcReadTranscribe,
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-                {
-                    id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-            ],
-            true
+        [this.funcCreateMetadataFile, this.funcReadTranscribe, this.funcReadJson].forEach(
+            (func) => {
+                NagSuppressions.addResourceSuppressions(
+                    func,
+                    [
+                        {
+                            id: "AwsSolutions-IAM4",
+                            reason: "IAM role implicitly created by CDK.",
+                        },
+                        {
+                            id: "AwsSolutions-IAM5",
+                            reason: "IAM role implicitly created by CDK.",
+                        },
+                    ],
+                    true
+                );
+            }
         );
     }
 }
