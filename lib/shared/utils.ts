@@ -11,6 +11,8 @@ import * as cdk from "aws-cdk-lib";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as logs from "aws-cdk-lib/aws-logs";
+import * as ec2 from "aws-cdk-lib/aws-ec2";
+import * as iam from "aws-cdk-lib/aws-iam";
 
 import { Construct } from "constructs";
 import { Shared } from ".";
@@ -64,24 +66,35 @@ export function generatePrefix(construct: Construct, prefix: string): string {
  * Properties for configuring a Lambda function
  * @interface LambdaProps
  * @property {string} name - The name of the Lambda function
- * @property {string} asset - The path to the Lambda function code asset
+ * @property {string} [asset] - The path to the Lambda function code asset
  * @property {string} handler - The handler function name
  * @property {number} timeout - The function timeout in minutes
  * @property {number} memorySize - The function memory size in MB
- * @property {SfnStepsProps} constructProps - Shared construct properties
+ * @property {Shared} shared - Shared construct properties
  * @property {Record<string,string>} envs - Environment variables for the function
+ * @property {string} [dir] - Directory containing the Lambda function code
  * @property {boolean} [createQueue] - Whether to create a dead-letter SQS queue for the function
+ * @property {lambda.ILayerVersion[]} [layers] - Additional Lambda layers to add to the function
+ * @property {boolean} [image] - Whether the function uses a container image
+ * @property {ec2.Vpc} [vpc] - VPC to deploy the function into
+ * @property {ec2.SecurityGroup[]} [securityGroups] - Security groups to assign to the function
+ * @property {lambda.Code | lambda.DockerImageCode} [code] - Lambda function code
  */
 interface LambdaProps {
     readonly name: string;
-    readonly asset: string;
+    readonly asset?: string;
     readonly handler: string;
     readonly timeout: number;
     readonly memorySize: number;
     readonly shared: Shared;
     readonly envs: Record<string, string>;
-    readonly dir: string;
+    readonly dir?: string;
     readonly createQueue?: boolean;
+    readonly layers?: lambda.ILayerVersion[];
+    readonly image?: boolean;
+    readonly vpc?: ec2.Vpc;
+    readonly securityGroups?: ec2.SecurityGroup[];
+    readonly code?: lambda.Code | lambda.DockerImageCode;
 }
 
 export function createLambda(construct: Construct, props: LambdaProps) {
@@ -95,23 +108,87 @@ export function createLambda(construct: Construct, props: LambdaProps) {
         });
     }
 
-    const lambdaFunc = new lambda.Function(construct, props.name, {
+    if (props.image && props.layers) {
+        throw new Error("Layers are not supported for container image functions");
+    }
+
+    if (props.image && props.code && props.code instanceof lambda.Code) {
+        throw new Error(
+            "When image is true and code is provided, code must be lambda.DockerImageCode"
+        );
+    }
+
+    if (props.image && props.code && props.code instanceof lambda.Code) {
+        throw new Error(
+            "When image is false/undefined and code is provided, code must be lambda.Code"
+        );
+    }
+
+    if ((props.dir && props.asset && props.code) || (!(props.dir && props.asset) && !props.code)) {
+        throw new Error("Must provide either (dir and asset) or code, but not both");
+    }
+
+    const common = {
         functionName: props.name,
-        handler: props.handler,
-        code: props.shared.sharedCode.bundleWithLambdaAsset(
-            path.join(props.dir, `./functions/${props.asset}`)
-        ),
-        runtime: props.shared.pythonRuntime,
-        architecture: props.shared.lambdaArchitecture,
+
         timeout: cdk.Duration.minutes(props.timeout),
+        architecture: props.shared.lambdaArchitecture,
         memorySize: props.memorySize,
         logRetention: logs.RetentionDays.ONE_WEEK,
-        layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
         environment: props.envs,
         tracing: lambda.Tracing.ACTIVE,
         deadLetterQueue: dlq,
         deadLetterQueueEnabled: props.createQueue,
-    });
+        vpc: props.vpc,
+        securityGroups: props.securityGroups ? props.securityGroups : undefined,
+    };
+
+    const lambdaFunc = props.image
+        ? new lambda.DockerImageFunction(construct, props.name, {
+              code:
+                  (props.code as lambda.DockerImageCode) ||
+                  lambda.DockerImageCode.fromImageAsset(
+                      path.join(props.dir!, `./functions/${props.asset}`)
+                  ),
+              ...common,
+          })
+        : new lambda.Function(construct, props.name, {
+              handler: props.handler,
+              code:
+                  (props.code as lambda.Code) ||
+                  props.shared.sharedCode.bundleWithLambdaAsset(
+                      path.join(props.dir!, `./functions/${props.asset}`)
+                  ),
+              runtime: props.shared.pythonRuntime,
+
+              layers: [
+                  props.shared.powerToolsLayer,
+                  props.shared.boto3Layer,
+                  ...(props.layers || []),
+              ],
+              ...common,
+          });
+
+    if (props.vpc) {
+        if (props.vpc) {
+            lambdaFunc.addToRolePolicy(
+                new iam.PolicyStatement({
+                    actions: [
+                        "ec2:CreateNetworkInterface",
+                        "ec2:DeleteNetworkInterface",
+                        "ec2:DescribeNetworkInterfaces",
+                    ],
+                    resources: ["*"],
+                    conditions: {
+                        "ForAllValues:StringEquals": {
+                            "aws:ResourceTag/aws-cdk-vpc-endpoint": `VPC=${props.vpc.vpcId}`,
+                        },
+                    },
+                })
+            );
+        }
+    }
+
     if (dlq) {
         dlq.grantSendMessages(lambdaFunc);
     }
