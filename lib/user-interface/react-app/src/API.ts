@@ -411,6 +411,15 @@ export type CheckOnSyncInProgressQueryVariables = {
 export type CheckOnSyncInProgressQuery = {
   checkOnSyncInProgress?: boolean | null,
 };
+
+export type GetDataQueryVariables = {
+  s3Uri: string,
+};
+
+export type GetDataQuery = {
+  getData: string,
+};
+
 export type GetPredefinedQuestionsQueryVariables = {
 };
 
