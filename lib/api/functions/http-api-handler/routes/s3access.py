@@ -7,23 +7,33 @@ import os
 from typing import Optional
 
 import boto3
+from botocore.exceptions import ClientError
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from genai_core.api_helper.auth import fetch_user_id
 
+# ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
 router = Router()
 logger = Logger(service="graphQL-presignedUrlRoute")
+# -------------------------------------------------------------------- #
 
 s3_client = boto3.client("s3")
 
 EXPIRES_IN_SECONDS = os.environ.get("EXPIRES_IN_SECONDS", 600)
+# --------------------------- AWS CLIENTS ---------------------------- #
+s3_client = boto3.client("s3")
+# -------------------------------------------------------------------- #
 
 
 @router.resolver(field_name="getPresignedUrl")
 @tracer.capture_method
 @fetch_user_id(router)
-def get_presigned_url(user_id: str, s3Uri: str, pageNumber: Optional[int] = None):
+def get_presigned_url(
+    user_id: str,
+    s3Uri: str,
+    pageNumber: Optional[int] = None,
+):
     """Generate a presigned URL for accessing an S3 object.
 
     Args:
@@ -54,3 +64,32 @@ def get_presigned_url(user_id: str, s3Uri: str, pageNumber: Optional[int] = None
     )
     logger.info(f"The generated url will be valid for {EXPIRES_IN_SECONDS} seconds")
     return f"{url}#page={pageNumber}" if pageNumber else url
+
+
+@router.resolver(field_name="getData")
+@tracer.capture_method
+@fetch_user_id(router)
+def get_data(
+    user_id: str,
+    s3Uri: str,
+) -> dict:
+    """
+    Retrieves Data from S3 file
+
+    Args:
+        user_id (str): The ID of the user requesting the results
+        s3Uri (str): S3 URI in format s3://bucket-name/path/to/object
+
+    Returns:
+        File content as string
+    """
+    logger.info(f"Recovering data for user {user_id}")
+
+    try:
+        bucket, key = s3Uri[len("s3://") :].split("/", 1)
+        response = s3_client.get_object(Bucket=bucket, Key=key)
+        return response["Body"].read().decode("utf-8")
+
+    except ClientError as e:
+        logger.error(f"Error getting data: {str(e)}")
+        raise e
