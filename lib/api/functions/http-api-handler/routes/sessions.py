@@ -74,6 +74,7 @@ def get_session(user_id: str, id: str):
         "configuration": {
             "id": session.get("ConfigurationName"),
             "value": session.get("ConfigurationValue"),
+            "agentMode": session.get("ConfigurationAgentMode", False),
         },
     }
 
