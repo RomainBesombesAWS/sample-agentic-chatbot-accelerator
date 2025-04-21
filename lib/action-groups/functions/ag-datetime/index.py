@@ -14,13 +14,26 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 # ------------------------- Lambda Powertools ------------------------ #
-logger = Logger(service="Logos-actionGroups")
-tracer = Tracer(service="Logos-actionGroups")
+logger = Logger(service="Logos-actionGroups-dateTime")
+tracer = Tracer(service="Logos-actionGroups-dateTime")
 # -------------------------------------------------------------------- #
 
 # ------------------------- Environment Variables -------------------- #
-DEFAULT_TIME_ZONE = os.environ["DEFAULT_TIME_ZONE"]
+DEFAULT_TIME_ZONE = os.environ.get("DEFAULT_TIME_ZONE", "UTC")
 # -------------------------------------------------------------------- #
+
+
+@tracer.capture_method
+def extract_parameter(parameters, name, param_type="string", default=None):
+    """Extract a parameter value with validation."""
+    matches = [p for p in parameters if p["name"] == name and p["type"] == param_type]
+    if not default and not matches:
+        raise ValueError(f"Expected {name} parameter of type {param_type}")
+    if default and not matches:
+        return default
+    if matches and len(matches) > 1:
+        raise ValueError(f"Expected exactly one {name} parameter of type {param_type}")
+    return matches[0]["value"].strip()
 
 
 @logger.inject_lambda_context(log_event=True)
@@ -38,21 +51,13 @@ def handler(event, context: LambdaContext):
     response_text = ""
 
     if function == "getCurrentTime":
-        parameters_dict = {}
-        parameters_dict_count = {}
-        for p in parameters:
-            # p_type = p.get('type',None)
-            p_name = p.get("name", None)
-            p_value = p.get("value", "")
-            parameters_dict[p_name] = p_value
-            parameters_dict_count[p_name] = parameters_dict_count.get(p_name, 0) + 1
-            if parameters_dict_count[p_name] > 1:
-                raise ValueError(
-                    f"Found {parameters_dict_count[p_name]} parameter inputs for {p_name}. Should be max 1!"
-                )
+        dt_format = extract_parameter(
+            parameters, "format", default="%Y-%m-%d %H:%M:%S.%f"
+        )
+        dt_timezone = extract_parameter(
+            parameters, "timezone", default=DEFAULT_TIME_ZONE
+        )
 
-        dt_format = parameters_dict.get("format", "%Y-%m-%d %H:%M:%S.%f")
-        dt_timezone = parameters_dict.get("timezone", "UTC")
         # Get the current datetime
         now_tz = datetime.now(tz=tz.gettz(dt_timezone))
 
@@ -60,10 +65,10 @@ def handler(event, context: LambdaContext):
         now_tz_str = now_tz.strftime(dt_format)
 
         # create return body
-        response_text = f"Current date-time is {now_tz_str} in time zone {dt_timezone}, formated as {dt_format}"
+        response_text = f"Current date-time is {now_tz_str} in time zone {dt_timezone}, formatted as {dt_format}"
         logger.debug(f"response text : {response_text}")
     else:
-        raise ValueError(f"Unknown funtion {function}")
+        raise ValueError(f"Unknown function {function}")
 
     if response_text:
         response_body = {"TEXT": {"body": response_text}}
