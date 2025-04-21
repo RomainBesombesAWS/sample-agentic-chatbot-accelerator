@@ -296,6 +296,7 @@ def handle_run(record: InputModel) -> None:
             client=BEDROCK_AGENT_RUNTIME_CLIENT,
             logger=logger,
             config=config,
+            userId=record.userId,
         )
     else:
         raise LogosException("Invalid configuration mode")

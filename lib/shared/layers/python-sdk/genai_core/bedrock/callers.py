@@ -142,7 +142,9 @@ class AgentBaseCaller(BaseCaller):
         client: BaseClient,
         config: AgentInferenceConfiguration,
         logger: Union[StdLogger, Logger],
+        userId: str,
     ):
+        self._user_id = userId
         self._client = client
         self._check_client()
 
@@ -198,6 +200,10 @@ class AgentBaseCaller(BaseCaller):
                 "knowledgeBaseConfigurations": [
                     x.model_dump(mode="json", exclude_none=True)
                     for x in self._config.knowledgeBaseConfigurations
+                ],
+                "sessionAttributes": {"userId": self._user_id},
+            },
+        }
 
         # Add streamingConfigurations only if it exists
         if (
