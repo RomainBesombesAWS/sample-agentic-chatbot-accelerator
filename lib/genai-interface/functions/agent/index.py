@@ -336,6 +336,7 @@ def handle_run(record: InputModel) -> None:
         bedrock_session_id=caller.session_id,
         configuration_name=record.data.inferenceConfigName,
         inference_config_as_str=record.data.inferenceConfig,
+        configuration_agent_mode=record.data.mode == EChatbotMode.AGENT,
     )
     assistant_response = ChatbotMessage.init_from_string(
         messageId=record.data.messageId, message=generated_answer, role=ERole.ASSISTANT
