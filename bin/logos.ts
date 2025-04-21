@@ -13,7 +13,8 @@ import { getConfig } from "./config";
 const app = new cdk.App();
 const config = getConfig();
 
-const stack = new LogosStack(app, "LogosStack", {
+const stackName = "LogosStack";
+const stack = new LogosStack(app, stackName, {
     config: config,
 });
 cdk.Tags.of(stack).add("Stack", "Logos");
