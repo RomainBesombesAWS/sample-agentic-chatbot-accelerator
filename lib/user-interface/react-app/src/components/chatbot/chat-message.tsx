@@ -6,7 +6,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 */
 import { generateClient } from "aws-amplify/api";
 
-import { useState } from "react";
+import { useState, SetStateAction, Dispatch } from "react";
 import { ChatBotHistoryItem, ChatBotMessageType, Reference } from "./types";
 
 import ChatBubble from "@cloudscape-design/chat-components/chat-bubble";
@@ -16,10 +16,13 @@ import { Button, ExpandableSection, Modal, SpaceBetween } from "@cloudscape-desi
 import { getPresignedUrl as getPresignedUrlQuery } from "../../graphql/queries";
 import { useTranslation } from "react-i18next";
 import MessageToolbox from "./chat-message-toolbox";
+import MarkdownContent from "./side-view/markdown-content";
+import ViewReference from "./side-view/reference";
 
 export interface ChatMessageProps {
     message: ChatBotHistoryItem;
     sessionId: string;
+    setAnnex: Dispatch<SetStateAction<React.ReactElement | null>>;
 }
 
 export default function ChatMessage(props: ChatMessageProps) {
@@ -50,27 +53,6 @@ export default function ChatMessage(props: ChatMessageProps) {
         }
     }
 
-    const renderContent = (content: string) => {
-        // Split content by new lines
-        return content.split("\n").map((line, index) => {
-            // Replace <sup> tags with actual React elements
-            const parts = line.split(/(<sup>.*?<\/sup>)/g);
-
-            return (
-                <p key={index}>
-                    {parts.map((part: string, partIndex: number) => {
-                        if (part.startsWith("<sup>")) {
-                            // Extract the content between <sup> tags
-                            const supContent = part.replace(/<\/?sup>/g, "");
-                            return <sup key={partIndex}>{supContent}</sup>;
-                        }
-                        return part;
-                    })}
-                </p>
-            );
-        });
-    };
-
     return (
         <div>
             {props.message?.type === ChatBotMessageType.AI && (
@@ -86,7 +68,11 @@ export default function ChatMessage(props: ChatMessageProps) {
                         />
                     }
                 >
-                    {content.length > 0 ? renderContent(content) : "Generating an answer..."}{" "}
+                    {content && content.length > 0 ? (
+                        <MarkdownContent content={content} setAnnex={props.setAnnex} />
+                    ) : (
+                        "Generating an answer..."
+                    )}{" "}
                     {props.message.complete && (
                         <MessageToolbox message={props.message} sessionId={props.sessionId} />
                     )}
@@ -166,6 +152,23 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                                 title: reference.documentTitle,
                                                             })
                                                         }
+                                                    ></Button>
+                                                    <Button
+                                                        onClick={() => {
+                                                            if (!props.setAnnex) return;
+                                                            props.setAnnex(
+                                                                <ViewReference
+                                                                    content={reference.content}
+                                                                    title={reference.documentTitle}
+                                                                    onClose={() => {
+                                                                        if (!props.setAnnex) return;
+                                                                        props.setAnnex(null);
+                                                                        console.log("clear annex");
+                                                                    }}
+                                                                />
+                                                            );
+                                                        }}
+                                                        variant="link"
                                                     >
                                                         {t("CHATBOT.PLAYGROUND.VIEW_CHUNK_MSG")}
                                                     </Button>

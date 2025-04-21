@@ -45,6 +45,8 @@ export default function Chat(props: { sessionId?: string }) {
     const [messageHistory, setMessageHistory] = useState<ChatBotHistoryItem[]>([]);
     const { t } = useTranslation("LOGOS");
 
+    const [annex, setAnnex] = useState<React.ReactElement | null>(null);
+
     useEffect(() => {
         if (!appContext) return;
 
@@ -127,42 +129,62 @@ export default function Chat(props: { sessionId?: string }) {
     };
 
     return (
-        <div className={styles.chat_container}>
-            {initError && (
-                <Alert
-                    statusIconAriaLabel="Error"
-                    type="error"
-                    header="Unable to initialize the chatbot"
-                >
-                    {initError}
-                </Alert>
-            )}
-            <SpaceBetween direction="vertical" size="m">
-                {messageHistory.map((message, idx) => (
-                    <ChatMessage key={idx} message={message} sessionId={session.id} />
-                ))}
-            </SpaceBetween>
-            <div className={styles.welcome_text}>
-                {messageHistory.length == 0 && !session?.loading && <center>{CHATBOT_NAME}</center>}
-                {session?.loading && (
-                    <StatusIndicator type="loading">
-                        {t("CHATBOT.PLAYGROUND.LOADING_MSG")}
-                    </StatusIndicator>
-                )}
+        <div
+            style={{
+                display: "grid",
+                gridTemplateColumns: annex ? "1fr 2fr" : "1fr",
+                width: "100%",
+                height: "100%", // Adjust as needed
+            }}
+        >
+            <div className={styles.chat_meta_container}>
+                <div className={styles.chat_container}>
+                    {initError && (
+                        <Alert
+                            statusIconAriaLabel="Error"
+                            type="error"
+                            header="Unable to initialize the chatbot"
+                        >
+                            {initError}
+                        </Alert>
+                    )}
+                    <SpaceBetween direction="vertical" size="m">
+                        {messageHistory.map((message, idx) => (
+                            <ChatMessage
+                                key={idx}
+                                message={message}
+                                sessionId={session.id}
+                                setAnnex={setAnnex}
+                            />
+                        ))}
+                    </SpaceBetween>
+                    <div className={styles.welcome_text}>
+                        {messageHistory.length == 0 && !session?.loading && (
+                            <center>{CHATBOT_NAME}</center>
+                        )}
+                        {session?.loading && (
+                            <StatusIndicator type="loading">
+                                {t("CHATBOT.PLAYGROUND.LOADING_MSG")}
+                            </StatusIndicator>
+                        )}
+                    </div>
+
+                    <div className={styles.input_container}>
+                        <ChatInputPanel
+                            session={session}
+                            running={running}
+                            setRunning={setRunning}
+                            messageHistory={messageHistory}
+                            setMessageHistory={(history) => setMessageHistory(history)}
+                            setInitErrorMessage={(error) => setInitError(error)}
+                            configuration={configuration}
+                            setConfiguration={setConfiguration}
+                            handleNewChat={handleNewChat}
+                        />
+                    </div>
+                </div>
             </div>
-            <div className={styles.input_container}>
-                <ChatInputPanel
-                    session={session}
-                    running={running}
-                    setRunning={setRunning}
-                    messageHistory={messageHistory}
-                    setMessageHistory={(history) => setMessageHistory(history)}
-                    setInitErrorMessage={(error) => setInitError(error)}
-                    configuration={configuration}
-                    setConfiguration={setConfiguration}
-                    handleNewChat={handleNewChat}
-                />
-            </div>
+            {annex}{" "}
         </div>
     );
 }

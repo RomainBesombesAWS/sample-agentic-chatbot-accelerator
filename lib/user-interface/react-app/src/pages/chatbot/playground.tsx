@@ -25,6 +25,7 @@ export default function Playground() {
                 </HelpPanel>
             }
             toolsWidth={300}
+            maxContentWidth={10000}
             content={<Chat sessionId={sessionId} />}
         />
     );
