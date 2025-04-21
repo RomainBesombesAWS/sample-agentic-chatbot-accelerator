@@ -29,3 +29,10 @@ bin/config.json
 
 # Documentation artifacts
 site/
+
+# Notebooks data
+notebooks/data/*
+!notebooks/data.zip
+
+# tmp - temporary data
+tmp*
