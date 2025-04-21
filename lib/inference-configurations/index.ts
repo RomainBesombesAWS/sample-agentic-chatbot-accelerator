@@ -5,6 +5,7 @@
 // -------------------------------------------------------------------------
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import { Construct } from "constructs";
 import { generatePrefix } from "../shared/utils";
 import { SystemConfig } from "../shared/types";
