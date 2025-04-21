@@ -34,6 +34,7 @@ The following read operations are available through the GraphQL API:
 - `listSessions`: Retrieves all conversation threads associated with a specific user from the DynamoDB sessions table. Each session represents a distinct conversation context.
 - `getSession`: Fetches detailed information for a single conversation session by its unique identifier.
 - `getPresignedUrl`: Generates temporary authenticated access URLs for S3 objects. Parameters include: S3 URI of the object (required), and the page number for paginated content (optional). The presigned URLs expire after 10 minutes and are regenerated on-demand when users access source links.
+- `getData` Get data from file on S3.
 - `listConfigurations`: Returns both user-specific custom configurations and globally shared configurations available across all users.
 - `listKnowledgeBases`: Retrieves all Knowledge Bases associated with the Logos stack
 - `listDataSources`: Retrieves all S3 Data Sources connected to a specified Knowledge Base
@@ -43,7 +44,7 @@ The following read operations are available through the GraphQL API:
 - `checkOnProcessCompleted`: Verifies if the data processing pipeline has finished
 - `checkOnDocumentsRemoved`: Confirms whether requested documents were successfully deleted
 - `checkOnSyncInProgress`: Verifies if a Knowledge Base synchronization operation is currently running
-
+- `getResultsAthena` Get Amazon Athena query results (paginated).
 
 **Authentication Note**: All API operations require valid Amazon Cognito authentication tokens. Unauthenticated requests will be rejected.
 
@@ -61,6 +62,7 @@ The following write operations are available through the GraphQL API:
 - `publishFeedback`: Submits feedback for a specific message within a session. The target message must exist in the DynamoDB sessions table
 - `deleteDocument`: Removes a specified document from a Knowledge Base
 
+- `getPredefinedQuestions`: Get a list of predefined questions.
 
 ### Subscriptions
 
@@ -108,6 +110,7 @@ The workflow architecture is shown in [Figure 2](#fig-pipeline). The high-level 
       - Handles different file types through specialized workflows:
         - **Native formats**: Direct transfer to destination (PDFs, Word documents, CSV, TXT, HTML, markdown)
         - **Multimedia files**: Processing through Amazon Transcribe 
+        - **Formatted JSON files**: Processing JSON in the following format: ```{"text": "...", "metadata": {...}}```
         - **Unsupported formats**: Graceful exit with appropriate status indicators
       - At the end of processing, the output is copied to the  _dataSourcePrefix_, metadata is added in subsequent steps.
 
