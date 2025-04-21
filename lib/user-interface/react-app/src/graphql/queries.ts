@@ -157,3 +157,10 @@ export const checkOnSyncInProgress = /* GraphQL */ `query CheckOnSyncInProgress(
   APITypes.CheckOnSyncInProgressQueryVariables,
   APITypes.CheckOnSyncInProgressQuery
 >;
+export const getPredefinedQuestions = /* GraphQL */ `query GetPredefinedQuestions {
+  getPredefinedQuestions
+}
+` as GeneratedQuery<
+  APITypes.GetPredefinedQuestionsQueryVariables,
+  APITypes.GetPredefinedQuestionsQuery
+>;

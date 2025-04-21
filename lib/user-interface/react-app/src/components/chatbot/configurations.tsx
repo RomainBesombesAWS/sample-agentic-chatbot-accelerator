@@ -107,6 +107,7 @@ export default function Configurations(props: ConfigurationsProps) {
             setConfigurations(result.data!.listConfigurations);
         } catch (error) {
             console.log(Utils.getErrorMessage(error));
+            setGlobalError(Utils.getErrorMessage(error));
         }
     }, [appContext]);
 

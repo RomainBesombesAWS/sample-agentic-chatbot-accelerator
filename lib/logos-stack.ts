@@ -10,13 +10,13 @@ import { ChatbotApi } from "./api";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import { UserInterface } from "./user-interface";
-import { generatePrefix } from "./shared/utils";
 import { DataProcessing } from "./data-processing";
 import { VectorKnowledgeBase } from "./knowledge-base";
 import { Guardrail } from "./guardrail";
 import { ActionGroups } from "./action-groups";
 import { Agent } from "./agent";
 import { InferenceConfiguration } from "./inference-configurations";
+import { PredefinedQuestions } from "./predefined-questions";
 
 export interface LogosProps extends cdk.StackProps {
     readonly config: SystemConfig;
@@ -126,6 +126,10 @@ export class LogosStack extends cdk.Stack {
             guardrails: guardrails,
         }).table;
 
+        const predefinedQuestionsTable = new PredefinedQuestions(this, "PredefinedQuestionsTable", {
+            config: props.config,
+        }).table;
+
         const auth = new Authentication(this, "Authentication", props.config);
 
         const api = new ChatbotApi(this, "ChatbotApi", {
@@ -138,6 +142,7 @@ export class LogosStack extends cdk.Stack {
             kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
             vectorCollection: VectorKnowledgeBase.getOssVectorStore(),
             kbRole: VectorKnowledgeBase.getKbRole(),
+            predefinedQuestionsTable: predefinedQuestionsTable,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {

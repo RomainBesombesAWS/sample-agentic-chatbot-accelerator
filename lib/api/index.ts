@@ -36,6 +36,7 @@ export interface ChatbotApiProps {
     readonly kbInventoryTable: dynamodb.Table;
     readonly vectorCollection: VectorCollection;
     readonly kbRole: iam.IRole;
+    readonly predefinedQuestionsTable: dynamodb.Table;
 }
 
 /**

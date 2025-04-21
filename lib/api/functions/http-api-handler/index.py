@@ -11,10 +11,11 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import AppSyncResolver
 from aws_lambda_powertools.logging import correlation_paths
 from routes.configs import router as configs_router
-from routes.presigned_url import router as presigned_url_router
 from routes.sessions import router as sessions_router
 from routes.feedback import router as feedback_router
 from routes.knowledge_bases import router as kb_router
+from routes.s3access import router as s3access_router
+from routes.questions import router as questions_router
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -28,10 +29,11 @@ logger = Logger(service="graphQL-staticAPI")
 # ---------------- API Routes ---------------- #
 app = AppSyncResolver()
 app.include_router(sessions_router)
-app.include_router(presigned_url_router)
+app.include_router(s3access_router)
 app.include_router(configs_router)
 app.include_router(feedback_router)
 app.include_router(kb_router)
+app.include_router(questions_router)
 # -------------------------------------------- #
 
 

@@ -91,6 +91,12 @@ export function getConfig(): SystemConfig {
         transcribeDefaultParameters: {
             languageCode: "en-US",
         },
+
+        predefinedQuestions: [
+            "What are your capabilities ?",
+            "What databases do you have access to?",
+            "What is the time in Paris ?",
+        ],
     };
 }
 

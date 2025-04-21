@@ -411,6 +411,12 @@ export type CheckOnSyncInProgressQueryVariables = {
 export type CheckOnSyncInProgressQuery = {
   checkOnSyncInProgress?: boolean | null,
 };
+export type GetPredefinedQuestionsQueryVariables = {
+};
+
+export type GetPredefinedQuestionsQuery = {
+  getPredefinedQuestions?: Array< string > | null,
+};
 
 export type ReceiveMessagesSubscriptionVariables = {
   sessionId?: string | null,

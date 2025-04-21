@@ -36,6 +36,8 @@ import {
 import { updateMessageHistoryRef } from "./utils";
 
 import SpeechToText from "./speech-to-text";
+import PredefinedQuestions from "./predefined-questions";
+
 /**
  * Interface representing the props for the ChatInputPanel component
  *
@@ -261,11 +263,11 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     };
 
     /* Responsible for sending a message in the chat application */
-    const handleSendMessage = async (): Promise<void> => {
+    const handleSendMessage = async (value: string): Promise<void> => {
         if (props.running) return;
         if (readyState !== ReadyState.OPEN) return;
         ChatScrollState.userHasScrolled = false;
-        const value = state.value.trim();
+
         const message_id = generateMessageId(messageHistoryRef.current.length);
 
         const request: ChatBotRunRequest = {
@@ -465,7 +467,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 spellcheck={true}
                 maxRows={6}
                 minRows={1}
-                onAction={handleSendMessage}
+                onAction={() => handleSendMessage(state.value.trim())}
                 value={state.value}
                 actionButtonIconName="send"
                 placeholder={"Ask a question"}
@@ -494,6 +496,9 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                         props.configuration && ingestionStatus === IngestionJobStatus.InProgress
                     ) && (
                         <>
+                            {props.running === false && props.configuration != null && (
+                                <PredefinedQuestions handleSendMessage={handleSendMessage} />
+                            )}
                             <SpeechToText callback={stt} />
                             <SpaceBetween direction="vertical" size="s" alignItems="start">
                                 <Button onClick={props.handleNewChat} iconName={"refresh"}>
