@@ -5,7 +5,6 @@ This is AWS Content subject to the terms of the Customer Agreement
 
 */
 import { StorageHelper } from "../../../common/helpers/storage-helper";
-import { Button } from "@cloudscape-design/components";
 import { Mode } from "@cloudscape-design/global-styles";
 
 import { SetStateAction, Dispatch } from "react";
