@@ -36,6 +36,7 @@ export class DataPrivateBucket extends Construct {
         )
             ? cdk.RemovalPolicy.RETAIN
             : cdk.RemovalPolicy.DESTROY;
+        const autoDeleteObjects = removalCondition === cdk.RemovalPolicy.DESTROY;
 
         const stack = cdk.Stack.of(scope);
         const loggingBucket = new s3.Bucket(scope, "logsDataPrivate", {
@@ -44,6 +45,7 @@ export class DataPrivateBucket extends Construct {
             enforceSSL: true,
             versioned: true,
             removalPolicy: removalCondition,
+            autoDeleteObjects: autoDeleteObjects,
         });
 
         this.dataPrivateBucket = new s3.Bucket(scope, "dataPrivateBucket", {
@@ -54,6 +56,7 @@ export class DataPrivateBucket extends Construct {
             enforceSSL: true,
             serverAccessLogsBucket: loggingBucket,
             serverAccessLogsPrefix: `/aws/${prefix}/data-private-bucket/logs`,
+            autoDeleteObjects: autoDeleteObjects,
         });
 
         this.dataPrivateBucketAccessRole = new iam.Role(scope, "dataPrivateBucketAccessRole", {

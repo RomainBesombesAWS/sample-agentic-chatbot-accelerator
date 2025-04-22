@@ -49,14 +49,14 @@ class OutputModel(BaseModel):
 @event_parser(model=InputModel)
 @tracer.capture_lambda_handler
 def handler(event: InputModel, _):
-    """Lambda function that extracts transcript from Amazon Transcribe output json.
+    """Lambda function that extracts text and metadata from json.
 
     Args:
-        event (InputModel): Event containing bucket, key and execution ID
+        event (InputModel): Event containing bucket, keyIn and keyOut
         _ : Unused context parameter
 
     Returns:
-        OutputModel
+        dict: Dictionary containing statusCode and OutputModel body with metadata
     """
     logger.info(f"Bucket that contains the document: {event.bucket}")
     logger.info(f"Document key in: {event.keyIn}")
