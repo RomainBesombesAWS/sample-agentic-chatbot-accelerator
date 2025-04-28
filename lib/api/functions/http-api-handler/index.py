@@ -16,6 +16,7 @@ from routes.feedback import router as feedback_router
 from routes.knowledge_bases import router as kb_router
 from routes.s3access import router as s3access_router
 from routes.questions import router as questions_router
+from routes.metadata import router as metadata_router
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -34,6 +35,7 @@ app.include_router(configs_router)
 app.include_router(feedback_router)
 app.include_router(kb_router)
 app.include_router(questions_router)
+app.include_router(metadata_router)
 # -------------------------------------------- #
 
 

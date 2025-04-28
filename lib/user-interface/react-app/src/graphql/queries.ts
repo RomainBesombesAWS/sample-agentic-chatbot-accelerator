@@ -176,3 +176,10 @@ export const getPredefinedQuestions = /* GraphQL */ `query GetPredefinedQuestion
   APITypes.GetPredefinedQuestionsQueryVariables,
   APITypes.GetPredefinedQuestionsQuery
 >;
+export const getDocumentMetadata = /* GraphQL */ `query GetDocumentMetadata($documentId: String!) {
+  getDocumentMetadata(documentId: $documentId)
+}
+` as GeneratedQuery<
+  APITypes.GetDocumentMetadataQueryVariables,
+  APITypes.GetDocumentMetadataQuery
+>;

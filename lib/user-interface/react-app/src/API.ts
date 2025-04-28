@@ -252,6 +252,15 @@ export type SyncKnowledgeBaseMutation = {
   } | null,
 };
 
+export type UpdateMetadataMutationVariables = {
+  documentId: string,
+  metadata: string,
+};
+
+export type UpdateMetadataMutation = {
+  updateMetadata?: boolean | null,
+};
+
 export type ListSessionsQueryVariables = {
 };
 
@@ -427,6 +436,14 @@ export type GetPredefinedQuestionsQueryVariables = {
 
 export type GetPredefinedQuestionsQuery = {
   getPredefinedQuestions?: Array< string > | null,
+};
+
+export type GetDocumentMetadataQueryVariables = {
+  documentId: string,
+};
+
+export type GetDocumentMetadataQuery = {
+  getDocumentMetadata: string,
 };
 
 export type ReceiveMessagesSubscriptionVariables = {

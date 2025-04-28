@@ -4,24 +4,24 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 //
 // -----------------------------------------------------------------------
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCollection } from "@cloudscape-design/collection-hooks";
 import {
-    Select,
-    Container,
-    FormField,
-    Table,
+    Box,
     Button,
     CollectionPreferences,
-    Pagination,
-    Header,
-    SpaceBetween,
-    Box,
-    TextFilter,
+    Container,
     FileUpload,
+    FormField,
+    Header,
     Modal,
+    Pagination,
     ProgressBar,
+    Select,
+    SpaceBetween,
+    Table,
+    TextFilter,
 } from "@cloudscape-design/components";
-import { useCollection } from "@cloudscape-design/collection-hooks";
+import { useCallback, useContext, useEffect, useState } from "react";
 
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
@@ -30,17 +30,17 @@ import { generateClient } from "aws-amplify/api";
 import { uploadData } from "aws-amplify/storage";
 
 import { KnowledgeBase, S3DataSource, S3Document } from "../../API";
+import { deleteDocument as deleteDocumentMut } from "../../graphql/mutations";
 import {
-    listKnowledgeBases as listKnowledgeBasesQuery,
+    checkOnDocumentsRemoved as checkOnDocumentsRemovedQuery,
+    checkOnProcessCompleted as checkOnProcessCompletedQuery,
+    checkOnProcessStarted as checkOnProcessStartedQuery,
+    getInputPrefix as getInputPrefixQuery,
+    getPresignedUrl as getPresignedUrlQuery,
     listDataSources as listDataSourcesQuery,
     listDocuments as listDocumentsQuery,
-    getPresignedUrl as getPresignedUrlQuery,
-    getInputPrefix as getInputPrefixQuery,
-    checkOnProcessStarted as checkOnProcessStartedQuery,
-    checkOnProcessCompleted as checkOnProcessCompletedQuery,
-    checkOnDocumentsRemoved as checkOnDocumentsRemovedQuery,
+    listKnowledgeBases as listKnowledgeBasesQuery,
 } from "../../graphql/queries";
-import { deleteDocument as deleteDocumentMut } from "../../graphql/mutations";
 
 import styles from "../../styles/admin.module.scss";
 
@@ -198,7 +198,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
 
     const pollForProcessStarted = async (
         prefix: string,
-        selectedFiles: File[]
+        selectedFiles: File[],
     ): Promise<boolean> => {
         const POLLING_INTERVAL = 3000;
         const TIMEOUT = 5 * 60 * 1000;
@@ -230,7 +230,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
     };
     const pollForProcessCompleted = async (
         prefix: string,
-        selectedFiles: File[]
+        selectedFiles: File[],
     ): Promise<boolean> => {
         const POLLING_INTERVAL = 10000;
         const TIMEOUT = 30 * 60 * 1000;
@@ -438,8 +438,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     apiClient.graphql({
                         query: deleteDocumentMut,
                         variables: { uri: s.uri },
-                    })
-                )
+                    }),
+                ),
             );
         } catch (error) {
             console.error("Error deleting documents:", error);

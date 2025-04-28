@@ -4,6 +4,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 */
 
+import { VectorCollection } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearchserverless";
 import * as cdk from "aws-cdk-lib";
 import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as cognito from "aws-cdk-lib/aws-cognito";
@@ -11,14 +12,13 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
-import * as s3 from "aws-cdk-lib/aws-s3";
 import * as oss from "aws-cdk-lib/aws-opensearchserverless";
-import { VectorCollection } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearchserverless";
+import * as s3 from "aws-cdk-lib/aws-s3";
+import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 import { readFileSync } from "fs";
 import { parse } from "graphql";
 import * as path from "path";
-import { NagSuppressions } from "cdk-nag";
 
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
@@ -61,7 +61,7 @@ export class HttpApiBackend extends Construct {
         const lambdaResolver = new lambda.Function(this, "HttpApiHandler", {
             functionName: `${prefix}-httpApiHandler`,
             code: props.shared.sharedCode.bundleWithLambdaAsset(
-                path.join(__dirname, "./functions/http-api-handler")
+                path.join(__dirname, "./functions/http-api-handler"),
             ),
             handler: "index.handler",
             architecture: props.shared.lambdaArchitecture,
@@ -94,20 +94,20 @@ export class HttpApiBackend extends Construct {
                 effect: iam.Effect.ALLOW,
                 principals: [new iam.ArnPrincipal(lambdaResolver.role!.roleArn)],
                 actions: ["sts:TagSession", "sts:AssumeRole"],
-            })
+            }),
         );
 
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({
                 actions: ["aoss:APIAccessAll"],
                 resources: [props.vectorCollection.collectionArn],
-            })
+            }),
         );
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({
                 actions: ["iam:PassRole"],
                 resources: [props.kbRole.roleArn],
-            })
+            }),
         );
 
         lambdaResolver.addToRolePolicy(
@@ -158,7 +158,7 @@ export class HttpApiBackend extends Construct {
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
         props.predefinedQuestionsTable.grantReadData(lambdaResolver);
-        props.documentTable.grantReadData(lambdaResolver);
+        props.documentTable.grantReadWriteData(lambdaResolver);
         props.kbInventoryTable.grantReadWriteData(lambdaResolver);
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({
@@ -179,14 +179,14 @@ export class HttpApiBackend extends Construct {
                 resources: [
                     `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`,
                 ],
-            })
+            }),
         );
 
         const schema = parse(readFileSync("lib/api/schema/schema.graphql", "utf8"));
 
         const functionDataSource = props.api.addLambdaDataSource(
             "proxyResolverFunction",
-            lambdaResolver
+            lambdaResolver,
         );
 
         function addResolvers(operationType: string) {
@@ -224,7 +224,7 @@ export class HttpApiBackend extends Construct {
                     reason: "IAM role implicitly created by CDK.",
                 },
             ],
-            true
+            true,
         );
         NagSuppressions.addResourceSuppressions(
             lambdaResolver,
@@ -238,7 +238,7 @@ export class HttpApiBackend extends Construct {
                     reason: "IAM role implicitly created by CDK.",
                 },
             ],
-            true
+            true,
         );
     }
 }

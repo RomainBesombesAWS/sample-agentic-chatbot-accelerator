@@ -104,6 +104,8 @@ type Mutation {
     createDataSource(kbId: String!, dsName: String!, props: String!): AdminOpsResult @aws_cognito_user_pools
     deleteDataSource(kbId: String!, dataSourceId: String!): AdminOpsResult @aws_cognito_user_pools
     syncKnowledgeBase(kbId: String!): AdminOpsResult @aws_cognito_user_pools
+    # Metadata
+    updateMetadata(documentId: String!, metadata: String!): Boolean @aws_cognito_user_pools
 }
 
 type Subscription {
@@ -131,6 +133,8 @@ type Query {
     getData(s3Uri: String!, privateDataRole: Boolean): String! @aws_cognito_user_pools
     # predefined questions
     getPredefinedQuestions: [String!] @aws_cognito_user_pools
+    # Metadata
+    getDocumentMetadata(documentId: String!): String! @aws_cognito_user_pools
 }
 
 schema {
