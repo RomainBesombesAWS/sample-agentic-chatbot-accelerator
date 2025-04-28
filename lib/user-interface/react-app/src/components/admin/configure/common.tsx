@@ -3,28 +3,28 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import {
     Box,
     Button,
+    CodeEditor,
     Container,
+    CopyToClipboard,
     FileUpload,
     FileUploadProps,
-    Modal,
-    SpaceBetween,
-    CodeEditor,
-    CopyToClipboard,
     Flashbar,
     Input,
+    Modal,
+    SpaceBetween,
 } from "@cloudscape-design/components";
 import { CodeEditorProps } from "@cloudscape-design/components/code-editor";
 import { Mode } from "@cloudscape-design/global-styles";
 
 import { BaseConfig, ConfigType, OperationStatus } from "./types";
 
-import { AdminOpsResult, ResponseStatus } from "../../../API";
 import { useTranslation } from "react-i18next";
+import { AdminOpsResult, ResponseStatus } from "../../../API";
 
 import { StorageHelper } from "../../../common/helpers/storage-helper";
 import { aceLoader } from "./ace";
@@ -59,10 +59,11 @@ interface ConfigurationCommonManagerProps<T extends BaseConfig> {
     configType: ConfigType;
     onSave: (config: T) => Promise<AdminOpsResult>;
     additionalControls?: React.ReactNode;
+    nameRequired?: boolean;
 }
 
 export function ConfigurationCommonManager<T extends BaseConfig>(
-    props: ConfigurationCommonManagerProps<T>
+    props: ConfigurationCommonManagerProps<T>,
 ) {
     const [file, setFile] = useState<File | null>(null);
     const [error, setError] = useState("");
@@ -180,13 +181,13 @@ export function ConfigurationCommonManager<T extends BaseConfig>(
                 case ResponseStatus.SERVICE_ERROR:
                     setStatus("failed");
                     setError(
-                        "A service error occurred. Please contact support if the issue persists."
+                        "A service error occurred. Please contact support if the issue persists.",
                     );
                     break;
                 default:
                     setStatus("failed");
                     setError(
-                        "An unexpected error occurred. Please try again or contact support if the issue persists."
+                        "An unexpected error occurred. Please try again or contact support if the issue persists.",
                     );
             }
 
@@ -241,8 +242,8 @@ export function ConfigurationCommonManager<T extends BaseConfig>(
                                     status === "failed"
                                         ? error
                                         : status === "in-progress"
-                                        ? `Creation of ${props.configType} in progress...`
-                                        : "Successful",
+                                          ? `Creation of ${props.configType} in progress...`
+                                          : "Successful",
                                 loading: status === "in-progress",
                                 id: `message-${status}`,
                             },
@@ -253,17 +254,18 @@ export function ConfigurationCommonManager<T extends BaseConfig>(
                     <SpaceBetween size="m">
                         {props.additionalControls}
 
-                        <Input
-                            value={props.configDialog.id}
-                            onChange={({ detail }) =>
-                                props.setConfigDialog((prev) => ({
-                                    ...prev,
-                                    id: detail.value,
-                                }))
-                            }
-                            placeholder={`Enter ${props.configType} name`}
-                        />
-
+                        {props.nameRequired !== false && (
+                            <Input
+                                value={props.configDialog.id}
+                                onChange={({ detail }) =>
+                                    props.setConfigDialog((prev) => ({
+                                        ...prev,
+                                        id: detail.value,
+                                    }))
+                                }
+                                placeholder={`Enter ${props.configType} name`}
+                            />
+                        )}
                         <CodeEditor
                             ace={ace}
                             value={props.configDialog.value}
