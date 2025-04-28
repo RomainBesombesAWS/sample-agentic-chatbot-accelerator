@@ -45,6 +45,7 @@ The following read operations are available through the GraphQL API:
 - `checkOnDocumentsRemoved`: Confirms whether requested documents were successfully deleted
 - `checkOnSyncInProgress`: Verifies if a Knowledge Base synchronization operation is currently running
 - `getResultsAthena` Get Amazon Athena query results (paginated).
+- `getDocumentMetadata` Get the metadata associated with a processed document
 
 **Authentication Note**: All API operations require valid Amazon Cognito authentication tokens. Unauthenticated requests will be rejected.
 
@@ -63,6 +64,8 @@ The following write operations are available through the GraphQL API:
 - `deleteDocument`: Removes a specified document from a Knowledge Base
 
 - `getPredefinedQuestions`: Get a list of predefined questions.
+- `updateMetadata` Update metadata associated with a document.
+- `batchUpdateMetadata` Update metadata associated to multiple documents at the same time by parsing those from a JSONL file.
 
 ### Subscriptions
 
