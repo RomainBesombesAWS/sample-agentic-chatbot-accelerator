@@ -173,3 +173,14 @@ export const updateMetadata = /* GraphQL */ `mutation UpdateMetadata($documentId
   APITypes.UpdateMetadataMutationVariables,
   APITypes.UpdateMetadataMutation
 >;
+export const batchUpdateMetadata = /* GraphQL */ `mutation BatchUpdateMetadata($metadataFile: String!) {
+  batchUpdateMetadata(metadataFile: $metadataFile) {
+    id
+    status
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.BatchUpdateMetadataMutationVariables,
+  APITypes.BatchUpdateMetadataMutation
+>;

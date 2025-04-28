@@ -11,6 +11,7 @@ import {
     CollectionPreferences,
     Container,
     FileUpload,
+    Flashbar,
     FormField,
     Header,
     Modal,
@@ -30,7 +31,11 @@ import { generateClient } from "aws-amplify/api";
 import { uploadData } from "aws-amplify/storage";
 
 import { KnowledgeBase, S3DataSource, S3Document } from "../../API";
-import { deleteDocument as deleteDocumentMut } from "../../graphql/mutations";
+import {
+    batchUpdateMetadata as batchUpdateMetadataMut,
+    deleteDocument as deleteDocumentMut,
+    syncKnowledgeBase as syncKnowledgeBaseMut,
+} from "../../graphql/mutations";
 import {
     checkOnDocumentsRemoved as checkOnDocumentsRemovedQuery,
     checkOnProcessCompleted as checkOnProcessCompletedQuery,
@@ -43,10 +48,17 @@ import {
     listKnowledgeBases as listKnowledgeBasesQuery,
 } from "../../graphql/queries";
 
+import { StorageHelper } from "../../common/helpers/storage-helper";
 import styles from "../../styles/admin.module.scss";
 import { MetadataUpdateManager } from "./configure/metadata-config";
-import { MetadataConfig } from "./configure/types";
+import { MetadataConfig, OperationStatus } from "./configure/types";
 
+import { ResponseStatus } from "../../API";
+
+type StatusMessage = {
+    status: OperationStatus;
+    message: string;
+};
 export interface DocumentManagerProps {
     readonly toolsOpen: boolean;
 }
@@ -82,7 +94,13 @@ export default function DocumentManager(props: DocumentManagerProps) {
         value: "",
     };
     const [metadataDialog, setMetadataDialog] = useState<MetadataConfig>(resetMetadataConfigDialog);
+    const [metadataFile, setMetadataFile] = useState<File[]>([]);
+    const [metadataBatchUploadVisible, setMetadataBatchUploadVisible] = useState<boolean>(false);
+    const [metadataProcessingStatus, setMetadataProcessingStatus] = useState<
+        StatusMessage | undefined
+    >(undefined);
 
+    // --------------------------------------------------------------------------------------------- //
     const apiClient = generateClient();
 
     const fetchKnowledgeBases = useCallback(async () => {
@@ -500,6 +518,9 @@ export default function DocumentManager(props: DocumentManagerProps) {
         </Modal>
     );
 
+    // ---------------------------- //
+    // ---      Metadata        --- //
+    // ---------------------------- //
     const fetchMetadata = useCallback(async () => {
         if (!appContext || !selectedKB || !selectedDS || selectedItems.length != 1) return;
 
@@ -521,6 +542,155 @@ export default function DocumentManager(props: DocumentManagerProps) {
             console.log(Utils.getErrorMessage(error));
         }
     }, [selectedItems]);
+
+    const resetMetadataModal = () => {
+        setMetadataBatchUploadVisible(false);
+        setMetadataFile([]);
+        setUploadError(null);
+        setMetadataProcessingStatus(undefined);
+    };
+
+    const handleMetadataBatchUpload = async () => {
+        if (!selectedKB || !selectedDS || !appContext || metadataFile.length !== 1) return;
+
+        const handleFailure = (error?: any) => {
+            setMetadataProcessingStatus({
+                status: "failed",
+                message: "Metadata update failed",
+            });
+            if (error) {
+                console.error(`Error uploading ${metadataFile[0].name}:`, error);
+                throw error;
+            }
+        };
+
+        try {
+            const s3Key = `metadata/${StorageHelper.getUserId()}/${Date.now()}.jsonl`;
+
+            setMetadataProcessingStatus({
+                status: "in-progress",
+                message: "Uploading metadata file...",
+            });
+            await uploadData({
+                path: s3Key,
+                data: metadataFile[0],
+                options: {
+                    contentType: metadataFile[0].type,
+                },
+            });
+
+            setMetadataProcessingStatus({
+                status: "in-progress",
+                message: "Updating documents'metadata...",
+            });
+
+            const response = await apiClient.graphql({
+                query: batchUpdateMetadataMut,
+                variables: {
+                    metadataFile: s3Key,
+                },
+            });
+            if (response.data.batchUpdateMetadata.status !== ResponseStatus.SUCCESSFUL) {
+                return handleFailure();
+            }
+            setMetadataProcessingStatus({
+                status: "in-progress",
+                message: "Syncing the Knowledge Base",
+            });
+
+            const syncResponse = await apiClient.graphql({
+                query: syncKnowledgeBaseMut,
+                variables: {
+                    kbId: selectedKB.id,
+                },
+            });
+
+            if (syncResponse.data.syncKnowledgeBase.status !== ResponseStatus.SUCCESSFUL) {
+                return handleFailure();
+            }
+
+            setMetadataProcessingStatus({
+                status: "success",
+                message: "Completed",
+            });
+            setTimeout(() => {
+                resetMetadataModal();
+            }, 1000);
+        } catch (error) {
+            handleFailure(error);
+        }
+    };
+
+    const metadataBatchModal = (
+        <Modal
+            visible={metadataBatchUploadVisible}
+            onDismiss={resetMetadataModal}
+            header="Upload file for batch update of metadata"
+            closeAriaLabel="Close modal"
+            footer={
+                <Box float="right">
+                    <SpaceBetween direction="horizontal" size="xs">
+                        <Button variant="link" onClick={resetMetadataModal}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleMetadataBatchUpload}
+                            disabled={metadataFile.length !== 1}
+                        >
+                            Upload
+                        </Button>
+                    </SpaceBetween>
+                </Box>
+            }
+        >
+            <SpaceBetween size="l">
+                {metadataProcessingStatus && (
+                    <Flashbar
+                        items={[
+                            {
+                                type:
+                                    metadataProcessingStatus.status === "failed"
+                                        ? "error"
+                                        : "success",
+                                content: metadataProcessingStatus.message,
+                                loading: metadataProcessingStatus.status === "in-progress",
+                                id: "message-metadata-batch-processing",
+                            },
+                        ]}
+                    />
+                )}
+                <FileUpload
+                    onChange={({ detail }) => {
+                        setMetadataFile(detail.value);
+                        setUploadError(null);
+                    }}
+                    value={metadataFile}
+                    i18nStrings={{
+                        uploadButtonText: () => `Choose files`,
+                        dropzoneText: () => `Drop files to upload`,
+                        removeFileAriaLabel: (e) => `Remove file ${e + 1}`,
+                        limitShowFewer: "Show fewer files",
+                        limitShowMore: "Show more files",
+                        errorIconAriaLabel: "Error",
+                    }}
+                    showFileLastModified
+                    showFileSize
+                    tokenLimit={3}
+                    constraintText="File types supported: JSONL"
+                    accept=".jsonl"
+                    errorText={uploadError}
+                />
+
+                {Object.entries(uploadProgress).map(([fileName, progress]) => (
+                    <Box key={fileName}>
+                        <Box variant="p">{fileName}</Box>
+                        <ProgressBar value={progress} label={`${Math.round(progress)}%`} />
+                    </Box>
+                ))}
+            </SpaceBetween>
+        </Modal>
+    );
 
     return (
         <Container header="Document Manager">
@@ -617,7 +787,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                             description="Documents"
                             variant="awsui-h1-sticky"
                             actions={
-                                <SpaceBetween direction="horizontal" size="m" alignItems="center">
+                                <SpaceBetween direction="horizontal" size="xl" alignItems="center">
                                     <MetadataUpdateManager
                                         configDialog={metadataDialog}
                                         setConfigDialog={setMetadataDialog}
@@ -643,6 +813,14 @@ export default function DocumentManager(props: DocumentManagerProps) {
                                         }}
                                     >
                                         {"Refresh"}
+                                    </Button>
+                                    <Button
+                                        iconAlt="Add"
+                                        iconName="add-plus"
+                                        variant="inline-link"
+                                        onClick={() => setMetadataBatchUploadVisible(true)}
+                                    >
+                                        {"Metadata batch upload"}
                                     </Button>
                                     <Button
                                         disabled={selectedItems.length != 1}
@@ -732,6 +910,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
             )}
             {uploadModal}
             {deleteModal}
+            {metadataBatchModal}
         </Container>
     );
 }

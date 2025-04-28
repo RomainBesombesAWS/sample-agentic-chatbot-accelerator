@@ -6,6 +6,7 @@
 import os
 import json
 import boto3
+from typing import Mapping
 from botocore.exceptions import ClientError
 
 from aws_lambda_powertools import Logger, Tracer
@@ -82,7 +83,7 @@ def get_document_metadata(user_id: str, documentId: str) -> str:
 @router.resolver(field_name="updateMetadata")
 @tracer.capture_method
 @fetch_user_id(router)
-def update_document_metadata(user_id: str, documentId: str, metadata: str) -> bool:
+def update_document_metadata(user_id: str, documentId: str, metadata: str) -> Mapping:
     """
     Updates metadata for a specific document in both S3 and DynamoDB.
 
@@ -103,42 +104,70 @@ def update_document_metadata(user_id: str, documentId: str, metadata: str) -> bo
     )
     table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)
     try:
-        metadata_values = json.loads(metadata)
-        logger.info("New metadata values")
-        logger.info(metadata_values)
+        parsed_metadata = json.loads(metadata)
+    except json.JSONDecodeError as err:
+        return {"status": StatusResponse.INVALID_CONFIG.value}
 
-        s3_uri_metadata_file = _get_metadata_uri(table, documentId)
-        parts = s3_uri_metadata_file.replace("s3://", "").split("/")
-        fmt_metadata = {
-            "metadataAttributes": metadata_values,
-        }
-        upload_json(S3_CLIENT, fmt_metadata, parts[0], "/".join(parts[1:]))
-        logger.info("Updated metadata JSON file")
+    return _update_metadata_implementation(table, documentId, parsed_metadata)
 
-        table.update_item(
-            Key={"DocumentId": documentId},
-            UpdateExpression="SET Metadata = :metadata",
-            ExpressionAttributeValues={":metadata": metadata_values},
-        )
-        logger.info("Updated table with metadata")
 
-    except (json.JSONDecodeError, ClientError) as err:
-        logger.error("Failed to update the metadata file")
-        logger.exception(err)
+@router.resolver(field_name="batchUpdateMetadata")
+@tracer.capture_method
+@fetch_user_id(router)
+def batch_update_metadata(user_id: str, metadataFile: str) -> Mapping:
+    """
+    Batch updates metadata for multiple documents using a JSONL file.
+
+    Args:
+        user_id (str): ID of the user requesting the batch metadata update
+        metadataFile (str): Name of the JSONL file containing metadata updates
+
+    Returns:
+        Mapping: Dictionary containing:
+            - id: URI of the metadata file processed
+            - status: Status of the batch update operation (SUCCESSFUL, INVALID_NAME, INVALID_CONFIG)
+
+    Raises:
+        ClientError: If there are AWS service errors accessing S3 or DynamoDB
+        json.JSONDecodeError: If JSONL file cannot be parsed
+        KeyError: If required fields are missing in JSONL entries
+
+    Notes:
+        The JSONL file should contain one JSON object per line with:
+        - documentId: ID of document to update
+        - metadata: Object containing metadata key-value pairs
+    """
+    logger.info(
+        f"User {user_id} is updating metadata with information from {metadataFile}"
+    )
+    if not metadataFile.lower().endswith(".jsonl"):
         return {
-            "status": (
-                StatusResponse.SERVICE_ERROR.value
-                if isinstance(err, ClientError)
-                else (
-                    StatusResponse.INVALID_CONFIG.value
-                    if isinstance(err, json.JSONDecodeError)
-                    else StatusResponse.UNKNOWN_ERROR.value
-                )
-            )
+            "id": metadataFile,
+            "status": StatusResponse.INVALID_NAME.value,
         }
+    bucket_name = DATA_BUCKET_ARN.split(":")[-1]
+    metadata_uri = f"s3://{bucket_name}/{metadataFile}"
+
+    parsed_items = _parse_metadata_from_jsonl(metadata_uri)
+    if not parsed_items:
+        return {
+            "id": metadata_uri,
+            "status": StatusResponse.INVALID_CONFIG.value,
+        }
+
+    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)
+
+    for elem in parsed_items:
+        res = _update_metadata_implementation(
+            table,
+            elem[0],
+            elem[1],
+        )
+        if res["status"] != StatusResponse.SUCCESSFUL.value:
+            logger.warning(f"Failed to update metadata for document {elem[0]}")
 
     return {
-        "id": documentId,
+        "id": metadata_uri,
         "status": StatusResponse.SUCCESSFUL.value,
     }
 
@@ -147,8 +176,67 @@ def update_document_metadata(user_id: str, documentId: str, metadata: str) -> bo
 
 
 def _get_metadata_uri(table, documentId: str) -> str:
+    """Constructs and returns the S3 URI for a document's metadata file."""
     response = table.get_item(Key={"DocumentId": documentId})
     attributes = response["Item"]
     logger.info("Fetched attributes from document table")
 
     return f"s3://{attributes['BucketName']}/{attributes['DataSourcePrefix']}/{documentId}{attributes['Extension']}.metadata.json"
+
+
+def _update_metadata_implementation(
+    table, doc_id: str, metadata_values: Mapping
+) -> Mapping:
+    """Updates metadata for a document in both S3 and DynamoDB."""
+    try:
+        logger.info("New metadata values")
+        logger.info(metadata_values)
+
+        s3_uri_metadata_file = _get_metadata_uri(table, doc_id)
+        parts = s3_uri_metadata_file.replace("s3://", "").split("/")
+        fmt_metadata = {
+            "metadataAttributes": metadata_values,
+        }
+        upload_json(S3_CLIENT, fmt_metadata, parts[0], "/".join(parts[1:]))
+        logger.info("Updated metadata JSON file")
+
+        table.update_item(
+            Key={"DocumentId": doc_id},
+            UpdateExpression="SET Metadata = :metadata",
+            ExpressionAttributeValues={":metadata": metadata_values},
+        )
+        logger.info("Updated table with metadata")
+
+    except ClientError as err:
+        logger.error("Failed to update the metadata file")
+        logger.exception(err)
+        return {"status": StatusResponse.SERVICE_ERROR.value}
+
+    return {
+        "id": doc_id,
+        "status": StatusResponse.SUCCESSFUL.value,
+    }
+
+
+def _parse_metadata_from_jsonl(metadata_obj_uri: str):
+    """Parses a JSONL file from S3 containing document metadata and returns a list of (documentId, metadata) tuples."""
+    results = []
+
+    parts = metadata_obj_uri.replace("s3://", "").split("/")
+
+    try:
+        response = S3_CLIENT.get_object(Bucket=parts[0], Key="/".join(parts[1:]))
+
+        content = response["Body"].read().decode("utf-8")
+
+        for line in content.splitlines():
+            if line.strip():
+                data = json.loads(line)
+                results.append((data["documentId"], data["metadata"]))
+
+    except (ClientError, json.JSONDecodeError, KeyError) as err:
+        logger.error("Unable to read JSONL file with metadata")
+        logger.exception(err)
+        results = []
+
+    return results

@@ -266,6 +266,18 @@ export type UpdateMetadataMutation = {
   } | null,
 };
 
+export type BatchUpdateMetadataMutationVariables = {
+  metadataFile: string,
+};
+
+export type BatchUpdateMetadataMutation = {
+  batchUpdateMetadata?:  {
+    __typename: "AdminOpsResult",
+    id?: string | null,
+    status: ResponseStatus,
+  } | null,
+};
+
 export type ListSessionsQueryVariables = {
 };
 
