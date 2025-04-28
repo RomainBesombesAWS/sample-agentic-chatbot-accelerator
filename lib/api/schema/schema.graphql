@@ -69,6 +69,7 @@ type S3DataSource {
 }
 
 type S3Document {
+    id: String!
     name: String!
     uri: String!
     documentType: String!

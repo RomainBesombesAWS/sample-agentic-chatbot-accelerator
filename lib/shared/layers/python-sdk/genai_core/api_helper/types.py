@@ -66,6 +66,7 @@ class S3DataSource(BaseModel):
 
 
 class S3Document(BaseModel):
+    DocumentId: str
     BucketName: str
     DocumentType: str
     ObjectName: str
@@ -73,6 +74,7 @@ class S3Document(BaseModel):
 
     def as_query_response(self):
         return {
+            "id": self.DocumentId,
             "name": Path(self.ObjectName).stem,
             "uri": self._get_uri(),
             "documentType": self.DocumentType,

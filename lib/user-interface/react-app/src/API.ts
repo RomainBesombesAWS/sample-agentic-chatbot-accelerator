@@ -87,6 +87,7 @@ export type S3DataSource = {
 
 export type S3Document = {
   __typename: "S3Document",
+  id: string,
   name: string,
   uri: string,
   documentType: string,
@@ -374,6 +375,7 @@ export type ListDocumentsQueryVariables = {
 export type ListDocumentsQuery = {
   listDocuments:  Array< {
     __typename: "S3Document",
+    id: string,
     name: string,
     uri: string,
     documentType: string,

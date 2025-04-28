@@ -119,6 +119,7 @@ export const listDataSources = /* GraphQL */ `query ListDataSources($kbId: Strin
 >;
 export const listDocuments = /* GraphQL */ `query ListDocuments($prefixes: [String!]!) {
   listDocuments(prefixes: $prefixes) {
+    id
     name
     uri
     documentType

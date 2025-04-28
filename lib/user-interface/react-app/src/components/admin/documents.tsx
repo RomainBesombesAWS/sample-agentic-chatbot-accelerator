@@ -631,8 +631,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     }
                     columnDefinitions={[
                         {
-                            id: "name",
-                            header: "Name",
+                            id: "id",
+                            header: "Id",
                             cell: (item) => (
                                 <Button
                                     variant="link"
@@ -653,9 +653,15 @@ export default function DocumentManager(props: DocumentManagerProps) {
                                         }
                                     }}
                                 >
-                                    {item.name}
+                                    {item.id}
                                 </Button>
                             ),
+                            isRowHeader: true,
+                        },
+                        {
+                            id: "name",
+                            header: "Name",
+                            cell: (item) => item.name,
                             sortingField: "name",
                             isRowHeader: true,
                         },

@@ -204,7 +204,9 @@ def list_documents(user_id: str, prefixes: Sequence[str]) -> Sequence[Mapping]:
 
     def _query() -> Sequence:
         filter_expression = Attr("DataSourcePrefix").is_in(prefixes)
-        projection_expression = "BucketName, DocumentType, ObjectName, RawInputPrefix"
+        projection_expression = (
+            "DocumentId, BucketName, DocumentType, ObjectName, RawInputPrefix"
+        )
 
         response = table.scan(
             FilterExpression=filter_expression,
