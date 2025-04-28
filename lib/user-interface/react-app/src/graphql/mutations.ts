@@ -163,7 +163,11 @@ export const syncKnowledgeBase = /* GraphQL */ `mutation SyncKnowledgeBase($kbId
   APITypes.SyncKnowledgeBaseMutation
 >;
 export const updateMetadata = /* GraphQL */ `mutation UpdateMetadata($documentId: String!, $metadata: String!) {
-  updateMetadata(documentId: $documentId, metadata: $metadata)
+  updateMetadata(documentId: $documentId, metadata: $metadata) {
+    id
+    status
+    __typename
+  }
 }
 ` as GeneratedMutation<
   APITypes.UpdateMetadataMutationVariables,

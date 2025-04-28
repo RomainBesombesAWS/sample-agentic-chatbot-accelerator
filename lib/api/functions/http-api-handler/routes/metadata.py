@@ -12,6 +12,8 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 
 from genai_core.api_helper.auth import fetch_user_id
+from genai_core.api_helper.types import StatusResponse
+
 from genai_core.data.s3 import load_json, upload_json
 
 
@@ -99,7 +101,6 @@ def update_document_metadata(user_id: str, documentId: str, metadata: str) -> bo
     logger.info(
         f"User {user_id} wants to update metadata associated with document {documentId}"
     )
-    response = False
     table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)
     try:
         metadata_values = json.loads(metadata)
@@ -108,7 +109,10 @@ def update_document_metadata(user_id: str, documentId: str, metadata: str) -> bo
 
         s3_uri_metadata_file = _get_metadata_uri(table, documentId)
         parts = s3_uri_metadata_file.replace("s3://", "").split("/")
-        upload_json(S3_CLIENT, json.loads(metadata), parts[0], "/".join(parts[1:]))
+        fmt_metadata = {
+            "metadataAttributes": metadata_values,
+        }
+        upload_json(S3_CLIENT, fmt_metadata, parts[0], "/".join(parts[1:]))
         logger.info("Updated metadata JSON file")
 
         table.update_item(
@@ -118,12 +122,25 @@ def update_document_metadata(user_id: str, documentId: str, metadata: str) -> bo
         )
         logger.info("Updated table with metadata")
 
-        response = True
     except (json.JSONDecodeError, ClientError) as err:
         logger.error("Failed to update the metadata file")
         logger.exception(err)
+        return {
+            "status": (
+                StatusResponse.SERVICE_ERROR.value
+                if isinstance(err, ClientError)
+                else (
+                    StatusResponse.INVALID_CONFIG.value
+                    if isinstance(err, json.JSONDecodeError)
+                    else StatusResponse.UNKNOWN_ERROR.value
+                )
+            )
+        }
 
-    return response
+    return {
+        "id": documentId,
+        "status": StatusResponse.SUCCESSFUL.value,
+    }
 
 
 ### Helpers ###

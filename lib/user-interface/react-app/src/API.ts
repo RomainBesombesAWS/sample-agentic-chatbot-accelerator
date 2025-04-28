@@ -259,7 +259,11 @@ export type UpdateMetadataMutationVariables = {
 };
 
 export type UpdateMetadataMutation = {
-  updateMetadata?: boolean | null,
+  updateMetadata?:  {
+    __typename: "AdminOpsResult",
+    id?: string | null,
+    status: ResponseStatus,
+  } | null,
 };
 
 export type ListSessionsQueryVariables = {

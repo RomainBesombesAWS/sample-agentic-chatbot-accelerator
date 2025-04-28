@@ -106,7 +106,7 @@ type Mutation {
     deleteDataSource(kbId: String!, dataSourceId: String!): AdminOpsResult @aws_cognito_user_pools
     syncKnowledgeBase(kbId: String!): AdminOpsResult @aws_cognito_user_pools
     # Metadata
-    updateMetadata(documentId: String!, metadata: String!): Boolean @aws_cognito_user_pools
+    updateMetadata(documentId: String!, metadata: String!): AdminOpsResult @aws_cognito_user_pools
 }
 
 type Subscription {

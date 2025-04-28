@@ -225,7 +225,9 @@ export function ConfigurationCommonManager<T extends BaseConfig>(
                             onClick={saveConfiguration}
                             disabled={!props.configDialog.id || !props.configDialog.value}
                         >
-                            {t("CHATBOT.CONFIGURATION.SAVE_BUTTON")}
+                            {props.configType === "Metadata"
+                                ? "Update"
+                                : t("CHATBOT.CONFIGURATION.SAVE_BUTTON")}
                         </Button>
                     </SpaceBetween>
                 </Box>
@@ -242,7 +244,7 @@ export function ConfigurationCommonManager<T extends BaseConfig>(
                                     status === "failed"
                                         ? error
                                         : status === "in-progress"
-                                          ? `Creation of ${props.configType} in progress...`
+                                          ? `${props.configType === "Metadata" ? "Update" : "Creation"} of ${props.configType} in progress...`
                                           : "Successful",
                                 loading: status === "in-progress",
                                 id: `message-${status}`,

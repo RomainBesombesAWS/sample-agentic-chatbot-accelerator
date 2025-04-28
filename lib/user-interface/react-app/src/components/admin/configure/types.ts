@@ -20,6 +20,8 @@ export interface DataSourceConfig extends BaseConfig {
     kbId: string;
 }
 
-export type ConfigType = "Inference Profile" | "Knowledge Base" | "Data Source";
+export interface MetadataConfig extends BaseConfig {}
+
+export type ConfigType = "Inference Profile" | "Knowledge Base" | "Data Source" | "Metadata";
 
 export type OperationStatus = "success" | "in-progress" | "failed";

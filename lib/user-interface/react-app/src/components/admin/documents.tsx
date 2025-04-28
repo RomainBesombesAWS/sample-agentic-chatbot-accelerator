@@ -35,6 +35,7 @@ import {
     checkOnDocumentsRemoved as checkOnDocumentsRemovedQuery,
     checkOnProcessCompleted as checkOnProcessCompletedQuery,
     checkOnProcessStarted as checkOnProcessStartedQuery,
+    getDocumentMetadata as getDocumentMetadataQuery,
     getInputPrefix as getInputPrefixQuery,
     getPresignedUrl as getPresignedUrlQuery,
     listDataSources as listDataSourcesQuery,
@@ -43,6 +44,8 @@ import {
 } from "../../graphql/queries";
 
 import styles from "../../styles/admin.module.scss";
+import { MetadataUpdateManager } from "./configure/metadata-config";
+import { MetadataConfig } from "./configure/types";
 
 export interface DocumentManagerProps {
     readonly toolsOpen: boolean;
@@ -72,6 +75,13 @@ export default function DocumentManager(props: DocumentManagerProps) {
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
     // states for document delete
     const [showModalDelete, setShowModalDelete] = useState(false);
+    // states for metadata
+    const resetMetadataConfigDialog: MetadataConfig = {
+        visible: false,
+        id: "",
+        value: "",
+    };
+    const [metadataDialog, setMetadataDialog] = useState<MetadataConfig>(resetMetadataConfigDialog);
 
     const apiClient = generateClient();
 
@@ -490,6 +500,28 @@ export default function DocumentManager(props: DocumentManagerProps) {
         </Modal>
     );
 
+    const fetchMetadata = useCallback(async () => {
+        if (!appContext || !selectedKB || !selectedDS || selectedItems.length != 1) return;
+
+        try {
+            const result = await apiClient.graphql({
+                query: getDocumentMetadataQuery,
+                variables: {
+                    documentId: selectedItems[0].id,
+                },
+            });
+            const metadata = result.data.getDocumentMetadata;
+            console.log(metadata);
+            setMetadataDialog({
+                ...resetMetadataConfigDialog,
+                id: selectedItems[0].id,
+                value: result.data.getDocumentMetadata,
+            });
+        } catch (error) {
+            console.log(Utils.getErrorMessage(error));
+        }
+    }, [selectedItems]);
+
     return (
         <Container header="Document Manager">
             <div className={styles.document_container}>
@@ -586,6 +618,11 @@ export default function DocumentManager(props: DocumentManagerProps) {
                             variant="awsui-h1-sticky"
                             actions={
                                 <SpaceBetween direction="horizontal" size="m" alignItems="center">
+                                    <MetadataUpdateManager
+                                        configDialog={metadataDialog}
+                                        setConfigDialog={setMetadataDialog}
+                                    />
+
                                     <Button
                                         iconAlt="Add"
                                         iconName="add-plus"
@@ -606,6 +643,24 @@ export default function DocumentManager(props: DocumentManagerProps) {
                                         }}
                                     >
                                         {"Refresh"}
+                                    </Button>
+                                    <Button
+                                        disabled={selectedItems.length != 1}
+                                        iconAlt="View config"
+                                        iconName="view-full"
+                                        variant="inline-link"
+                                        onClick={async () => {
+                                            await fetchMetadata();
+
+                                            setMetadataDialog(
+                                                (previousConfigDialog: MetadataConfig) => ({
+                                                    ...previousConfigDialog,
+                                                    visible: true,
+                                                }),
+                                            );
+                                        }}
+                                    >
+                                        {"View Metadata"}
                                     </Button>
                                     <Button
                                         disabled={selectedItems.length == 0}
