@@ -28,6 +28,11 @@ export enum ChunkingStrategyType {
     NONE = "NONE",
 }
 
+export enum SearchType {
+    SEMANTIC = "SEMANTIC",
+    HYBRID = "HYBRID",
+}
+
 /**
  * Interface defining properties for fixed-size text chunking strategy
  * @property maxTokens - Maximum number of tokens per chunk
@@ -125,10 +130,14 @@ interface GenerationConfiguration {
 /**
  * Interface defining configuration for vector retrieval operations
  * @property numberOfResults - Number of results to return from the vector search
+ * @property filter - Optional filter criteria for refining vector search results.
+ * @property overrideSearchType -  Optional override for the search type (SEMANTIC or HYBRID). If not specified, uses the knowledge base default search type.
  * @note This nested structure mirrors the boto3 API signature for consistency
  */
 interface VectorSearchConfiguration {
     numberOfResults: number;
+    filter?: Record<string, any>;
+    overrideSearchType?: SearchType;
 }
 
 /**
