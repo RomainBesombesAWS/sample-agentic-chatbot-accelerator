@@ -1,7 +1,21 @@
 # How to Manage Configurations
 
+The solution supports both UI-based and CDK-based configuration management. We recommend the following workflow for optimal results:
 
-## Stack Configuration
+1. **Experimentation Phase**
+   - Utilize the application's interface for iterative testing
+   - Fine-tune inference parameters
+   - Optimize chunking configurations
+   - Validate performance against use case requirements
+
+2. **Project Hand-over**
+   - Transfer validated configurations to CDK stack
+   - Update infrastructure definitions with optimized parameters
+   - Deploy delivery-ready configuration before customer handover
+
+> **Best Practice**: This two-phase approach ensures thorough testing and validation before committing configurations to infrastructure code, maximizing solution effectiveness for the target use case.
+
+## CDK Stack Configuration
 
 To customize the CDK stack configuration:
 
@@ -13,6 +27,101 @@ To customize the CDK stack configuration:
 - Create your own `config.json` file for customizations
 - Only modify the default `config.ts` when schema changes require it
 
+Here is an example of `config.json` file where we filter on the `services` metadata, and we change the default questions:
+
+```
+{
+    "prefix": "dev",
+    "enableGeoRestrictions": false,
+    "allowedGeoRegions": [],
+    "dataProcessingParameters": {
+        "default": {
+            "inputPrefix": "inputs",
+            "dataSourcePrefix": "knowledge-base-data-source",
+            "processingPrefix": "processing",
+            "stagingMidfix": "input",
+            "transcribeMidfix": "transcribe",
+            "languageCode": "en-US"
+        }
+    },
+    "guardrailParameters": {
+        "default": {
+            "version": "default",
+            "groundingThreshold": 0.7,
+            "relevanceThreshold": 0.7
+        }
+    },
+
+    "knowledgeBaseParameters": {
+        "default": {
+            "chunkingStrategy": {
+                "type": "HIERARCHICAL",
+                "hierarchicalChunkingProps": {
+                    "overlapTokens": 60,
+                    "maxParentTokenSize": 1500,
+                    "maxChildTokenSize": 300
+                }
+            },
+            "embeddingModel": {
+                "modelId": "amazon.titan-embed-text-v2:0",
+                "vectorDimension": 1024
+            },
+            "dataProcessings": ["default"],
+            "description": "Knowledge Base for searching helpful information."
+        }
+    },
+    "agentParameters": {
+        "default": {
+            "actionGroups": ["DATETIME"],
+            "knowledgeBases": ["default"],
+            "orchestratingModelId": "anthropic.claude-3-haiku-20240307-v1:0",
+            "crossRegion": "us",
+            "instruction": "You are a helpful assistant that answers questions based on the provided Knowledge Bases and Action Group functions. Always use markdown when generating a response!"
+        }
+    },
+    "inferenceConfig": {
+        "knowledgeBaseId": "XXX",
+        "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0",
+        "generationConfiguration": {
+            "inferenceConfig": {
+                "textInferenceConfig": {
+                    "maxTokens": 1500,
+                    "temperature": 0.2,
+                    "topP": 0.999
+                }
+            }
+        },
+        "retrievalConfiguration": {
+            "vectorSearchConfiguration": {
+                "numberOfResults": 10,
+                "filter": {
+                    "listContains": {
+                        "key": "services",
+                        "value": "Amazon Bedrock"
+                    }
+                }
+            }
+        },
+        "name": "default"
+    },
+
+    "pollyDefaultParameters": {
+        "voiceId": "Danielle",
+        "languageCode": "en-US",
+        "engine": "neural"
+    },
+
+    "transcribeDefaultParameters": {
+        "languageCode": "en-US"
+    },
+
+    "predefinedQuestions": [
+        "What is Amazon Bedrock ?",
+        "When do you suggest me to choose Bedrock over SageMaker?",
+        "What is Amazon Nova ?"
+    ]
+}
+```
 
 ## Knowledge Bases' Configurations
 
@@ -342,6 +451,106 @@ Note that the in the CLI command we provide the path to a file that contains the
 }
 ```
 
+### Explicit Metadata Filter
+
+```json
+{
+    "knowledgeBaseId": "HXRDVHSU1W",
+    "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0",
+    "generationConfiguration": {
+        "inferenceConfig": {
+            "textInferenceConfig": {
+                "maxTokens": 1500,
+                "temperature": 0.2,
+                "topP": 0.999
+            }
+        }
+    },
+    "retrievalConfiguration": {
+        "vectorSearchConfiguration": {
+            "numberOfResults": 10,
+            "filter": {
+                "listContains": {
+                    "key": "services",
+                    "value": "Amazon Bedrock"
+                }
+            }
+        }
+    },
+    "name": "default"
+}
+```
+
 ## Agent Configurations
 
-Use the [CLI script](../../../scripts/create_agent_inference_configuration.py) to create configurations for agent mode in a similar fashion than for knowledge bases. Note that this CLI allows to set configurations for a single knowledge base attached to the agent.
+The solution uses the following default agent configuration:
+
+```json
+{
+    "agentId": "CIZW4ZWV6E",
+    "agentAliasId": "TSTALIASID",
+    "knowledgeBaseConfigurations": [
+        {
+            "knowledgeBaseId": "HXRDVHSU1W",
+            "retrievalConfiguration": {
+                "vectorSearchConfiguration": {
+                    "numberOfResults": 10
+                }
+            }
+        }
+    ]
+}
+```
+
+Configuration components:
+
+
+- Agent Identifiers: Requires stack-generated agentId (e.g., CIZW4ZWV6E)
+- Version Control: Uses agentAliasId (e.g., TSTALIASID for draft version)
+- Retrieval Settings: Shares configuration structure with Knowledge Base settings, including:
+    - Number of references
+    - Filter configurations
+    - Search type parameters
+    - Reranking settings
+
+
+For agent instruction customization:
+
+- Experiment with configurations in the AWS console or development environment
+- Document successful configurations
+- Update CDK configuration with validated settings
+
+For implementations requiring specific action groups, use CDK deployment to automate resource creation and maintain consistency.
+
+ℹ️ The `retrievalConfiguration` parameters align with Knowledge Base configurations, ensuring consistent retrieval behavior across the solution.
+
+## Knowledge Base Configuration
+
+The web application allows to create new Knowledge Bases and data sources. Here is an example of configuration:
+
+```json
+{
+    "description": "Biology School Material",
+    "model": {
+        "id": "amazon.titan-embed-text-v2:0",
+        "precision": "FLOAT",
+        "vectorSize": 512
+    },
+    "dataSources": [
+        {
+            "id": "high-school",
+            "inputPrefix": "inputs",
+            "dataSourcePrefix": "knowledge-base-data-source",
+            "description": "Biology for dummies, 2023",
+            "chunkingProps": {
+                "type": "SEMANTIC",
+                "semanticChunkingProps": {
+                    "bufferSize": 1,
+                    "breakpointPercentileThreshold": 75,
+                    "maxTokens": 512
+                }
+            }
+        }
+    ]
+}
+```

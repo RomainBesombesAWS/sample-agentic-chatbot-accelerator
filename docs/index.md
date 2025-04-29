@@ -11,5 +11,6 @@ The Logos Project is a web application deployment solution that utilizes Infrast
 5. [Known Limitations](./src/05-limitations.md)
 6. [Roadmap](./src/06-roadmap.md)
 7. [Customize](./src/07-customize.md)
-8. [Appendix](./src/annex/a-how-to-deploy.md)
-9. [Code References](./api/api.md)
+8. [Configure](./src/08-manage-configurations.md)
+9. [Appendix](./src/annex/a-how-to-deploy.md)
+10. [Code References](./api/api.md)

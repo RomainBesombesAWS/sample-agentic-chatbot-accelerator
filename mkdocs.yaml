@@ -20,9 +20,9 @@ nav:
   - Known limitations : src/05-limitations.md
   - Roadmap: src/06-roadmap.md
   - Customize: src/07-customize.md
+  - How to manage configurations: src/08-manage-configurations.md
   - Annex:
     - How to deploy: src/annex/a-how-to-deploy.md
-    - How to manage configurations: src/annex/b-how-to-configure.md
     - How to test UI locally: src/annex/c-how-to-test-ui-localhost.md
   - Code References:
     - Overview: api/api.md
