@@ -5,20 +5,20 @@ This is AWS Content subject to the terms of the Customer Agreement
 File:
     Definition of `Generative AI` backend construct
 */
+import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import * as cdk from "aws-cdk-lib";
 import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
-import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import * as lambdaEventSources from "aws-cdk-lib/aws-lambda-event-sources";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as sqs from "aws-cdk-lib/aws-sqs";
 
+import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
-import { generatePrefix, createLambda } from "../shared/utils";
-import { NagSuppressions } from "cdk-nag";
+import { createLambda, generatePrefix } from "../shared/utils";
 
 interface GenAIConstructProps {
     readonly shared: Shared;
@@ -49,7 +49,7 @@ export class GenAIInterface extends Construct {
                 resources: props.agents.map(
                     (x) =>
                         `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:` +
-                        `agent-alias/${x.agentId}/TSTALIASID`
+                        `agent-alias/${x.agentId}/*`,
                 ),
             }),
             new iam.PolicyStatement({
@@ -115,7 +115,7 @@ export class GenAIInterface extends Construct {
         sampleFunction.addEventSource(
             new lambdaEventSources.SqsEventSource(queue, {
                 reportBatchItemFailures: true,
-            })
+            }),
         );
 
         this.ingestionQueue = queue;
@@ -132,7 +132,7 @@ export class GenAIInterface extends Construct {
                     reason: "IAM role implicitly created by CDK.",
                 },
             ],
-            true
+            true,
         );
     } // end of constructor
 }
