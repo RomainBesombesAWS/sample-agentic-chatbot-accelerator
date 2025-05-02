@@ -153,6 +153,7 @@ export class LogosStack extends cdk.Stack {
             predefinedQuestionsTable: predefinedQuestionsTable,
             dataPrivateBucket: dataPrivateBucket.dataPrivateBucket,
             dataPrivateBucketAccessRole: dataPrivateBucket.dataPrivateBucketAccessRole,
+            queueStartPipeline:DataProcessing._queueStartPipeline,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {

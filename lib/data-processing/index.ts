@@ -136,6 +136,9 @@ export class DataProcessing extends Construct {
         documentTable: dynamodb.Table
     ): cdk.aws_sqs.Queue {
         if (!this._queueStartPipeline) {
+
+            const stack = cdk.Stack.of(scope);
+
             // step construct
             const steps = new SfnSteps(scope, "stepFunctionSteps", {
                 shared: shared,
@@ -194,6 +197,17 @@ export class DataProcessing extends Construct {
                 maxReceiveCount: 3,
                 visibilityTimeout: 3,
             });
+
+            this._queueStartPipeline.addToResourcePolicy(new iam.PolicyStatement({
+                actions: ['sqs:SendMessage',"sqs:GetQueueAttributes","sqs:GetQueueUrl"],
+                principals: [new iam.ServicePrincipal("events.amazonaws.com")],
+                conditions: {
+                    ArnEquals: {
+                        "aws:SourceArn": `arn:aws:events:${stack.region}:${stack.account}:rule/*`
+                    }
+                },
+                resources: [this._queueStartPipeline.queueArn],
+            }));
 
             funcStartPipeline.addEventSource(
                 new eventsources.SqsEventSource(this._queueStartPipeline, {

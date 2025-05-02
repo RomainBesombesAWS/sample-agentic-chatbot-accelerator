@@ -5,6 +5,8 @@
 # ---------------------------------------------------------------------------- #
 import os
 import json
+import re
+import uuid
 import boto3
 from retrying import retry
 from datetime import datetime, timezone
@@ -45,6 +47,7 @@ logger = Logger(service="graphQL-knowledgeBasesRoute")
 BEDROCK_AGENT_CLIENT = boto3.client("bedrock-agent")
 DYNAMO_DB_RESOURCE = boto3.resource("dynamodb")
 S3_CLIENT = boto3.client("s3")
+EVENTS_CLIENT = boto3.client("events")
 # -------------------------------------------------------------------- #
 
 # ------------------------- Environment Variables ------------------------ #
@@ -57,6 +60,7 @@ KB_ROLE_ARN = os.environ.get("KB_ROLE_ARN")
 COLLECTION_ID = os.environ.get("COLLECTION_ID")
 STACK_NAME = os.environ.get("STACK_NAME", "Logos")
 DATA_BUCKET_ARN = os.environ.get("DATA_BUCKET_ARN")
+START_PIPELINE_QUEUE_ARN = os.environ["START_PIPELINE_QUEUE_ARN"]
 # ------------------------------------------------------------------------ #
 
 
@@ -672,17 +676,49 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
             logger.info(
                 f"Deleted aoss index {vector_index_name} ? {successful_index_delete}"
             )
+            eventbridge_rules = []
 
             for ds_id in data_source_ids:
-                table.delete_item(
+                item = table.get_item(
                     Key={
                         "KnowledgeBaseId": kbId,
                         "DataSourceId": ds_id,
                     }
                 )
-                logger.info(f"Remove record {kbId}-{ds_id} from DynamoDB table")
+                if "Item" in item:
+                    if item["Item"].get("S3DataProcessingRuleName"):
+                        eventbridge_rules.append(
+                            item["Item"]["S3DataProcessingRuleName"]
+                        )
+                    table.delete_item(
+                        Key={
+                            "KnowledgeBaseId": kbId,
+                            "DataSourceId": ds_id,
+                        }
+                    )
+                    logger.info(f"Remove record {kbId}-{ds_id} from DynamoDB table")
+                else:
+                    logger.warning(
+                        f"No item found for {kbId}-{ds_id} in DynamoDB table"
+                    )
 
-                status = StatusResponse.SUCCESSFUL.value
+            for eventbridge_rule_name in eventbridge_rules:
+                if not _is_eventbrige_rule_used(
+                    rule_name=eventbridge_rule_name,
+                    kb_inventory_table=table,
+                ):
+                    _delete_eventbridge_rule(
+                        rule_name=eventbridge_rule_name,
+                    )
+                    logger.info(
+                        f"EventBridge Rule {eventbridge_rule_name} successfully deleted."
+                    )
+                else:
+                    logger.info(
+                        f"EventBridge Rule {eventbridge_rule_name} is in use. Skipping deletion."
+                    )
+
+            status = StatusResponse.SUCCESSFUL.value
         except ClientError as err:
             logger.error(err)
             logger.exception(err)
@@ -731,13 +767,46 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
                 knowledgeBaseId=kbId,
                 dataSourceId=dataSourceId,
             )
+            item = table.get_item(
+                Key={
+                    "KnowledgeBaseId": kbId,
+                    "DataSourceId": dataSourceId,
+                }
+            )
             table.delete_item(
                 Key={
                     "KnowledgeBaseId": kbId,
                     "DataSourceId": dataSourceId,
                 }
             )
-            logger.info(f"Remove record {kbId}-{dataSourceId} from DynamoDB table")
+            
+            if "Item" not in item:
+                logger.warning(
+                    f"No item found for {kbId}-{dataSourceId} in DynamoDB table"
+                )
+
+            else:
+                item = item["Item"]
+                if item.get("S3DataProcessingRuleName"):
+
+                    if not _is_eventbrige_rule_used(
+                        rule_name=item["S3DataProcessingRuleName"],
+                        kb_inventory_table=table,
+                    ):
+                        _delete_eventbridge_rule(
+                            rule_name=item["S3DataProcessingRuleName"],
+                        )
+                        logger.info(
+                            f"EventBridge Rule {item['S3DataProcessingRuleName']} successfully deleted."
+                        )
+                    else:
+                        logger.info(
+                            f"EventBridge Rule {item['S3DataProcessingRuleName']} in use"
+                        )
+                else:
+                    logger.warning(f"No S3DataProcessingRuleName found")
+                    logger.debug(f"item: {item}")
+
             status = StatusResponse.SUCCESSFUL.value
 
         except ClientError as err:
@@ -938,16 +1007,23 @@ def _create_data_source(
 
     ds_id = response_ds_creation["dataSource"]["dataSourceId"]
 
+    rule_name = _get_or_create_event_rule(
+        dataSourcePrefix=props.dataSourcePrefix,
+        inputPrefix=props.inputPrefix,
+        kbInventoryTable=table,
+    )
+
     table.update_item(
         Key={
             "KnowledgeBaseId": kb_id,
             "DataSourceId": ds_id,
         },
-        UpdateExpression="SET DataSourcePrefix = :dsPrefix, RawInputPrefix = :rawPrefix, CreatedBy = :creator",
+        UpdateExpression="SET DataSourcePrefix = :dsPrefix, RawInputPrefix = :rawPrefix, CreatedBy = :creator, S3DataProcessingRuleName = :s3DataProcessingRuleName",
         ExpressionAttributeValues={
             ":dsPrefix": props.dataSourcePrefix,
             ":rawPrefix": props.inputPrefix,
             ":creator": user_id,
+            ":s3DataProcessingRuleName": rule_name,
         },
     )
     return ds_id
@@ -966,3 +1042,122 @@ def _check_on_kb_delete(kb_id: str):
         # KB no longer exists - deletion successful
         logger.info(f"KB {kb_id} successfully deleted.")
         return
+
+def _delete_eventbridge_rule(rule_name: str):
+    list_targets_response = EVENTS_CLIENT.list_targets_by_rule(Rule=rule_name)
+    target_ids = [target["Id"] for target in list_targets_response.get("Targets", [])]
+    EVENTS_CLIENT.remove_targets(Rule=rule_name, Ids=target_ids)
+    EVENTS_CLIENT.delete_rule(Name=rule_name)
+
+
+def _get_or_create_event_rule(
+    dataSourcePrefix: str,
+    inputPrefix: str,
+    kbInventoryTable,
+):
+    rule_name = _find_existing_rule(
+        dataSourcePrefix, inputPrefix, kbInventoryTable
+    )
+    if not rule_name:
+
+        logger.info(f"Creating new EventBridge Rule")
+        random_uuid = str(uuid.uuid4())
+        rule_name = f"{STACK_NAME}-{random_uuid}-s3DataProcessing"
+        EVENTS_CLIENT.put_rule(
+            Name=rule_name,
+            EventPattern=json.dumps(
+                {
+                    "source": ["aws.s3"],
+                    "detail-type": ["Object Created", "Object Deleted"],
+                    "detail": {
+                        "bucket": {"name": [DATA_BUCKET_ARN.split(":")[-1]]},
+                        "object": {"key": [{"prefix": f"{inputPrefix}/"}]},
+                    },
+                }
+            ),
+        )
+
+        EVENTS_CLIENT.put_targets(
+            Rule=rule_name,
+            Targets=[
+                {
+                    "Id": f"{random_uuid}-default",
+                    "Arn": START_PIPELINE_QUEUE_ARN,
+                    "InputTransformer": {
+                        "InputPathsMap": {
+                            "detail-bucket-name": "$.detail.bucket.name",
+                            "detail-object-etag": "$.detail.object.etag",
+                            "detail-object-key": "$.detail.object.key",
+                            "detail-type": "$.detail-type",
+                            "time": "$.time",
+                        },
+                        "InputTemplate": json.dumps(
+                            {
+                                "bucket": "<detail-bucket-name>",
+                                "key": "<detail-object-key>",
+                                "s3RequestTimestamp": "<time>",
+                                "etag": "<detail-object-etag>",
+                                "detailType": "<detail-type>",
+                                "prefixInput": inputPrefix,
+                                "prefixDataSource": dataSourcePrefix,
+                                "prefixProcessing": "processing",
+                                "midfixStaging": "input",
+                                "midfixTranscribe": "transcribe",
+                                "transcribeJobPrefix": re.sub(
+                                    r"[^a-z0-9._-]+", "-", STACK_NAME.lower()
+                                ),
+                                "stackName": STACK_NAME,
+                                "languageCode": "en-US",
+                            }
+                        ),
+                    },
+                }
+            ],
+        )
+        logger.info(f"EventBridge Rule {rule_name} successfully created.")
+    else:
+        logger.info(f"Using already existing EventBridge Rule {rule_name}.")
+    return rule_name
+
+
+def _find_existing_rule(dataSourcePrefix: str, inputPrefix: str, kbInventoryTable):
+    response = kbInventoryTable.scan(
+        ProjectionExpression="DataSourcePrefix, RawInputPrefix, S3DataProcessingRuleName"
+    )
+
+    data = response["Items"]
+
+    while "LastEvaluatedKey" in response:
+        response = kbInventoryTable.scan(
+            ProjectionExpression="DataSourcePrefix, RawInputPrefix, S3DataProcessingRuleName",
+            ExclusiveStartKey=response["LastEvaluatedKey"],
+        )
+        data.extend(response["Items"])
+
+    for item in data:
+        if (
+            item["DataSourcePrefix"] == dataSourcePrefix
+            and item["RawInputPrefix"] == inputPrefix
+        ):
+            return item["S3DataProcessingRuleName"]
+    return None
+
+
+def _is_eventbrige_rule_used(rule_name: str, kb_inventory_table):
+    response = kb_inventory_table.scan(
+        ProjectionExpression="S3DataProcessingRuleName"
+    )
+
+    data = response["Items"]
+
+    while "LastEvaluatedKey" in response:
+        response = kb_inventory_table.scan(
+            ProjectionExpression="S3DataProcessingRuleName",
+            ExclusiveStartKey=response["LastEvaluatedKey"],
+        )
+        data.extend(response["Items"])
+
+    for item in data:
+        if item.get("S3DataProcessingRuleName") == rule_name:
+            return True
+    return False

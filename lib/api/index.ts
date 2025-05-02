@@ -39,6 +39,7 @@ export interface ChatbotApiProps {
     readonly predefinedQuestionsTable: dynamodb.Table;
     readonly dataPrivateBucket: s3.Bucket;
     readonly dataPrivateBucketAccessRole: iam.Role;
+    readonly queueStartPipeline: cdk.aws_sqs.Queue
 }
 
 /**
@@ -113,6 +114,7 @@ export class ChatbotApi extends Construct {
             sessionsTable: chatTables.sessionsTable,
             byUserIdIndex: chatTables.byUserIdIndex,
             dataBucket: props.dataBucket,
+            queueStartPipeline: props.queueStartPipeline,
         });
 
         const realtimeBackend = new WebsocketApiBackend(this, "RealtimeBackend", {

@@ -40,6 +40,7 @@ export interface HttpApiBackendProps {
     readonly kbInventoryTable: dynamodb.Table;
     readonly vectorCollection: VectorCollection;
     readonly kbRole: iam.IRole;
+    readonly queueStartPipeline: cdk.aws_sqs.Queue
 }
 
 /**
@@ -81,6 +82,7 @@ export class HttpApiBackend extends Construct {
                 PREDEFINED_QUESTIONS_TABLE_NAME: props.predefinedQuestionsTable.tableName,
                 PRIVATE_DATA_BUCKET_ROLE_ARN: props.dataPrivateBucketAccessRole.roleArn,
                 REGION_NAME: cdk.Aws.REGION,
+                START_PIPELINE_QUEUE_ARN: props.queueStartPipeline.queueArn,
             },
             runtime: props.shared.pythonRuntime,
             timeout: cdk.Duration.minutes(15),
@@ -105,6 +107,21 @@ export class HttpApiBackend extends Construct {
             new iam.PolicyStatement({
                 actions: ["iam:PassRole"],
                 resources: [props.kbRole.roleArn],
+            })
+        );
+
+        lambdaResolver.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: [
+                    "events:PutRule",
+                    "events:PutTargets",
+                    "events:DeleteRule",
+                    "events:ListTargetsByRule",
+                    "events:RemoveTargets"
+                ],
+                resources: [
+                    `arn:aws:events:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:rule/*`,
+                ],
             })
         );
 

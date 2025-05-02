@@ -247,6 +247,7 @@ export class VectorKnowledgeBase extends Construct {
                     DataSourceId: dataSource.dataSourceId,
                     RawInputPrefix: elem,
                     DataSourcePrefix: inclusionPrefix,
+                    S3DataProcessingRuleName:s3InputEventRule.ruleName,
                 });
             });
         });
