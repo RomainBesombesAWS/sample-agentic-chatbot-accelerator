@@ -12,9 +12,10 @@ from retrying import retry
 from datetime import datetime, timezone
 
 from boto3.dynamodb.conditions import Attr, Key
+from boto3.resources.factory.dynamodb import Table
 import pydantic
 
-from typing import Sequence, Mapping, Dict, Any
+from typing import Sequence, Mapping, Dict, Any, Optional
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from genai_core.api_helper.auth import fetch_user_id
@@ -1043,7 +1044,16 @@ def _check_on_kb_delete(kb_id: str):
         logger.info(f"KB {kb_id} successfully deleted.")
         return
 
-def _delete_eventbridge_rule(rule_name: str):
+def _delete_eventbridge_rule(rule_name: str) -> None:
+    """
+    Delete an EventBridge rule and its associated targets.
+
+    Args:
+        rule_name (str): The name of the EventBridge rule to be deleted.
+
+    Returns:
+        None
+    """
     list_targets_response = EVENTS_CLIENT.list_targets_by_rule(Rule=rule_name)
     target_ids = [target["Id"] for target in list_targets_response.get("Targets", [])]
     EVENTS_CLIENT.remove_targets(Rule=rule_name, Ids=target_ids)
@@ -1053,8 +1063,24 @@ def _delete_eventbridge_rule(rule_name: str):
 def _get_or_create_event_rule(
     dataSourcePrefix: str,
     inputPrefix: str,
-    kbInventoryTable,
-):
+    kbInventoryTable: Table,
+) -> str:
+    """
+    Get an existing EventBridge rule or create a new one for S3 data processing.
+
+    This function first attempts to find an existing rule that matches the given
+    data source and input prefixes. If no matching rule is found, it creates a new
+    EventBridge rule for processing S3 events (object creation and deletion) for
+    the specified input prefix.
+
+    Args:
+        dataSourcePrefix (str): The prefix for the data source in S3.
+        inputPrefix (str): The prefix for the input data in S3.
+        kbInventoryTable (Table): The DynamoDB table object for the knowledge base inventory.
+
+    Returns:
+        str: The name of the existing or newly created EventBridge rule.
+    """
     rule_name = _find_existing_rule(
         dataSourcePrefix, inputPrefix, kbInventoryTable
     )
@@ -1120,7 +1146,22 @@ def _get_or_create_event_rule(
     return rule_name
 
 
-def _find_existing_rule(dataSourcePrefix: str, inputPrefix: str, kbInventoryTable):
+def _find_existing_rule(dataSourcePrefix: str, inputPrefix: str, kbInventoryTable: Table) -> Optional[str]:
+    """
+    Find an existing EventBridge rule for a given data source and input prefix combination.
+
+    This function scans the knowledge base inventory table to find an existing EventBridge rule
+    that matches the provided data source prefix and input prefix. It's used to avoid creating
+    duplicate rules for the same S3 event configuration.
+
+    Args:
+        dataSourcePrefix (str): The prefix for the data source in S3.
+        inputPrefix (str): The prefix for the input data in S3.
+        kbInventoryTable (Table): The DynamoDB table object for the knowledge base inventory.
+
+    Returns:
+        Optional[str]: The name of the existing EventBridge rule if found, None otherwise.
+    """
     response = kbInventoryTable.scan(
         ProjectionExpression="DataSourcePrefix, RawInputPrefix, S3DataProcessingRuleName"
     )
@@ -1143,7 +1184,21 @@ def _find_existing_rule(dataSourcePrefix: str, inputPrefix: str, kbInventoryTabl
     return None
 
 
-def _is_eventbrige_rule_used(rule_name: str, kb_inventory_table):
+def _is_eventbrige_rule_used(rule_name: str, kb_inventory_table: Table) -> bool:
+    """
+    Check if an EventBridge rule is still in use by any knowledge base.
+
+    This function scans the knowledge base inventory table to determine
+    if the given EventBridge rule name is associated with any existing
+    knowledge base data sources.
+
+    Args:
+        rule_name (str): The name of the EventBridge rule to check.
+        kb_inventory_table: The DynamoDB table object for the knowledge base inventory.
+
+    Returns:
+        bool: True if the rule is still in use, False otherwise.
+    """
     response = kb_inventory_table.scan(
         ProjectionExpression="S3DataProcessingRuleName"
     )
