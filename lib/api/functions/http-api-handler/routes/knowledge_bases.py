@@ -12,7 +12,6 @@ from retrying import retry
 from datetime import datetime, timezone
 
 from boto3.dynamodb.conditions import Attr, Key
-from boto3.resources.factory.dynamodb import Table
 import pydantic
 
 from typing import Sequence, Mapping, Dict, Any, Optional
@@ -1063,7 +1062,7 @@ def _delete_eventbridge_rule(rule_name: str) -> None:
 def _get_or_create_event_rule(
     dataSourcePrefix: str,
     inputPrefix: str,
-    kbInventoryTable: Table,
+    kbInventoryTable: Any,
 ) -> str:
     """
     Get an existing EventBridge rule or create a new one for S3 data processing.
@@ -1076,7 +1075,7 @@ def _get_or_create_event_rule(
     Args:
         dataSourcePrefix (str): The prefix for the data source in S3.
         inputPrefix (str): The prefix for the input data in S3.
-        kbInventoryTable (Table): The DynamoDB table object for the knowledge base inventory.
+        kbInventoryTable (Any): The DynamoDB table object for the knowledge base inventory.
 
     Returns:
         str: The name of the existing or newly created EventBridge rule.
@@ -1146,7 +1145,7 @@ def _get_or_create_event_rule(
     return rule_name
 
 
-def _find_existing_rule(dataSourcePrefix: str, inputPrefix: str, kbInventoryTable: Table) -> Optional[str]:
+def _find_existing_rule(dataSourcePrefix: str, inputPrefix: str, kbInventoryTable: Any) -> Optional[str]:
     """
     Find an existing EventBridge rule for a given data source and input prefix combination.
 
@@ -1157,7 +1156,7 @@ def _find_existing_rule(dataSourcePrefix: str, inputPrefix: str, kbInventoryTabl
     Args:
         dataSourcePrefix (str): The prefix for the data source in S3.
         inputPrefix (str): The prefix for the input data in S3.
-        kbInventoryTable (Table): The DynamoDB table object for the knowledge base inventory.
+        kbInventoryTable (Any): The DynamoDB table object for the knowledge base inventory.
 
     Returns:
         Optional[str]: The name of the existing EventBridge rule if found, None otherwise.
@@ -1184,7 +1183,7 @@ def _find_existing_rule(dataSourcePrefix: str, inputPrefix: str, kbInventoryTabl
     return None
 
 
-def _is_eventbrige_rule_used(rule_name: str, kb_inventory_table: Table) -> bool:
+def _is_eventbrige_rule_used(rule_name: str, kb_inventory_table: Any) -> bool:
     """
     Check if an EventBridge rule is still in use by any knowledge base.
 
@@ -1194,7 +1193,7 @@ def _is_eventbrige_rule_used(rule_name: str, kb_inventory_table: Table) -> bool:
 
     Args:
         rule_name (str): The name of the EventBridge rule to check.
-        kb_inventory_table: The DynamoDB table object for the knowledge base inventory.
+        kb_inventory_table (Any): The DynamoDB table object for the knowledge base inventory.
 
     Returns:
         bool: True if the rule is still in use, False otherwise.
