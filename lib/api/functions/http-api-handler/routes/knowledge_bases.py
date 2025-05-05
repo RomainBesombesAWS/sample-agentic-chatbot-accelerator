@@ -1011,6 +1011,7 @@ def _create_data_source(
         dataSourcePrefix=props.dataSourcePrefix,
         inputPrefix=props.inputPrefix,
         kbInventoryTable=table,
+        user_id=user_id,
     )
 
     table.update_item(
@@ -1063,6 +1064,7 @@ def _get_or_create_event_rule(
     dataSourcePrefix: str,
     inputPrefix: str,
     kbInventoryTable: Any,
+    user_id: str,
 ) -> str:
     """
     Get an existing EventBridge rule or create a new one for S3 data processing.
@@ -1076,6 +1078,7 @@ def _get_or_create_event_rule(
         dataSourcePrefix (str): The prefix for the data source in S3.
         inputPrefix (str): The prefix for the input data in S3.
         kbInventoryTable (Any): The DynamoDB table object for the knowledge base inventory.
+        user_id (str): Cognito user id.
 
     Returns:
         str: The name of the existing or newly created EventBridge rule.
@@ -1087,7 +1090,7 @@ def _get_or_create_event_rule(
 
         logger.info(f"Creating new EventBridge Rule")
         random_uuid = str(uuid.uuid4())
-        rule_name = f"{STACK_NAME}-{random_uuid}-s3DataProcessing"
+        rule_name = f"{ENV_PREFIX.lower()}-{STACK_NAME.lower()}stack-{random_uuid}"
         EVENTS_CLIENT.put_rule(
             Name=rule_name,
             EventPattern=json.dumps(
@@ -1100,7 +1103,22 @@ def _get_or_create_event_rule(
                     },
                 }
             ),
+            Tags=[
+                {
+                    "Key": "Stack",
+                    "Value": STACK_NAME
+                },
+                {
+                    "Key": "Environment",
+                    "Value": ENV_PREFIX
+                },
+                {
+                    "Key": "CreatedBy",
+                    "Value": user_id
+                },                                
+            ],
         )
+
 
         EVENTS_CLIENT.put_targets(
             Rule=rule_name,

@@ -117,7 +117,8 @@ export class HttpApiBackend extends Construct {
                     "events:PutTargets",
                     "events:DeleteRule",
                     "events:ListTargetsByRule",
-                    "events:RemoveTargets"
+                    "events:RemoveTargets",
+                    "events:TagResource",
                 ],
                 resources: [
                     `arn:aws:events:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:rule/*`,
