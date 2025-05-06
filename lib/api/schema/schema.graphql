@@ -96,6 +96,7 @@ type Mutation {
     # Configurations
     deleteConfiguration(configName: String!): DeleteConfigurationResult @aws_cognito_user_pools
     createConfiguration(configName: String!, configValue: String!, isAgenticMode: Boolean): AdminOpsResult @aws_cognito_user_pools
+    shareConfiguration(configName: String!): AdminOpsResult @aws_cognito_user_pools
     # Feedback
     publishFeedback(feedback: String!, messageId: String!, messageType:String!, sessionId: String!): Boolean @aws_cognito_user_pools
     # Knowledge bases

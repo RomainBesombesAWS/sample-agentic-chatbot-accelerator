@@ -79,6 +79,17 @@ export const createConfiguration = /* GraphQL */ `mutation CreateConfiguration(
   APITypes.CreateConfigurationMutationVariables,
   APITypes.CreateConfigurationMutation
 >;
+export const shareConfiguration = /* GraphQL */ `mutation ShareConfiguration($configName: String!) {
+  shareConfiguration(configName: $configName) {
+    id
+    status
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.ShareConfigurationMutationVariables,
+  APITypes.ShareConfigurationMutation
+>;
 export const publishFeedback = /* GraphQL */ `mutation PublishFeedback(
   $feedback: String!
   $messageId: String!

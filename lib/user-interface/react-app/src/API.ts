@@ -166,6 +166,18 @@ export type CreateConfigurationMutation = {
   } | null,
 };
 
+export type ShareConfigurationMutationVariables = {
+  configName: string,
+};
+
+export type ShareConfigurationMutation = {
+  shareConfiguration?:  {
+    __typename: "AdminOpsResult",
+    id?: string | null,
+    status: ResponseStatus,
+  } | null,
+};
+
 export type PublishFeedbackMutationVariables = {
   feedback: string,
   messageId: string,

@@ -222,3 +222,41 @@ def create_configuration(
         logger.exception(error)
     response["status"] = StatusResponse.SUCCESSFUL.value
     return response
+
+
+@router.resolver(field_name="shareConfiguration")
+@tracer.capture_method
+@fetch_user_id(router)
+def share_configuration(user_id: str, configName: str) -> Mapping:
+    """Updates an inference configuration to mark it as shared (non-custom) so that it becomes visible to other users.
+
+    Args:
+        user_id (str): The ID of the user who owns the configuration
+        configName (str): The name/identifier of the configuration to be shared
+
+    Returns:
+        Mapping: A dictionary containing:
+            - id (str): The name of the configuration that was shared
+            - status (str): The status of the operation:
+                - SUCCESSFUL: Configuration shared successfully
+                - SERVICE_ERROR: Error occurred while updating DynamoDB
+
+    Raises:
+        ClientError: If there is an error accessing DynamoDB, logged as error
+    """
+    logger.info(
+        f"User {user_id} is about to share the configuration {configName} with the other users"
+    )
+
+    try:
+        TABLE.update_item(
+            Key={"ConfigName": configName, "UserId": user_id},
+            UpdateExpression="SET IsCustom = :sharedTag",
+            ExpressionAttributeValues={":sharedTag": False},
+        )
+    except ClientError as err:
+        logger.error(f"Configuration share failed: {err}")
+        logger.exception(err)
+        return {"id": configName, "status": StatusResponse.SERVICE_ERROR.value}
+
+    return {"id": configName, "status": StatusResponse.SUCCESSFUL.value}
