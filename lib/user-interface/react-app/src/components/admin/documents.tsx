@@ -92,6 +92,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
         visible: false,
         id: "",
         value: "",
+        kbId: "",
     };
     const [metadataDialog, setMetadataDialog] = useState<MetadataConfig>(resetMetadataConfigDialog);
     const [metadataFile, setMetadataFile] = useState<File[]>([]);
@@ -537,6 +538,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                 ...resetMetadataConfigDialog,
                 id: selectedItems[0].id,
                 value: result.data.getDocumentMetadata,
+                kbId: selectedKB.id,
             });
         } catch (error) {
             console.log(Utils.getErrorMessage(error));
