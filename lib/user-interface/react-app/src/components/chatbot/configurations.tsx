@@ -199,7 +199,7 @@ export default function Configurations(props: ConfigurationsProps) {
             {selectedItems.length > 1
                 ? `Are you sure that you want to make ${selectedItems.length} configurations visible to other users ?`
                 : selectedItems.length === 1
-                  ? `Are you sure that you want to make visible the configuration [${selectedItems[0].id}] ?`
+                  ? `Are you sure that you want to make visible the configuration [${selectedItems[0].id}] to other users?`
                   : "Placeholder"}
         </Modal>
     );
@@ -497,6 +497,11 @@ export default function Configurations(props: ConfigurationsProps) {
                                             text: "Copy configuration",
                                         },
                                         {
+                                            id: "share",
+                                            text: "Share configuration",
+                                            disabled: !e.isCustom,
+                                        },
+                                        {
                                             id: "delete",
                                             text: "Delete",
                                             disabled: !e.isCustom,
@@ -537,6 +542,10 @@ export default function Configurations(props: ConfigurationsProps) {
                                                             err,
                                                         );
                                                     });
+                                                break;
+                                            case "share":
+                                                setSelectedItems([e]);
+                                                setShowModalShare(true);
                                                 break;
                                         }
                                     }}
