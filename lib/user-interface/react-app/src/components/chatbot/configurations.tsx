@@ -3,29 +3,32 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
-import { generateClient } from "aws-amplify/api";
+import { useCollection } from "@cloudscape-design/collection-hooks";
 import {
     Alert,
     Box,
-    SpaceBetween,
-    Table,
-    Pagination,
-    CollectionPreferences,
-    Header,
     Button,
     ButtonDropdown,
-    TableProps,
+    CollectionPreferences,
+    Header,
     Modal,
+    Pagination,
     Select,
+    SpaceBetween,
+    Table,
+    TableProps,
 } from "@cloudscape-design/components";
-import { useCollection } from "@cloudscape-design/collection-hooks";
-import { useState, useEffect, useContext, useCallback } from "react";
-import { AppContext } from "../../common/app-context";
+import { generateClient } from "aws-amplify/api";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { Configuration } from "../../API";
+import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 import { listConfigurations as listConfigurationsQuery } from "../../graphql/queries";
 
-import { deleteConfiguration as deleteConfigurationMut } from "../../graphql/mutations";
+import {
+    deleteConfiguration as deleteConfigurationMut,
+    shareConfiguration as shareConfigurationMut,
+} from "../../graphql/mutations";
 
 import { InferenceConfigurationManager } from "../admin/configure/inference-config";
 import { InferenceConfig } from "../admin/configure/types";
@@ -45,6 +48,7 @@ export default function Configurations(props: ConfigurationsProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [globalError, setGlobalError] = useState<string | undefined>(undefined);
     const [showModalDelete, setShowModalDelete] = useState(false);
+    const [showModalShare, setShowModalShare] = useState(false);
 
     const [selectedType, setSelectedType] = useState<string | null>(null);
     const [selectedMode, setSelectedMode] = useState<string | null>(null);
@@ -89,7 +93,7 @@ export default function Configurations(props: ConfigurationsProps) {
         sorting: {
             defaultState: {
                 sortingColumn: {
-                    sortingField: "id", // Default sort by name
+                    sortingField: "id",
                 },
                 isDescending: false,
             },
@@ -141,14 +145,64 @@ export default function Configurations(props: ConfigurationsProps) {
                 apiClient.graphql({
                     query: deleteConfigurationMut,
                     variables: { configName: s.id },
-                })
-            )
+                }),
+            ),
         );
         await listConfigurations();
         setIsLoading(false);
         setShowModalDelete(false);
         setSelectedItems([]);
     };
+
+    const handleShare = async () => {
+        if (selectedItems.length === 0) return;
+
+        try {
+            await Promise.all(
+                selectedItems.map((s) =>
+                    apiClient.graphql({
+                        query: shareConfigurationMut,
+                        variables: { configName: s.id },
+                    }),
+                ),
+            );
+
+            setShowModalShare(false);
+            setIsLoading(true);
+            await listConfigurations();
+            setIsLoading(false);
+            setSelectedItems([]);
+        } catch (error) {
+            console.error("Error while sharing configuration:", error);
+        }
+    };
+
+    const shareModal = (
+        <Modal
+            visible={showModalShare}
+            onDismiss={() => setShowModalShare(false)}
+            header="Share configuration with other users"
+            closeAriaLabel="Close modal"
+            footer={
+                <Box float="right">
+                    <SpaceBetween direction="horizontal" size="xs">
+                        <Button variant="link" onClick={() => setShowModalShare(false)}>
+                            Cancel
+                        </Button>
+                        <Button variant="primary" onClick={handleShare}>
+                            Share
+                        </Button>
+                    </SpaceBetween>
+                </Box>
+            }
+        >
+            {selectedItems.length > 1
+                ? `Are you sure that you want to make ${selectedItems.length} configurations visible to other users ?`
+                : selectedItems.length === 1
+                  ? `Are you sure that you want to make visible the configuration [${selectedItems[0].id}] ?`
+                  : "Placeholder"}
+        </Modal>
+    );
 
     return (
         <>
@@ -173,10 +227,10 @@ export default function Configurations(props: ConfigurationsProps) {
                 {selectedItems.length > 1
                     ? `Do you want to delete ${selectedItems.length} configurations?`
                     : selectedItems.length === 1
-                    ? `Do you want to delete the ${
-                          selectedItems[0].isCustom ? "Custom" : "Default"
-                      } configuration ${selectedItems[0].id}?`
-                    : "Delete the selected config?"}
+                      ? `Do you want to delete the ${
+                            selectedItems[0].isCustom ? "Custom" : "Shared"
+                        } configuration ${selectedItems[0].id}?`
+                      : "Delete the selected config?"}
             </Modal>
             {globalError && (
                 <Alert
@@ -284,12 +338,12 @@ export default function Configurations(props: ConfigurationsProps) {
 
                                         try {
                                             const parsedValue = JSON.parse(
-                                                selectedItem.value as string
+                                                selectedItem.value as string,
                                             );
                                             const formattedValue = JSON.stringify(
                                                 parsedValue,
                                                 null,
-                                                4
+                                                4,
                                             );
 
                                             setConfigDialog(
@@ -303,12 +357,12 @@ export default function Configurations(props: ConfigurationsProps) {
                                                         selectedItem.agentMode === null
                                                             ? undefined
                                                             : !!selectedItem.agentMode,
-                                                })
+                                                }),
                                             );
                                         } catch (error) {
                                             console.error(
                                                 "Error parsing configuration value:",
-                                                error
+                                                error,
                                             );
                                         }
                                     }}
@@ -316,11 +370,23 @@ export default function Configurations(props: ConfigurationsProps) {
                                     {t("CHATBOT.CONFIGURATION.VIEW_BUTTON")}
                                 </Button>
                                 <Button
+                                    iconAlt="Share config"
+                                    iconName="share"
+                                    variant="inline-link"
                                     disabled={
                                         selectedItems.length == 0 ||
                                         selectedItems.some((item) => !item.isCustom)
                                     }
-                                    disabledReason="Default configurations cannot be deleted."
+                                    onClick={() => setShowModalShare(true)}
+                                >
+                                    {"Share"}
+                                </Button>
+                                <Button
+                                    disabled={
+                                        selectedItems.length == 0 ||
+                                        selectedItems.some((item) => !item.isCustom)
+                                    }
+                                    disabledReason="Shared configurations cannot be deleted."
                                     iconAlt="Delete"
                                     iconName="remove"
                                     variant="inline-link"
@@ -344,7 +410,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                     selectedType
                                         ? {
                                               label:
-                                                  selectedType === "custom" ? "Custom" : "Default",
+                                                  selectedType === "custom" ? "Custom" : "Shared",
                                               value: selectedType,
                                           }
                                         : null
@@ -355,7 +421,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                 options={[
                                     { label: "All", value: "" },
                                     { label: "Custom", value: "custom" },
-                                    { label: "Default", value: "default" },
+                                    { label: "Shared", value: "default" },
                                 ]}
                                 selectedAriaLabel="Selected"
                                 expandToViewport={true}
@@ -403,7 +469,7 @@ export default function Configurations(props: ConfigurationsProps) {
                             id: "type",
                             header: "Type",
                             sortingField: "isCustom",
-                            cell: (e: Configuration) => (e.isCustom ? "Custom" : "Default"),
+                            cell: (e: Configuration) => (e.isCustom ? "Custom" : "Shared"),
                             isRowHeader: true,
                         },
                         {
@@ -450,7 +516,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                                     value: JSON.stringify(
                                                         JSON.parse(e.value as string),
                                                         null,
-                                                        4
+                                                        4,
                                                     ),
                                                     agentMode: e.agentMode || false,
                                                 }));
@@ -461,14 +527,14 @@ export default function Configurations(props: ConfigurationsProps) {
                                                     .then(() => {
                                                         // Optional: Add success notification here
                                                         console.log(
-                                                            "Configuration copied to clipboard"
+                                                            "Configuration copied to clipboard",
                                                         );
                                                     })
                                                     .catch((err) => {
                                                         // Optional: Add error handling here
                                                         console.error(
                                                             "Failed to copy configuration:",
-                                                            err
+                                                            err,
                                                         );
                                                     });
                                                 break;
@@ -480,6 +546,7 @@ export default function Configurations(props: ConfigurationsProps) {
                     ] as TableProps.ColumnDefinition<Configuration>[]
                 }
             />
+            {shareModal}
         </>
     );
 }

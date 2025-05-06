@@ -4,20 +4,20 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
-import { generateClient } from "aws-amplify/api";
-import { SpaceBetween, Select, FormField, Button, Alert } from "@cloudscape-design/components";
+import { Alert, Button, FormField, Select, SpaceBetween } from "@cloudscape-design/components";
 import PromptInput from "@cloudscape-design/components/prompt-input";
+import { generateClient } from "aws-amplify/api";
 import { Dispatch, SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReadyState } from "react-use-websocket";
 
+import { useTranslation } from "react-i18next";
 import { Utils } from "../../common/utils";
-import { receiveMessages } from "../../graphql/subscriptions";
 import { sendQuery } from "../../graphql/mutations";
 import {
-    listConfigurations,
     checkOnSyncInProgress as checkOnSyncInProgressQuery,
+    listConfigurations,
 } from "../../graphql/queries";
-import { useTranslation } from "react-i18next";
+import { receiveMessages } from "../../graphql/subscriptions";
 
 import {
     ChatBotAction,
@@ -25,18 +25,18 @@ import {
     ChatBotHistoryItem,
     ChatBotMessageResponse,
     ChatBotMessageType,
+    ChatbotMode,
     ChatBotRunRequest,
     ChatInputState,
-    LLMToken,
-    InferenceConfiguration,
     GroupedInferenceConfiguration,
-    ChatbotMode,
+    InferenceConfiguration,
     IngestionJobStatus,
+    LLMToken,
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
-import SpeechToText from "./speech-to-text";
 import PredefinedQuestions from "./predefined-questions";
+import SpeechToText from "./speech-to-text";
 
 /**
  * Interface representing the props for the ChatInputPanel component
@@ -106,7 +106,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     const [readyState, setReadyState] = useState<ReadyState>(ReadyState.UNINSTANTIATED);
     const [options, setOptions] = useState<GroupedInferenceConfiguration[]>([]);
     const [ingestionStatus, setIngestionStatus] = useState<IngestionJobStatus>(
-        IngestionJobStatus.Checking
+        IngestionJobStatus.Checking,
     );
 
     console.debug("Configuration:");
@@ -156,7 +156,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                 props.session.id,
                                 messageHistoryRef.current,
                                 response,
-                                messageTokens
+                                messageTokens,
                             );
 
                             if (
@@ -220,7 +220,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
             const isScrollToTheEnd =
                 Math.abs(
-                    window.innerHeight + window.scrollY - document.documentElement.scrollHeight
+                    window.innerHeight + window.scrollY - document.documentElement.scrollHeight,
                 ) <= 10;
 
             if (!isScrollToTheEnd) {
@@ -337,21 +337,21 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             console.log(configurations);
 
             const standardKBConfigs = configurations.filter(
-                (config) => !config.isCustom && !config.agentMode
+                (config) => !config.isCustom && !config.agentMode,
             );
             const standardAgentConfigs = configurations.filter(
-                (config) => !config.isCustom && config.agentMode
+                (config) => !config.isCustom && config.agentMode,
             );
             const customKBConfigs = configurations.filter(
-                (config) => config.isCustom && !config.agentMode
+                (config) => config.isCustom && !config.agentMode,
             );
             const customAgentConfigs = configurations.filter(
-                (config) => config.isCustom && config.agentMode
+                (config) => config.isCustom && config.agentMode,
             );
 
             setOptions([
                 {
-                    label: "Standard KB Configurations",
+                    label: "Shared KB Configurations",
                     options: standardKBConfigs.map((config) => ({
                         label: config.id,
                         value: config.value,
@@ -359,7 +359,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                     })),
                 },
                 {
-                    label: "Standard Agent Configurations",
+                    label: "Shared Agent Configurations",
                     options: standardAgentConfigs.map((config) => ({
                         label: config.id,
                         value: config.value,
@@ -367,7 +367,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                     })),
                 },
                 {
-                    label: "Custom KB Configurations",
+                    label: "Private KB Configurations",
                     options: customKBConfigs.map((config) => ({
                         label: config.id,
                         value: config.value,
@@ -375,7 +375,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                     })),
                 },
                 {
-                    label: "Custom Agent Configurations",
+                    label: "Private Agent Configurations",
                     options: customAgentConfigs.map((config) => ({
                         label: config.id,
                         value: config.value,
@@ -396,7 +396,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
     // Verify that for selected configuration the KB is the middle of a sync
     const pollForSyncStatus = async (
-        selectedConfiguration: InferenceConfiguration
+        selectedConfiguration: InferenceConfiguration,
     ): Promise<void> => {
         const POLLING_INTERVAL = 3000;
         const TIMEOUT = 10 * 60 * 1000;
@@ -412,7 +412,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                     knowledgeBaseIds.push(configValues.knowledgeBaseId);
                 } else if (selectedConfiguration.mode === ChatbotMode.Agent) {
                     configValues.knowledgeBaseConfigurations.map((kbConfig: any) =>
-                        knowledgeBaseIds.push(kbConfig.knowledgeBaseId)
+                        knowledgeBaseIds.push(kbConfig.knowledgeBaseId),
                     );
                 } else {
                     throw new Error("Unexpected value: " + selectedConfiguration.mode);
@@ -423,12 +423,12 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                         client.graphql({
                             query: checkOnSyncInProgressQuery,
                             variables: { kbId: kbId },
-                        })
-                    )
+                        }),
+                    ),
                 );
 
                 const noneInProgress = results.every(
-                    (result) => !result.data.checkOnSyncInProgress
+                    (result) => !result.data.checkOnSyncInProgress,
                 );
                 if (noneInProgress === true) {
                     setIngestionStatus(IngestionJobStatus.Ready);
@@ -514,7 +514,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                     selectedOption={props.configuration}
                                     onChange={({ detail }) =>
                                         props.setConfiguration(
-                                            detail.selectedOption as InferenceConfiguration
+                                            detail.selectedOption as InferenceConfiguration,
                                         )
                                     }
                                     options={options}
