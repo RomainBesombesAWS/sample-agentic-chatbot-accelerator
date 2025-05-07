@@ -3,8 +3,9 @@
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 */
-import { SystemConfig, ChunkingStrategyType, ActionGroupName } from "../lib/shared/types";
+import * as cdk from "aws-cdk-lib";
 import { existsSync, readFileSync } from "fs";
+import { ActionGroupName, ChunkingStrategyType, SystemConfig } from "../lib/shared/types";
 
 export function getConfig(): SystemConfig {
     if (existsSync("./bin/config.json")) {
@@ -67,8 +68,7 @@ export function getConfig(): SystemConfig {
 
         inferenceConfig: {
             knowledgeBaseId: "XXX", // to be replaced at construct time
-            modelArn:
-                "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0",
+            modelArn: `arn:${cdk.Aws.PARTITION}:bedrock:${cdk.Aws.REGION}::foundation-model/anthropic.claude-3-haiku-20240307-v1:0`,
             generationConfiguration: {
                 inferenceConfig: {
                     textInferenceConfig: {
