@@ -5,27 +5,26 @@
 // -------------------------------------------------------------------------
 import * as crypto from "crypto";
 
-import * as cdk from "aws-cdk-lib";
-import * as iam from "aws-cdk-lib/aws-iam";
-import * as s3 from "aws-cdk-lib/aws-s3";
-import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
-import * as events from "aws-cdk-lib/aws-events";
-import * as targets from "aws-cdk-lib/aws-events-targets";
-import * as sqs from "aws-cdk-lib/aws-sqs";
-import * as lambda from "aws-cdk-lib/aws-lambda";
-import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
-import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import {
+    bedrock,
     opensearchserverless as oss,
     opensearch_vectorindex as osvi,
 } from "@cdklabs/generative-ai-cdk-constructs";
-import { Construct } from "constructs";
-import { SystemConfig, ChunkingStrategyType } from "../shared/types";
-import { NagSuppressions } from "cdk-nag";
-import { generatePrefix, createLambda, createQueue } from "../shared/utils";
-import { Shared } from "../shared";
-import { KnowledgeBaseParameters } from "../shared/types";
 import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
+import * as cdk from "aws-cdk-lib";
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as events from "aws-cdk-lib/aws-events";
+import * as targets from "aws-cdk-lib/aws-events-targets";
+import * as iam from "aws-cdk-lib/aws-iam";
+import * as lambda from "aws-cdk-lib/aws-lambda";
+import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
+import * as s3 from "aws-cdk-lib/aws-s3";
+import * as sqs from "aws-cdk-lib/aws-sqs";
+import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
+import { Shared } from "../shared";
+import { ChunkingStrategyType, KnowledgeBaseParameters, SystemConfig } from "../shared/types";
+import { createLambda, createQueue, generatePrefix } from "../shared/utils";
 
 import { DefaultMap } from "../shared/utils";
 
@@ -81,16 +80,16 @@ export class VectorKnowledgeBase extends Construct {
             scope,
             props.shared,
             prefix,
-            kbInventoryTable
+            kbInventoryTable,
         );
         const dataSourceBucket = VectorKnowledgeBase.getOrCreateDataSourceBucket(
-            props.dataSourceBucket
+            props.dataSourceBucket,
         );
         const kbRole = VectorKnowledgeBase.getOrCreateKbRole(
             scope,
             prefix,
             dataSourceBucket,
-            ossVectorCollection
+            ossVectorCollection,
         );
 
         const embeddingModelConfig = props.knowledgeBaseParameters.embeddingModel;
@@ -99,14 +98,14 @@ export class VectorKnowledgeBase extends Construct {
             throw new Error(
                 `${
                     props.knowledgeBaseParameters.embeddingModel.modelId
-                } is not supported. Valid options are ${VALID_EMBEDDING_MODELS.join(", ")}`
+                } is not supported. Valid options are ${VALID_EMBEDDING_MODELS.join(", ")}`,
             );
         }
         if (!VALID_DIMENSIONS.includes(embeddingModelConfig.vectorDimension)) {
             throw new Error(
                 `${
                     embeddingModelConfig.vectorDimension
-                } is not supported. Valid options are ${VALID_DIMENSIONS.join(", ")}`
+                } is not supported. Valid options are ${VALID_DIMENSIONS.join(", ")}`,
             );
         }
 
@@ -199,7 +198,7 @@ export class VectorKnowledgeBase extends Construct {
             chunkingStrategy = bedrock.ChunkingStrategy.NONE;
         } else {
             throw new Error(
-                `Add implementation for chunking strategy type ${props.knowledgeBaseParameters.chunkingStrategy.type}`
+                `Add implementation for chunking strategy type ${props.knowledgeBaseParameters.chunkingStrategy.type}`,
             );
         }
 
@@ -237,7 +236,7 @@ export class VectorKnowledgeBase extends Construct {
                         knowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
                         dataSourceId: dataSource.dataSourceId,
                     }),
-                })
+                }),
             );
 
             const inputPrefixes = props.dataSourcePrefixToInputPrefixes.get(inclusionPrefix) ?? [];
@@ -247,7 +246,7 @@ export class VectorKnowledgeBase extends Construct {
                     DataSourceId: dataSource.dataSourceId,
                     RawInputPrefix: elem,
                     DataSourcePrefix: inclusionPrefix,
-                    S3DataProcessingRuleName:s3InputEventRule.ruleName,
+                    S3DataProcessingRuleName: s3InputEventRule.ruleName,
                 });
             });
         });
@@ -274,13 +273,13 @@ export class VectorKnowledgeBase extends Construct {
                     "bedrock:ListIngestionJobs",
                 ],
                 resources: [this.knowledgeBase.knowledgeBaseArn],
-            })
+            }),
         );
     }
 
     private static getOrCreateOssVectorStore(
         scope: Construct,
-        prefix: string
+        prefix: string,
     ): oss.VectorCollection {
         if (!this._vectorCollection) {
             this._vectorCollection = new oss.VectorCollection(scope, "OssVectorCollection", {
@@ -320,7 +319,7 @@ export class VectorKnowledgeBase extends Construct {
         scope: Construct,
         prefix: string,
         bucket: s3.Bucket,
-        ossVectorCollection: oss.VectorCollection
+        ossVectorCollection: oss.VectorCollection,
     ): iam.Role {
         if (!this._kbRole) {
             console.log("Creating KB ROle", `${prefix}-kbRole`);
@@ -343,7 +342,7 @@ export class VectorKnowledgeBase extends Construct {
                 effect: iam.Effect.ALLOW,
                 actions: ["bedrock:CreateKnowledgeBase"],
                 resources: ["*"],
-            })
+            }),
         );
 
         this._kbRole.addToPolicy(
@@ -354,8 +353,10 @@ export class VectorKnowledgeBase extends Construct {
                     "bedrock:TagResource",
                     "bedrock:UpdateKnowledgeBase",
                 ],
-                resources: [`arn:aws:bedrock:us-east-1:${cdk.Aws.ACCOUNT_ID}:knowledge-base/*`],
-            })
+                resources: [
+                    `arn:${cdk.Aws.PARTITION}:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:knowledge-base/*`,
+                ],
+            }),
         );
 
         this._kbRole.addToPolicy(
@@ -363,7 +364,7 @@ export class VectorKnowledgeBase extends Construct {
                 effect: iam.Effect.ALLOW,
                 actions: ["iam:PassRole"],
                 resources: [`arn:aws:iam::${cdk.Aws.ACCOUNT_ID}:role/${prefix}-kbRole`],
-            })
+            }),
         );
 
         // Add the new statements
@@ -372,7 +373,7 @@ export class VectorKnowledgeBase extends Construct {
                 effect: iam.Effect.ALLOW,
                 actions: ["bedrock:InvokeModel"],
                 resources: [`arn:aws:bedrock:${cdk.Aws.REGION}::foundation-model/*`],
-            })
+            }),
         );
 
         this._kbRole.addToPolicy(
@@ -383,7 +384,7 @@ export class VectorKnowledgeBase extends Construct {
                     `arn:aws:s3:::${bucket.bucketName}`,
                     `arn:aws:s3:::${bucket.bucketName}/*`,
                 ],
-            })
+            }),
         );
 
         this._kbRole.addToPolicy(
@@ -391,7 +392,7 @@ export class VectorKnowledgeBase extends Construct {
                 effect: iam.Effect.ALLOW,
                 actions: ["aoss:APIAccessAll"],
                 resources: [ossVectorCollection.collectionArn],
-            })
+            }),
         );
 
         return this._kbRole;
@@ -415,7 +416,7 @@ export class VectorKnowledgeBase extends Construct {
         scope: Construct,
         shared: Shared,
         prefix: string,
-        kbInventoryTable: dynamodb.Table
+        kbInventoryTable: dynamodb.Table,
     ): [sqs.Queue, lambda.Function] {
         if (!this._queueSyncPipeline) {
             this._funcStartSync = createLambda(scope, {
@@ -442,7 +443,7 @@ export class VectorKnowledgeBase extends Construct {
                     batchSize: 10,
                     maxBatchingWindow: cdk.Duration.seconds(10),
                     reportBatchItemFailures: true,
-                })
+                }),
             );
 
             NagSuppressions.addResourceSuppressions(
@@ -457,7 +458,7 @@ export class VectorKnowledgeBase extends Construct {
                         reason: "IAM role implicitly created by CDK.",
                     },
                 ],
-                true
+                true,
             );
         }
         return [this._queueSyncPipeline, this._funcStartSync];
