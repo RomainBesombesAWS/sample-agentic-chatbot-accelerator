@@ -37,7 +37,7 @@
         "react-i18next": "^15.4.1",
         "react-json-view-lite": "^2.3.0",
         "react-markdown": "^9.0.3",
-        "react-router-dom": "^7.1.1",
+        "react-router-dom": "^7.1.2",
         "react-speech-recognition": "^3.10.0",
         "react-syntax-highlighter": "^15.6.1",
         "react-textarea-autosize": "^8.5.7",
@@ -76,7 +76,8 @@
         "@aws-amplify/geo@2.3.12": {
             "fast-xml-parser": "4.4.1"
         },
-        "rollup@<3.29.5": "3.29.5"
+        "rollup@<3.29.5": "3.29.5",
+        "prismjs": "^1.30.0"
     },
     "resolutions": {
         "cross-spawn": "^7.0.5"
