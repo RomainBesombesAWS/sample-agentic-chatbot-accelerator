@@ -3,25 +3,28 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
+import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import * as cdk from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
-import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
-import { Construct } from "constructs";
 import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
 
-import { generatePrefix } from "../shared/utils";
 import { SystemConfig } from "../shared/types";
+import { generatePrefix } from "../shared/utils";
 
 const VALID_ORCHESTRATING_MODELS = [
+    // Anthropic models
     "anthropic.claude-3-haiku-20240307-v1:0",
     "anthropic.claude-3-sonnet-20240229-v1:0",
     "anthropic.claude-3-5-haiku-20241022-v1:0",
     "anthropic.claude-3-5-sonnet-20240620-v1:0",
-
     "anthropic.claude-3-5-sonnet-20241022-v2:0",
-    "anthropic.claude-3-5-haiku-20241022-v1:0",
-
     "anthropic.claude-3-7-sonnet-20250219-v1:0",
+    // Nova models
+    "amazon.nova-micro-v1:0",
+    "amazon.nova-lite-v1:0",
+    "amazon.nova-pro-v1:0",
+    "amazon.nova-premier-v1:0",
 ];
 
 /**
@@ -61,7 +64,7 @@ export class Agent extends Construct {
         if (!VALID_ORCHESTRATING_MODELS.includes(props.orchestratingModelId)) {
             throw new Error(
                 `${props.orchestratingModelId} is not supported. ` +
-                    `Valid options are ${VALID_ORCHESTRATING_MODELS.join(", ")}`
+                    `Valid options are ${VALID_ORCHESTRATING_MODELS.join(", ")}`,
             );
         }
 
@@ -104,14 +107,17 @@ export class Agent extends Construct {
                 resources: props.actionGroups
                     .map((ag) => ag.executor?.lambdaFunction?.functionArn)
                     .filter((arn): arn is string => arn !== undefined),
-            })
+            }),
         );
 
         this.agent.role.addToPrincipalPolicy(
             new iam.PolicyStatement({
                 actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
-                resources: [orchestratingModel.modelArn],
-            })
+                resources: [
+                    `arn:${cdk.Aws.PARTITION}:bedrock:${cdk.Aws.REGION}::foundation-model/*`,
+                    `arn:${cdk.Aws.PARTITION}:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`,
+                ],
+            }),
         );
 
         // Add the NagSuppression for the specific IAM policy
@@ -126,7 +132,7 @@ export class Agent extends Construct {
                         "construct and cannot be more specific.",
                 },
             ],
-            true
+            true,
         );
     }
 }
