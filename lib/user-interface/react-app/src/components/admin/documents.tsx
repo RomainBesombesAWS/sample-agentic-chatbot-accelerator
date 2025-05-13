@@ -581,6 +581,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
                 },
             });
 
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+
             setMetadataProcessingStatus({
                 status: "in-progress",
                 message: "Updating documents'metadata...",

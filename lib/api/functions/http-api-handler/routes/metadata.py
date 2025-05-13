@@ -7,6 +7,7 @@ import os
 import json
 import boto3
 from typing import Mapping
+
 from botocore.exceptions import ClientError
 
 from aws_lambda_powertools import Logger, Tracer
@@ -147,6 +148,7 @@ def batch_update_metadata(user_id: str, metadataFile: str) -> Mapping:
         }
     bucket_name = DATA_BUCKET_ARN.split(":")[-1]
     metadata_uri = f"s3://{bucket_name}/{metadataFile}"
+    logger.info(f"Metadata located at: {metadata_uri}")
 
     parsed_items = _parse_metadata_from_jsonl(metadata_uri)
     if not parsed_items:
@@ -223,9 +225,15 @@ def _parse_metadata_from_jsonl(metadata_obj_uri: str):
     results = []
 
     parts = metadata_obj_uri.replace("s3://", "").split("/")
+    logger.info(parts)
+
+    obj_bucket = parts[0]
+    logger.info(f"Bucket: {obj_bucket}")
+    obj_key = "/".join(parts[1:])
+    logger.info(f"Object key: {obj_key}")
 
     try:
-        response = S3_CLIENT.get_object(Bucket=parts[0], Key="/".join(parts[1:]))
+        response = S3_CLIENT.get_object(Bucket=obj_bucket, Key=obj_key)
 
         content = response["Body"].read().decode("utf-8")
 
