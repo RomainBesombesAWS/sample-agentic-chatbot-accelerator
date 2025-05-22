@@ -40,7 +40,7 @@ export interface HttpApiBackendProps {
     readonly kbInventoryTable: dynamodb.Table;
     readonly vectorCollection: VectorCollection;
     readonly kbRole: iam.IRole;
-    readonly queueStartPipeline: cdk.aws_sqs.Queue
+    readonly queueStartPipeline: cdk.aws_sqs.Queue;
 }
 
 /**
@@ -123,11 +123,11 @@ export class HttpApiBackend extends Construct {
                 resources: [
                     `arn:aws:events:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:rule/*`,
                 ],
-            })
+            }),
         );
 
         new oss.CfnAccessPolicy(this, "ManageIndexPolicyFromLambda", {
-            name: "dev-logosstack-pol-from-lambda".substring(0, 32),
+            name: `${prefix}-pol-from-lambda`.substring(0, 32),
             type: "data",
             policy: JSON.stringify([
                 {
