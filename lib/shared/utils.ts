@@ -8,11 +8,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import * as cdk from "aws-cdk-lib";
-import * as lambda from "aws-cdk-lib/aws-lambda";
-import * as sqs from "aws-cdk-lib/aws-sqs";
-import * as logs from "aws-cdk-lib/aws-logs";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as lambda from "aws-cdk-lib/aws-lambda";
+import * as logs from "aws-cdk-lib/aws-logs";
+import * as sqs from "aws-cdk-lib/aws-sqs";
 
 import { Construct } from "constructs";
 import { Shared } from ".";
@@ -59,7 +59,7 @@ export abstract class Utils {
  */
 export function generatePrefix(construct: Construct, prefix: string): string {
     const stackName = cdk.Stack.of(construct).stackName.toLowerCase();
-    return prefix ? `${prefix}-${stackName}` : stackName;
+    return stackName.includes(prefix) ? stackName : `${prefix}-${stackName}`;
 }
 
 /**
@@ -114,13 +114,13 @@ export function createLambda(construct: Construct, props: LambdaProps) {
 
     if (props.image && props.code && props.code instanceof lambda.Code) {
         throw new Error(
-            "When image is true and code is provided, code must be lambda.DockerImageCode"
+            "When image is true and code is provided, code must be lambda.DockerImageCode",
         );
     }
 
     if (props.image && props.code && props.code instanceof lambda.Code) {
         throw new Error(
-            "When image is false/undefined and code is provided, code must be lambda.Code"
+            "When image is false/undefined and code is provided, code must be lambda.Code",
         );
     }
 
@@ -148,7 +148,7 @@ export function createLambda(construct: Construct, props: LambdaProps) {
               code:
                   (props.code as lambda.DockerImageCode) ||
                   lambda.DockerImageCode.fromImageAsset(
-                      path.join(props.dir!, `./functions/${props.asset}`)
+                      path.join(props.dir!, `./functions/${props.asset}`),
                   ),
               ...common,
           })
@@ -157,7 +157,7 @@ export function createLambda(construct: Construct, props: LambdaProps) {
               code:
                   (props.code as lambda.Code) ||
                   props.shared.sharedCode.bundleWithLambdaAsset(
-                      path.join(props.dir!, `./functions/${props.asset}`)
+                      path.join(props.dir!, `./functions/${props.asset}`),
                   ),
               runtime: props.shared.pythonRuntime,
 
@@ -184,7 +184,7 @@ export function createLambda(construct: Construct, props: LambdaProps) {
                             "aws:ResourceTag/aws-cdk-vpc-endpoint": `VPC=${props.vpc.vpcId}`,
                         },
                     },
-                })
+                }),
             );
         }
     }
