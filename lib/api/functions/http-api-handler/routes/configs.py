@@ -13,11 +13,11 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
 from botocore.exceptions import ClientError
 from genai_core.api_helper.auth import fetch_user_id
-from genai_core.bedrock.types import (
-    KnowledgeBaseInferenceConfiguration,
-    AgentInferenceConfiguration,
-)
 from genai_core.api_helper.types import StatusResponse
+from genai_core.bedrock.types import (
+    AgentInferenceConfiguration,
+    KnowledgeBaseInferenceConfiguration,
+)
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -249,11 +249,23 @@ def share_configuration(user_id: str, configName: str) -> Mapping:
     )
 
     try:
-        TABLE.update_item(
-            Key={"ConfigName": configName, "UserId": user_id},
-            UpdateExpression="SET IsCustom = :sharedTag",
-            ExpressionAttributeValues={":sharedTag": False},
-        )
+        # Get the original item
+        response = TABLE.get_item(Key={"ConfigName": configName, "UserId": user_id})
+        item = response.get("Item")
+
+        if not item:
+            logger.warning(
+                f"No configuration found with name {configName} for user {user_id}"
+            )
+            return {"id": configName, "status": StatusResponse.SERVICE_ERROR.value}
+
+        # Create a new item with shared user ID
+        item["UserId"] = SHARED_USER_ID
+        item["IsCustom"] = False
+        TABLE.put_item(Item=item)
+
+        # Delete the original item
+        TABLE.delete_item(Key={"ConfigName": configName, "UserId": user_id})
     except ClientError as err:
         logger.error(f"Configuration share failed: {err}")
         logger.exception(err)
