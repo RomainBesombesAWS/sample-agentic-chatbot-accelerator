@@ -1,0 +1,35 @@
+variables:
+  UV_VERSION: "0.5"
+  PYTHON_VERSION: "3.13"
+  BASE_LAYER: bookworm-slim
+  UV_LINK_MODE: copy
+
+stages:
+  - lint
+  - test
+
+cache:
+  key: ${CI_COMMIT_REF_SLUG}-${PYTHON_VERSION}
+  paths:
+    - .venv/
+  policy: pull-push
+
+.setup: &setup
+  image: ghcr.io/astral-sh/uv:${UV_VERSION}-python${PYTHON_VERSION}-${BASE_LAYER}
+  before_script:
+    - apt-get update && apt-get install -y git
+    - if [ ! -d ".venv" ]; then uv venv; else echo "Using cached venv"; fi
+    - . .venv/bin/activate
+    - uv sync --group dev
+
+lint:
+  <<: *setup
+  stage: lint
+  script:
+    - pre-commit run --all-files
+
+# test:
+#   <<: *setup
+#   stage: test
+#   script:
+#     - pytest

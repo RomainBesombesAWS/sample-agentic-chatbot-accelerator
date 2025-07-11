@@ -6,12 +6,10 @@
 # ----------------------------------------------------------------------- #
 import os
 from datetime import datetime
-from dateutil import tz
 
-
-import boto3
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.typing import LambdaContext
+from dateutil import tz
 
 # ------------------------- Lambda Powertools ------------------------ #
 logger = Logger(service="Logos-actionGroups-dateTime")
@@ -41,8 +39,6 @@ def extract_parameter(parameters, name, param_type="string", default=None):
 def handler(event, context: LambdaContext):
     logger.debug(f"event: { event }")
 
-    agent = event["agent"]
-    actionGroup = event["actionGroup"]
     function = event["function"]
     session_attributes = event["sessionAttributes"]
     prompt_session_attributes = event["promptSessionAttributes"]
@@ -73,7 +69,7 @@ def handler(event, context: LambdaContext):
     if response_text:
         response_body = {"TEXT": {"body": response_text}}
     else:
-        response_body = {"TEXT": {"body": f"I fount no information"}}
+        response_body = {"TEXT": {"body": "I found no information"}}
 
     function_response = {
         "actionGroup": event["actionGroup"],

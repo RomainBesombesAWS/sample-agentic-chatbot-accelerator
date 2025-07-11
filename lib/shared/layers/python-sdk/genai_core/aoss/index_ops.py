@@ -7,28 +7,29 @@
 # ------------------------------------------------------------------------ #
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Mapping, Sequence, Union
+
 import boto3
-from typing import TYPE_CHECKING, Union, Sequence, Mapping
+from genai_core.exceptions import FailedIndexCreation, FailedIndexDeletion
 from opensearchpy import (
-    OpenSearch,
     AWSV4SignerAuth,
-    RequestsHttpConnection,
+    OpenSearch,
     OpenSearchException,
+    RequestsHttpConnection,
 )
 
 from .types import (
-    VectorDatabaseConfiguration,
     MetadataManagementField,
+    VectorDatabaseConfiguration,
 )
-from genai_core.exceptions import FailedIndexCreation, FailedIndexDeletion
 
 if TYPE_CHECKING:
-    from aws_lambda_powertools import Logger
     from logging import Logger as StdLogger
+
+    from aws_lambda_powertools import Logger
 
 
 class IndexManager:
-
     __vector_field_name__ = "bedrock-knowledge-base-default-vector"
     __text_chunk_name__ = "AMAZON_BEDROCK_TEXT_CHUNK"
     __metadata_name__ = "AMAZON_BEDROCK_METADATA"

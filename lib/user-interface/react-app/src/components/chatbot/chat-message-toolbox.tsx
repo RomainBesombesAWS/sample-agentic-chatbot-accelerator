@@ -61,7 +61,7 @@ export default function MessageToolbox(props: MessageToolboxProps) {
 
     const publishFeedback = async () => {
         console.log("@publishFeedback start");
-        let mutationSuccesful = false;
+        let mutationSuccessful = false;
 
         try {
             const response = await client.graphql({
@@ -74,15 +74,15 @@ export default function MessageToolbox(props: MessageToolboxProps) {
                 },
             });
 
-            mutationSuccesful = response.data.publishFeedback;
+            mutationSuccessful = response.data.publishFeedback;
 
-            if (!mutationSuccesful) {
+            if (!mutationSuccessful) {
                 console.error("Feedback sentiment sending failed");
             }
         } catch (err) {
             console.error("Mutation error:", err);
         }
-        console.log("@publishFeedback succesful");
+        console.log("@publishFeedback successful");
     };
 
     return (

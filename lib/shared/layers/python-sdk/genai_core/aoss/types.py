@@ -6,6 +6,7 @@
 # Helper functions for OpenSearch Serverless
 # ------------------------------------------------------------------------ #
 from enum import Enum
+
 from pydantic import BaseModel, computed_field
 
 

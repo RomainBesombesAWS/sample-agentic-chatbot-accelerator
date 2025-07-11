@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from enum import Enum
-from typing import Dict, List, Optional, Union, Any
+from typing import Dict, List, Optional, Union
 
 from genai_core.exceptions import InvalidReference
 from pydantic import BaseModel, field_serializer, model_validator

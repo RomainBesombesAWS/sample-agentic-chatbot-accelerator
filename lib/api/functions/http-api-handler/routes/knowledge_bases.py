@@ -3,39 +3,36 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ---------------------------------------------------------------------------- #
-import os
 import json
+import os
 import re
 import uuid
-import boto3
-from retrying import retry
 from datetime import datetime, timezone
+from typing import Any, Dict, Mapping, Optional, Sequence
 
-from boto3.dynamodb.conditions import Attr, Key
+import boto3
 import pydantic
-
-from typing import Sequence, Mapping, Dict, Any, Optional
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
-from genai_core.api_helper.auth import fetch_user_id
-from genai_core.aoss.index_ops import IndexManager
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
-
+from genai_core.aoss.index_ops import IndexManager
+from genai_core.aoss.types import DistanceType, Precision, VectorDatabaseConfiguration
+from genai_core.api_helper.auth import fetch_user_id
+from genai_core.api_helper.types import (
+    ChunkingType,
+)
+from genai_core.api_helper.types import DataSource as DataSourceInput
 from genai_core.api_helper.types import (
     KnowledgeBase,
+    KnowledgeBaseProps,
     S3DataSource,
     S3Document,
-    KnowledgeBaseProps,
-    ChunkingType,
-    DataSource as DataSourceInput,
+    StatusResponse,
 )
-from genai_core.api_helper.types import StatusResponse
-
-from genai_core.aoss.types import VectorDatabaseConfiguration, Precision, DistanceType
-
-from genai_core.exceptions import ReadFromDynamoError, LogosException
-
+from genai_core.exceptions import LogosException, ReadFromDynamoError
 from genai_core.processing.utils import generate_doc_hash
+from retrying import retry
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -87,12 +84,12 @@ def list_knowledge_bases(user_id: str) -> Sequence[Mapping]:
     """
     knowledge_bases = []
     logger.info(
-        f"Listing Knowledge bases created with Logos in {ENV_PREFIX if ENV_PREFIX else "???"} environment"
+        f"Listing Knowledge bases created with Logos in {ENV_PREFIX} environment"
     )
     try:
         response = BEDROCK_AGENT_CLIENT.list_knowledge_bases()
         for kb in response.get("knowledgeBaseSummaries", []):
-            kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kb["knowledgeBaseId"]}"
+            kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kb['knowledgeBaseId']}"
             kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
 
             tags = kb_tags.get("tags", {})
@@ -480,7 +477,7 @@ def create_knowledge_base(user_id: str, kbName: str, props: str) -> Dict:
     try:
         response = BEDROCK_AGENT_CLIENT.list_knowledge_bases()
         for kb in response.get("knowledgeBaseSummaries", []):
-            kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kb["knowledgeBaseId"]}"
+            kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kb['knowledgeBaseId']}"
             kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
             tags = kb_tags.get("tags", {})
             created_by = tags.get("CreatedBy", "Admin")
@@ -547,7 +544,7 @@ def create_knowledge_base(user_id: str, kbName: str, props: str) -> Dict:
             _create_data_source(table, user_id, kb_id, data_source_props)
 
     except ClientError as err:
-        logger.error(f"Knowledge base creation failed")
+        logger.error("Knowledge base creation failed")
         logger.exception(err)
         return {"status": StatusResponse.UNKNOWN_ERROR.value}
 
@@ -781,7 +778,7 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
                     "DataSourceId": dataSourceId,
                 }
             )
-            
+
             if "Item" not in item:
                 logger.warning(
                     f"No item found for {kbId}-{dataSourceId} in DynamoDB table"
@@ -790,7 +787,6 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
             else:
                 item = item["Item"]
                 if item.get("S3DataProcessingRuleName"):
-
                     if not _is_eventbrige_rule_used(
                         rule_name=item["S3DataProcessingRuleName"],
                         kb_inventory_table=table,
@@ -806,7 +802,7 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
                             f"EventBridge Rule {item['S3DataProcessingRuleName']} in use"
                         )
                 else:
-                    logger.warning(f"No S3DataProcessingRuleName found")
+                    logger.warning("No S3DataProcessingRuleName found")
                     logger.debug(f"item: {item}")
 
             status = StatusResponse.SUCCESSFUL.value
@@ -1046,6 +1042,7 @@ def _check_on_kb_delete(kb_id: str):
         logger.info(f"KB {kb_id} successfully deleted.")
         return
 
+
 def _delete_eventbridge_rule(rule_name: str) -> None:
     """
     Delete an EventBridge rule and its associated targets.
@@ -1085,12 +1082,9 @@ def _get_or_create_event_rule(
     Returns:
         str: The name of the existing or newly created EventBridge rule.
     """
-    rule_name = _find_existing_rule(
-        dataSourcePrefix, inputPrefix, kbInventoryTable
-    )
+    rule_name = _find_existing_rule(dataSourcePrefix, inputPrefix, kbInventoryTable)
     if not rule_name:
-
-        logger.info(f"Creating new EventBridge Rule")
+        logger.info("Creating new EventBridge Rule")
         random_uuid = str(uuid.uuid4())
         rule_name = f"{ENV_PREFIX.lower()}-{STACK_NAME.lower()}stack-{random_uuid}"
         EVENTS_CLIENT.put_rule(
@@ -1106,21 +1100,11 @@ def _get_or_create_event_rule(
                 }
             ),
             Tags=[
-                {
-                    "Key": "Stack",
-                    "Value": STACK_NAME
-                },
-                {
-                    "Key": "Environment",
-                    "Value": ENV_PREFIX
-                },
-                {
-                    "Key": "CreatedBy",
-                    "Value": user_id
-                },                                
+                {"Key": "Stack", "Value": STACK_NAME},
+                {"Key": "Environment", "Value": ENV_PREFIX},
+                {"Key": "CreatedBy", "Value": user_id},
             ],
         )
-
 
         EVENTS_CLIENT.put_targets(
             Rule=rule_name,
@@ -1165,7 +1149,9 @@ def _get_or_create_event_rule(
     return rule_name
 
 
-def _find_existing_rule(dataSourcePrefix: str, inputPrefix: str, kbInventoryTable: Any) -> Optional[str]:
+def _find_existing_rule(
+    dataSourcePrefix: str, inputPrefix: str, kbInventoryTable: Any
+) -> Optional[str]:
     """
     Find an existing EventBridge rule for a given data source and input prefix combination.
 
@@ -1218,9 +1204,7 @@ def _is_eventbrige_rule_used(rule_name: str, kb_inventory_table: Any) -> bool:
     Returns:
         bool: True if the rule is still in use, False otherwise.
     """
-    response = kb_inventory_table.scan(
-        ProjectionExpression="S3DataProcessingRuleName"
-    )
+    response = kb_inventory_table.scan(ProjectionExpression="S3DataProcessingRuleName")
 
     data = response["Items"]
 

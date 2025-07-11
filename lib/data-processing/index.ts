@@ -7,22 +7,20 @@ import * as path from "path";
 
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as events from "aws-cdk-lib/aws-events";
+import * as targets from "aws-cdk-lib/aws-events-targets";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as sfn from "aws-cdk-lib/aws-stepfunctions";
-import * as events from "aws-cdk-lib/aws-events";
-import * as targets from "aws-cdk-lib/aws-events-targets";
-import * as eventsources from "aws-cdk-lib/aws-lambda-event-sources";
 
+import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 import { Shared } from "../shared";
-import { SystemConfig } from "../shared/types";
-import { generatePrefix, createLambda, createQueue } from "../shared/utils";
+import { DataProcessingParameters, SystemConfig } from "../shared/types";
+import { createLambda, createQueue, DefaultMap, generatePrefix } from "../shared/utils";
 import { SfnSteps } from "./steps";
-import { NagSuppressions } from "cdk-nag";
-import { DataProcessingParameters } from "../shared/types";
-import { DefaultMap } from "../shared/utils";
 
 /**
  * Properties for the DataProcessing construct
@@ -70,7 +68,7 @@ export class DataProcessing extends Construct {
             props.shared,
             prefix,
             dataBucket,
-            documentTable
+            documentTable,
         );
 
         // S3 event trigger : one for each data processing pipeline
@@ -108,12 +106,12 @@ export class DataProcessing extends Construct {
                     stackName: stack.stackName,
                     languageCode: props.dataProcessing.languageCode,
                 }),
-            })
+            }),
         );
 
         DataProcessing.addPair(
             props.dataProcessing.inputPrefix,
-            props.dataProcessing.dataSourcePrefix
+            props.dataProcessing.dataSourcePrefix,
         );
     }
 
@@ -133,10 +131,9 @@ export class DataProcessing extends Construct {
         shared: Shared,
         prefix: string,
         dataBucket: s3.Bucket,
-        documentTable: dynamodb.Table
+        documentTable: dynamodb.Table,
     ): cdk.aws_sqs.Queue {
         if (!this._queueStartPipeline) {
-
             const stack = cdk.Stack.of(scope);
 
             // step construct
@@ -162,13 +159,13 @@ export class DataProcessing extends Construct {
                     logGroupName: `/aws/${prefix}/states/${name}/logs`,
                     retention: logs.RetentionDays.ONE_MONTH,
                     removalPolicy: cdk.RemovalPolicy.DESTROY,
-                }
+                },
             );
 
             const definitionId = "data-processing";
             const stateMachine = new sfn.StateMachine(scope, `${prefix}-${name}-StateMachine`, {
                 definitionBody: sfn.DefinitionBody.fromFile(
-                    path.join(__dirname, `./state-machines/${definitionId}.json`)
+                    path.join(__dirname, `./state-machines/${definitionId}.json`),
                 ),
                 definitionSubstitutions: substitutions,
                 stateMachineName: `${prefix}-${name}`,
@@ -198,22 +195,24 @@ export class DataProcessing extends Construct {
                 visibilityTimeout: 3,
             });
 
-            this._queueStartPipeline.addToResourcePolicy(new iam.PolicyStatement({
-                actions: ['sqs:SendMessage',"sqs:GetQueueAttributes","sqs:GetQueueUrl"],
-                principals: [new iam.ServicePrincipal("events.amazonaws.com")],
-                conditions: {
-                    ArnEquals: {
-                        "aws:SourceArn": `arn:aws:events:${stack.region}:${stack.account}:rule/*`
-                    }
-                },
-                resources: [this._queueStartPipeline.queueArn],
-            }));
+            this._queueStartPipeline.addToResourcePolicy(
+                new iam.PolicyStatement({
+                    actions: ["sqs:SendMessage", "sqs:GetQueueAttributes", "sqs:GetQueueUrl"],
+                    principals: [new iam.ServicePrincipal("events.amazonaws.com")],
+                    conditions: {
+                        ArnEquals: {
+                            "aws:SourceArn": `arn:aws:events:${stack.region}:${stack.account}:rule/*`,
+                        },
+                    },
+                    resources: [this._queueStartPipeline.queueArn],
+                }),
+            );
 
             funcStartPipeline.addEventSource(
                 new eventsources.SqsEventSource(this._queueStartPipeline, {
                     batchSize: 20,
                     maxBatchingWindow: cdk.Duration.seconds(10),
-                })
+                }),
             );
 
             // Permissions
@@ -231,14 +230,14 @@ export class DataProcessing extends Construct {
                         "transcribe:TagResource",
                     ],
                     resources: [`arn:aws:transcribe:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:*`],
-                })
+                }),
             );
 
             funcStartPipeline.addToRolePolicy(
                 new iam.PolicyStatement({
                     actions: ["states:StartExecution"],
                     resources: [stateMachine.stateMachineArn],
-                })
+                }),
             );
 
             NagSuppressions.addResourceSuppressions(
@@ -253,7 +252,7 @@ export class DataProcessing extends Construct {
                         reason: "IAM role implicitly created by CDK.",
                     },
                 ],
-                true
+                true,
             );
 
             NagSuppressions.addResourceSuppressions(
@@ -268,7 +267,7 @@ export class DataProcessing extends Construct {
                         reason: "IAM role implicitly created by CDK.",
                     },
                 ],
-                true
+                true,
             );
         }
 
@@ -286,7 +285,7 @@ export class DataProcessing extends Construct {
     private static getOrCreateDataBucket(scope: Construct, prefix: string): s3.Bucket {
         if (!this._dataBucket) {
             const removalCondition = ["prod-", "prd-", "live-"].some((p) =>
-                prefix.toLowerCase().startsWith(p.toLowerCase())
+                prefix.toLowerCase().startsWith(p.toLowerCase()),
             )
                 ? cdk.RemovalPolicy.RETAIN
                 : cdk.RemovalPolicy.DESTROY;
@@ -329,7 +328,7 @@ export class DataProcessing extends Construct {
     private static getOrCreateDocumentTable(scope: Construct, prefix: string): dynamodb.Table {
         if (!this._documentTable) {
             const removalCondition = ["prod-", "prd-", "live-"].some((p) =>
-                prefix.toLowerCase().startsWith(p.toLowerCase())
+                prefix.toLowerCase().startsWith(p.toLowerCase()),
             )
                 ? cdk.RemovalPolicy.RETAIN
                 : cdk.RemovalPolicy.DESTROY;

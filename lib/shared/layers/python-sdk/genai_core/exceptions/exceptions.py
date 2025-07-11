@@ -181,7 +181,7 @@ class BedrockRuntimeThrottlingException(LogosException):
     original_err_message: str
 
     def __str__(self):
-        return f"[{self.get_error_code()}] Model [{self.model_arn.split("/")[-1]}]: {self.original_err_message}"
+        return f"[{self.get_error_code()}] Model [{self.model_arn.split('/')[-1]}]: {self.original_err_message}"
 
 
 @dataclass
@@ -212,7 +212,6 @@ class KnowledgeBaseWithNoIndexedDocuments(LogosException):
 
 @dataclass
 class FailedIndexCreation(LogosException):
-
     __error_code__ = 12
 
     def __str__(self):
@@ -223,7 +222,6 @@ class FailedIndexCreation(LogosException):
 
 @dataclass
 class FailedIndexDeletion(LogosException):
-
     __error_code__ = 123
 
     def __str__(self):

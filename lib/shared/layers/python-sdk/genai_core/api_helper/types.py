@@ -4,8 +4,9 @@
 # ----------------------------------------------------------------------
 from enum import Enum
 from pathlib import Path
-from pydantic import BaseModel, computed_field, Field
 from typing import Optional, Sequence
+
+from pydantic import BaseModel, Field, computed_field
 
 
 class ChatbotAction(Enum):

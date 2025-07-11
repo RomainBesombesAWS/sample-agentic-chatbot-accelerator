@@ -8,3 +8,5 @@ build-doc:
 	mkdocs build
 serve-doc:
 	mkdocs serve
+precommit-run:
+	pre-commit run --all-files

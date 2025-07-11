@@ -6,9 +6,9 @@
 # ----------------------------------------------------------------------- #
 import json
 import os
+from decimal import Decimal
 from pathlib import Path
 from typing import Mapping
-from decimal import Decimal
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer

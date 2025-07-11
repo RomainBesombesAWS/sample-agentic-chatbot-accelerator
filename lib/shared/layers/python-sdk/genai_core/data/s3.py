@@ -8,10 +8,13 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Mapping
 
+import boto3
 from botocore.exceptions import ClientError
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
+
+DEFAULT_CLIENT = boto3.client("s3")
 
 
 @dataclass

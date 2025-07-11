@@ -3,21 +3,17 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ---------------------------------------------------------------------------- #
-import os
 import json
-import boto3
+import os
 from typing import Mapping
 
-from botocore.exceptions import ClientError
-
+import boto3
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
-
+from botocore.exceptions import ClientError
 from genai_core.api_helper.auth import fetch_user_id
 from genai_core.api_helper.types import StatusResponse
-
 from genai_core.data.s3 import load_json, upload_json
-
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -106,7 +102,7 @@ def update_document_metadata(user_id: str, documentId: str, metadata: str) -> Ma
     table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)
     try:
         parsed_metadata = json.loads(metadata)
-    except json.JSONDecodeError as err:
+    except json.JSONDecodeError:
         return {"status": StatusResponse.INVALID_CONFIG.value}
 
     return _update_metadata_implementation(table, documentId, parsed_metadata)

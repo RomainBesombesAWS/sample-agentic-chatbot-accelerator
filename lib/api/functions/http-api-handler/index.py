@@ -11,12 +11,12 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import AppSyncResolver
 from aws_lambda_powertools.logging import correlation_paths
 from routes.configs import router as configs_router
-from routes.sessions import router as sessions_router
 from routes.feedback import router as feedback_router
 from routes.knowledge_bases import router as kb_router
-from routes.s3access import router as s3access_router
-from routes.questions import router as questions_router
 from routes.metadata import router as metadata_router
+from routes.questions import router as questions_router
+from routes.s3access import router as s3access_router
+from routes.sessions import router as sessions_router
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext

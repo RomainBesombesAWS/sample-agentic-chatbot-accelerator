@@ -5,11 +5,11 @@
 # -----------------------------------------------------------------------
 from __future__ import annotations
 
-from abc import abstractmethod, ABC
-from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Generator, Optional, Sequence, Union, List
-import uuid
 import datetime
+import uuid
+from abc import ABC, abstractmethod
+from pathlib import Path
+from typing import TYPE_CHECKING, Dict, Generator, Optional, Sequence, Union
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
@@ -25,15 +25,14 @@ from genai_core.exceptions import (
     KnowledgeBaseWithNoIndexedDocuments,
 )
 
-from .types import (
+from .types import (  # KnowledgeBaseGenerateResponse,
+    AgentInferenceConfiguration,
     Citation,
     EGuardrailAction,
     EStreamEvent,
-    # KnowledgeBaseGenerateResponse,
-    KnowledgeBaseInferenceConfiguration,
-    AgentInferenceConfiguration,
     GenerateResponse,
     KnowledgeBaseGenerateResponse,
+    KnowledgeBaseInferenceConfiguration,
 )
 
 
@@ -210,11 +209,11 @@ class AgentBaseCaller(BaseCaller):
             hasattr(self._config, "streamingConfigurations")
             and self._config.streamingConfigurations is not None
         ):
-            input_args["streamingConfigurations"] = (
-                self._config.streamingConfigurations.model_dump(
-                    mode="json",
-                    exclude_none=True,
-                )
+            input_args[
+                "streamingConfigurations"
+            ] = self._config.streamingConfigurations.model_dump(
+                mode="json",
+                exclude_none=True,
             )
 
         try:
@@ -340,7 +339,7 @@ class BedrockKnowledgeBaseCaller(BaseCaller):
             if not self._session_id:
                 self._session_id = response["sessionId"]
 
-            formatted_response = KnowledgeBaseGenerateResponse(**response)
+            KnowledgeBaseGenerateResponse(**response)
         except ClientError as err:
             self._logger.exception(err)
             if err.response["Error"]["Code"] == "ValidationException":
@@ -443,9 +442,9 @@ class FormatCitations:
 
     def __init__(self, citations: Sequence[Citation]):
         self._citations = citations
-        self._unique_references: Sequence[RetrievedReference] = (
-            self._get_unique_references()
-        )
+        self._unique_references: Sequence[
+            RetrievedReference
+        ] = self._get_unique_references()
 
     def _get_unique_references(self):
         unique_references = set()

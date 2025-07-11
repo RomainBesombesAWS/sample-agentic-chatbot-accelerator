@@ -5,8 +5,8 @@
 # ---------------------------------------------------------------------------- #
 import json
 import os
-from typing import Mapping, Optional
 from enum import Enum
+from typing import Optional
 
 import boto3
 import pydantic

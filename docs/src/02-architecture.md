@@ -98,7 +98,7 @@ The workflow architecture is shown in [Figure 2](#fig-pipeline). The high-level 
     - A unique _documentId_ is associated to the document
 
 2. **Locking - Concurrency Handling**
-    - Check request timestamp for expiry, the lates request timestamp is stored in the _document-state_ table.
+    - Check request timestamp for expiry, the latest request timestamp is stored in the _document-state_ table.
     - Check document hash (Entity Tag) to remove unnecessary reprocessing
     - Lock the document for processing, tag it as locked in the _document-state_ table
 
@@ -112,7 +112,7 @@ The workflow architecture is shown in [Figure 2](#fig-pipeline). The high-level 
 3. **Processing Logic**
       - Handles different file types through specialized workflows:
         - **Native formats**: Direct transfer to destination (PDFs, Word documents, CSV, TXT, HTML, markdown)
-        - **Multimedia files**: Processing through Amazon Transcribe 
+        - **Multimedia files**: Processing through Amazon Transcribe
         - **Formatted JSON files**: Processing JSON in the following format: ```{"text": "...", "metadata": {...}}```
         - **Unsupported formats**: Graceful exit with appropriate status indicators
       - At the end of processing, the output is copied to the  _dataSourcePrefix_, metadata is added in subsequent steps.

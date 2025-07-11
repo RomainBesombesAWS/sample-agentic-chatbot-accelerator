@@ -7,9 +7,9 @@ import os
 from typing import Optional
 
 import boto3
-from botocore.exceptions import ClientError
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.appsync import Router
+from botocore.exceptions import ClientError
 from genai_core.api_helper.auth import fetch_user_id
 
 # ------------------------- Lambda Powertools ------------------------ #

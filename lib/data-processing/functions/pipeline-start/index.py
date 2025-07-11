@@ -7,19 +7,18 @@
 import json
 import os
 import re
-from pathlib import Path
 from datetime import datetime, timezone
+from pathlib import Path
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.utilities.parser import BaseModel, parse
-from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 from aws_lambda_powertools.utilities.data_classes import (
-    event_source,
     SQSEvent,
+    event_source,
 )
+from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
+from aws_lambda_powertools.utilities.parser import BaseModel, parse
 from aws_lambda_powertools.utilities.typing import LambdaContext
-from aws_lambda_powertools.utilities.parser import BaseModel
 from genai_core.processing.types import (
     BEDROCK_KB_SUPPORTED_OFFICE_EXTENSIONS,
     VIDEO_EXTENSIONS,

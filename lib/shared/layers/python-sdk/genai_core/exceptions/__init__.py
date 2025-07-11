@@ -6,6 +6,8 @@ from .exceptions import (
     BadClient,
     BedrockRuntimeThrottlingException,
     BedrockRuntimeValidationException,
+    FailedIndexCreation,
+    FailedIndexDeletion,
     InvalidConfiguration,
     InvalidReference,
     KnowledgeBaseWithNoIndexedDocuments,
@@ -15,8 +17,6 @@ from .exceptions import (
     TranscribeJobFailed,
     UserNotFoundException,
     WriteToDynamoError,
-    FailedIndexCreation,
-    FailedIndexDeletion,
 )
 
 __all__ = [

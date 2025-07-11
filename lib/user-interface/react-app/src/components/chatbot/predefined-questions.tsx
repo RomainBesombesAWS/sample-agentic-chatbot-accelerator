@@ -29,7 +29,7 @@ export default function PredefinedQuestions(props: PredefinedQuestionsProps) {
     const [listOfQuestions, setListOfQuestions] = useState<string[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(false);
 
-    const getPredefiendQuestions = async () => {
+    const getPredefinedQuestions = async () => {
         if (!appContext) return;
         setIsLoading(false);
         try {
@@ -51,7 +51,7 @@ export default function PredefinedQuestions(props: PredefinedQuestionsProps) {
     useEffect(() => {
         console.log("List of Predefined Questions initialized.");
         if (!appContext) return;
-        getPredefiendQuestions();
+        getPredefinedQuestions();
     }, []);
 
     return (
