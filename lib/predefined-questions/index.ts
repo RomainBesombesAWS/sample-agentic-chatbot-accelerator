@@ -5,13 +5,13 @@
 // -------------------------------------------------------------------------
 import * as crypto from "crypto";
 
+import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
-import { Construct } from "constructs";
-import { generatePrefix } from "../shared/utils";
-import { SystemConfig } from "../shared/types";
-import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
+import { SystemConfig } from "../shared/types";
+import { generatePrefix } from "../shared/utils";
 
 /**
  * Properties for initializing an PredefinedQuestions construct
@@ -28,7 +28,7 @@ export class PredefinedQuestions extends Construct {
     constructor(scope: Construct, id: string, props: PredefinedQuestionsProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
 
         this.table = new dynamodb.Table(this, "PredefinedQuestions", {
             tableName: `${prefix}-predefinedQuestions`,
@@ -86,7 +86,7 @@ export class PredefinedQuestions extends Construct {
                     id: "AwsSolutions-L1",
                     reason: "Lambda implicitly created by DynamoDBSeeder.",
                 },
-            ]
+            ],
         );
     }
 }

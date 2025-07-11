@@ -15,8 +15,7 @@ const config = getConfig();
 
 // in principle if the prefix is `dev` the stack should be called dev-LogosStack
 // however, we, treat `dev` as default config. This might be changed if you are starting from scratch in a new account
-const stackName =
-    config.prefix == "" || config.prefix == "dev" ? "LogosStack" : `${config.prefix}-LogosStack`;
+const stackName = config.prefix == "" ? "LogosStack" : `${config.prefix}-LogosStack`;
 const stack = new LogosStack(app, stackName, {
     config: config,
 });

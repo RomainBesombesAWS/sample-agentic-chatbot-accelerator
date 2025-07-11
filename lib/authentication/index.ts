@@ -2,12 +2,12 @@
 
 This is AWS Content subject to the terms of the Customer Agreement
 */
+import * as cognitoIdentityPool from "@aws-cdk/aws-cognito-identitypool-alpha";
 import * as cdk from "aws-cdk-lib";
 import * as cognito from "aws-cdk-lib/aws-cognito";
-import * as cognitoIdentityPool from "@aws-cdk/aws-cognito-identitypool-alpha";
 import * as iam from "aws-cdk-lib/aws-iam";
-import { Construct } from "constructs";
 import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
 import { SystemConfig } from "../shared/types";
 import { generatePrefix } from "../shared/utils";
 
@@ -34,7 +34,7 @@ export class Authentication extends Construct {
      */
     constructor(scope: Construct, id: string, config: SystemConfig) {
         super(scope, id);
-        const prefix = generatePrefix(this, config.prefix);
+        const prefix = generatePrefix(this);
 
         // Create Cognito User Pool with email sign-in and optional MFA
         const userPool = new cognito.UserPool(this, "UserPool", {
@@ -79,7 +79,7 @@ export class Authentication extends Construct {
                     // 'polly:DescribeVoices'
                 ],
                 resources: ["*"],
-            })
+            }),
         );
 
         identityPool.authenticatedRole.addToPrincipalPolicy(
@@ -87,7 +87,7 @@ export class Authentication extends Construct {
                 effect: iam.Effect.ALLOW,
                 actions: ["transcribe:StartStreamTranscriptionWebSocket"],
                 resources: ["*"],
-            })
+            }),
         );
 
         this.userPool = userPool;
@@ -150,7 +150,7 @@ export class Authentication extends Construct {
                     appliesTo: ["Resource::*"],
                 },
             ],
-            true
+            true,
         );
     }
 }

@@ -56,7 +56,7 @@ export class HttpApiBackend extends Construct {
     constructor(scope: Construct, id: string, props: HttpApiBackendProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
 
         const lambdaResolver = new lambda.Function(this, "HttpApiHandler", {
             functionName: `${prefix}-httpApiHandler`,

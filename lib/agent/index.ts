@@ -59,7 +59,7 @@ export class Agent extends Construct {
     constructor(scope: Construct, id: string, props: AgentBaseProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
 
         if (!VALID_ORCHESTRATING_MODELS.includes(props.orchestratingModelId)) {
             throw new Error(

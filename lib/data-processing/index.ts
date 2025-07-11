@@ -59,7 +59,7 @@ export class DataProcessing extends Construct {
     constructor(scope: Construct, id: string, props: DataProcessingProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(scope, props.config.prefix);
+        const prefix = generatePrefix(scope);
 
         const dataBucket = DataProcessing.getOrCreateDataBucket(scope, prefix);
         const documentTable = DataProcessing.getOrCreateDocumentTable(scope, prefix);

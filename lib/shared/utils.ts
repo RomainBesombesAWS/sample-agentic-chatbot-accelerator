@@ -57,9 +57,8 @@ export abstract class Utils {
  * @param prefix - Optional prefix to prepend to the stack name
  * @returns The generated prefix string, either "{prefix}-{stack-name}" if prefix provided, or just "{stack-name}"
  */
-export function generatePrefix(construct: Construct, prefix: string): string {
-    const stackName = cdk.Stack.of(construct).stackName.toLowerCase();
-    return stackName.includes(prefix) ? stackName : `${prefix}-${stackName}`;
+export function generatePrefix(construct: Construct): string {
+    return cdk.Stack.of(construct).stackName.toLowerCase();
 }
 
 /**

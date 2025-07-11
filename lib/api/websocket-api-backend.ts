@@ -6,21 +6,21 @@ This is AWS Content subject to the terms of the Customer Agreement
 
 import * as path from "path";
 
-import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as cdk from "aws-cdk-lib";
-import * as iam from "aws-cdk-lib/aws-iam";
-import * as sns from "aws-cdk-lib/aws-sns";
-import * as sqs from "aws-cdk-lib/aws-sqs";
-import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
-import { Construct } from "constructs";
-import { LayerVersion, LoggingFormat, Runtime } from "aws-cdk-lib/aws-lambda";
-import { NagSuppressions } from "cdk-nag";
-import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
-import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
+import * as appsync from "aws-cdk-lib/aws-appsync";
 import { UserPool } from "aws-cdk-lib/aws-cognito";
+import * as iam from "aws-cdk-lib/aws-iam";
+import { LayerVersion, LoggingFormat, Runtime } from "aws-cdk-lib/aws-lambda";
+import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
+import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
+import * as sns from "aws-cdk-lib/aws-sns";
+import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
+import * as sqs from "aws-cdk-lib/aws-sqs";
+import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
 
-import { Direction, SystemConfig } from "../shared/types";
 import { Shared } from "../shared";
+import { Direction, SystemConfig } from "../shared/types";
 import { generatePrefix } from "../shared/utils";
 
 import { WebsocketResolvers } from "./websocket-resolvers";
@@ -53,7 +53,7 @@ export class WebsocketApiBackend extends Construct {
     constructor(scope: Construct, id: string, props: WebsocketApiBackendProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
 
         const messagesTopic = new sns.Topic(this, "MessagesTopic", {
             topicName: `${prefix}-chatMessagesTopic`,
@@ -80,7 +80,7 @@ export class WebsocketApiBackend extends Construct {
                     new iam.ServicePrincipal("events.amazonaws.com"),
                     new iam.ServicePrincipal("sqs.amazonaws.com"),
                 ],
-            })
+            }),
         );
 
         const resolvers = new WebsocketResolvers(this, "RealtimeResolvers", {
@@ -97,10 +97,10 @@ export class WebsocketApiBackend extends Construct {
                     direction: sns.FilterOrPolicy.filter(
                         sns.SubscriptionFilter.stringFilter({
                             allowlist: [Direction.Out],
-                        })
+                        }),
                     ),
                 },
-            })
+            }),
         );
 
         // Implements the block that publishResponse (GraphQL mutation) upon putting a message in the output Queue
@@ -110,7 +110,7 @@ export class WebsocketApiBackend extends Construct {
             "PowertoolsLayerJS",
             `arn:aws:lambda:${
                 cdk.Stack.of(this).region
-            }:094274105915:layer:AWSLambdaPowertoolsTypeScriptV2:17`
+            }:094274105915:layer:AWSLambdaPowertoolsTypeScriptV2:17`,
         );
 
         const outgoingMessageHandler = new NodejsFunction(this, "outgoing-message-handler", {
@@ -125,7 +125,7 @@ export class WebsocketApiBackend extends Construct {
         });
         queue.grantConsumeMessages(outgoingMessageHandler);
         outgoingMessageHandler.addEventSource(
-            new SqsEventSource(queue, { reportBatchItemFailures: true })
+            new SqsEventSource(queue, { reportBatchItemFailures: true }),
         );
         outgoingMessageHandler.addEnvironment("GRAPHQL_ENDPOINT", props.api.graphqlUrl);
         props.api.grantMutation(outgoingMessageHandler);
@@ -154,7 +154,7 @@ export class WebsocketApiBackend extends Construct {
                     reason: "IAM role implicitly created by CDK.",
                 },
             ],
-            true
+            true,
         );
     }
 }

@@ -8,11 +8,10 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as s3 from "aws-cdk-lib/aws-s3";
 
-import { Construct } from "constructs";
-import { generatePrefix, createLambda } from "../shared/utils";
-import { Shared } from "../shared";
-import { SystemConfig } from "../shared/types";
 import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
+import { Shared } from "../shared";
+import { createLambda, generatePrefix } from "../shared/utils";
 
 /**
  * Properties for the SfnSteps construct
@@ -48,7 +47,7 @@ export class SfnSteps extends Construct {
     constructor(scope: Construct, id: string, props: SfnStepsProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.prefix);
+        const prefix = generatePrefix(this);
 
         this.funcCreateMetadataFile = createLambda(this, {
             name: `${prefix}-dataProcessing-createMetadataFile`,
@@ -110,9 +109,9 @@ export class SfnSteps extends Construct {
                             reason: "IAM role implicitly created by CDK.",
                         },
                     ],
-                    true
+                    true,
                 );
-            }
+            },
         );
     }
 }

@@ -5,17 +5,17 @@
 // -------------------------------------------------------------------------
 import * as crypto from "crypto";
 
+import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
+import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
-import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
+import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
-import { generatePrefix } from "../shared/utils";
-import { SystemConfig } from "../shared/types";
 import { Agent } from "../agent";
 import { Guardrail } from "../guardrail";
 import { VectorKnowledgeBase } from "../knowledge-base";
-import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
-import { NagSuppressions } from "cdk-nag";
+import { SystemConfig } from "../shared/types";
+import { generatePrefix } from "../shared/utils";
 
 /**
  * Properties for initializing an InferenceConfiguration construct
@@ -49,7 +49,7 @@ export class InferenceConfiguration extends Construct {
     constructor(scope: Construct, id: string, props: InferenceConfigurationProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
 
         this.table = new dynamodb.Table(this, "inferenceConfigurationTable", {
             tableName: `${prefix}-inferenceConfigurationTable`,
@@ -173,7 +173,7 @@ export class InferenceConfiguration extends Construct {
                     id: "AwsSolutions-L1",
                     reason: "Lambda implicitly created by DynamoDBSeeder.",
                 },
-            ]
+            ],
         );
     }
 }

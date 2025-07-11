@@ -8,10 +8,10 @@ File:
 
 import * as cdk from "aws-cdk-lib";
 import * as cf from "aws-cdk-lib/aws-cloudfront";
-import * as s3 from "aws-cdk-lib/aws-s3";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
-import { Construct } from "constructs";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
 import { SystemConfig } from "../shared/types";
 import { generatePrefix } from "../shared/utils";
 
@@ -29,7 +29,7 @@ export class PublicWebsite extends Construct {
     constructor(scope: Construct, id: string, props: PublicWebsiteProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
         const account = cdk.Stack.of(this).account;
 
         const distributionLogsBucket = new s3.Bucket(this, "webDistributionLogs", {

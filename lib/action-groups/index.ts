@@ -3,15 +3,14 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
-import * as s3 from "aws-cdk-lib/aws-s3";
-import * as iam from "aws-cdk-lib/aws-iam";
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
+import * as iam from "aws-cdk-lib/aws-iam";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
 
-import { generatePrefix } from "../shared/utils";
-import { SystemConfig } from "../shared/types";
 import { Shared } from "../shared";
-import { ActionGroupName } from "../shared/types";
+import { ActionGroupName, SystemConfig } from "../shared/types";
+import { generatePrefix } from "../shared/utils";
 import { DateTimeActionGroup } from "./constructs/ag-datetime";
 
 /**
@@ -39,7 +38,7 @@ export class ActionGroups extends Construct {
     constructor(scope: Construct, id: string, props: ActionGroupsProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
         this.actionGroups = {} as Record<ActionGroupName, bedrock.AgentActionGroup>;
 
         console.log("Creating DateTime Action Group");

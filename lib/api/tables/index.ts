@@ -6,8 +6,8 @@ This is AWS Content subject to the terms of the Customer Agreement
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { Construct } from "constructs";
-import { generatePrefix } from "../../shared/utils";
 import { SystemConfig } from "../../shared/types";
+import { generatePrefix } from "../../shared/utils";
 
 /**
  * Represents DynamoDB tables used by the chatbot application
@@ -23,7 +23,7 @@ export class ChatbotDynamoDBTables extends Construct {
     constructor(scope: Construct, id: string, config: SystemConfig) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, config.prefix);
+        const prefix = generatePrefix(this);
 
         const sessionsTable = new dynamodb.Table(this, "DevSessionsTable", {
             tableName: `${prefix}-sessionsTable`,

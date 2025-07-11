@@ -4,13 +4,13 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
 import * as cdk from "aws-cdk-lib";
-import * as s3 from "aws-cdk-lib/aws-s3";
 import * as iam from "aws-cdk-lib/aws-iam";
-import { Construct } from "constructs";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
 
-import { generatePrefix } from "../shared/utils";
 import { SystemConfig } from "../shared/types";
+import { generatePrefix } from "../shared/utils";
 
 /**
  * Properties for initializing an DataPrivateBucket  construct
@@ -29,10 +29,10 @@ export class DataPrivateBucket extends Construct {
     constructor(scope: Construct, id: string, props: DataPrivateBucketProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
 
         const removalCondition = ["prod-", "prd-", "live-"].some((p) =>
-            prefix.toLowerCase().startsWith(p.toLowerCase())
+            prefix.toLowerCase().startsWith(p.toLowerCase()),
         )
             ? cdk.RemovalPolicy.RETAIN
             : cdk.RemovalPolicy.DESTROY;
@@ -96,7 +96,7 @@ export class DataPrivateBucket extends Construct {
                     reason: "Acknowledged: wildcard use.",
                 },
             ],
-            true
+            true,
         );
     }
 }

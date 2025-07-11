@@ -6,25 +6,25 @@ This is AWS Content subject to the terms of the Customer Agreement
 
 import * as path from "path";
 
+import { VectorCollection } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearchserverless";
 import * as cdk from "aws-cdk-lib";
 import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as cognito from "aws-cdk-lib/aws-cognito";
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
+import { RetentionDays } from "aws-cdk-lib/aws-logs";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as sqs from "aws-cdk-lib/aws-sqs";
-import * as s3 from "aws-cdk-lib/aws-s3";
-import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
-import { RetentionDays } from "aws-cdk-lib/aws-logs";
-import { Construct } from "constructs";
 import { NagSuppressions } from "cdk-nag";
-import { VectorCollection } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearchserverless";
+import { Construct } from "constructs";
 
-import { SystemConfig } from "../shared/types";
 import { Shared } from "../shared";
+import { SystemConfig } from "../shared/types";
+import { generatePrefix } from "../shared/utils";
+import { HttpApiBackend } from "./http-api-backend";
 import { ChatbotDynamoDBTables } from "./tables";
 import { WebsocketApiBackend } from "./websocket-api-backend";
-import { HttpApiBackend } from "./http-api-backend";
-import { generatePrefix } from "../shared/utils";
 
 export interface ChatbotApiProps {
     readonly shared: Shared;
@@ -39,7 +39,7 @@ export interface ChatbotApiProps {
     readonly predefinedQuestionsTable: dynamodb.Table;
     readonly dataPrivateBucket: s3.Bucket;
     readonly dataPrivateBucketAccessRole: iam.Role;
-    readonly queueStartPipeline: cdk.aws_sqs.Queue
+    readonly queueStartPipeline: cdk.aws_sqs.Queue;
 }
 
 /**
@@ -64,7 +64,7 @@ export class ChatbotApi extends Construct {
     constructor(scope: Construct, id: string, props: ChatbotApiProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
 
         const loggingRole = new iam.Role(this, "apiLoggingRole", {
             assumedBy: new iam.ServicePrincipal("appsync.amazonaws.com"),

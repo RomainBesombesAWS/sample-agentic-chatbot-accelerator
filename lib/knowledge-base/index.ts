@@ -71,7 +71,7 @@ export class VectorKnowledgeBase extends Construct {
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(scope, props.config.prefix);
+        const prefix = generatePrefix(scope);
 
         // static components
         const ossVectorCollection = VectorKnowledgeBase.getOrCreateOssVectorStore(scope, prefix);

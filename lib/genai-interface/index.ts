@@ -37,7 +37,7 @@ export class GenAIInterface extends Construct {
     constructor(scope: Construct, id: string, props: GenAIConstructProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
 
         const bedrockPolicyStatements = [
             new iam.PolicyStatement({

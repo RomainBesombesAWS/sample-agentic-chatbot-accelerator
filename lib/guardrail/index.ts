@@ -5,10 +5,9 @@
 // -------------------------------------------------------------------------
 import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import { Construct } from "constructs";
-import { SystemConfig } from "../shared/types";
-import { generatePrefix } from "../shared/utils";
 import { Shared } from "../shared";
-import { GuardrailParameters } from "../shared/types";
+import { GuardrailParameters, SystemConfig } from "../shared/types";
+import { generatePrefix } from "../shared/utils";
 
 /**
  * Properties for the Guardrail construct. This interface defines the required properties
@@ -34,7 +33,7 @@ export class Guardrail extends Construct {
     constructor(scope: Construct, id: string, props: GuardrailProps) {
         super(scope, id);
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
 
         this.guardrail = new bedrock.Guardrail(this, `${props.name}`, {
             name: `${prefix}-${props.name}`,

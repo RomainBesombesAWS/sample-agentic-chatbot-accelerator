@@ -3,10 +3,10 @@
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 */
-import * as cdk from "aws-cdk-lib";
 import * as cognitoIdentityPool from "@aws-cdk/aws-cognito-identitypool-alpha";
-import * as s3 from "aws-cdk-lib/aws-s3";
+import * as cdk from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
@@ -16,9 +16,8 @@ import * as path from "node:path";
 
 import { ChatbotApi } from "../api";
 import { SystemConfig } from "../shared/types";
-import { Utils } from "../shared/utils";
+import { generatePrefix, Utils } from "../shared/utils";
 import { PublicWebsite } from "./public-website";
-import { generatePrefix } from "../shared/utils";
 
 /**
  * Properties of the UserInterface construct
@@ -52,7 +51,7 @@ export class UserInterface extends Construct {
         const pathToApp = path.join(__dirname, "react-app");
         const pathToBuild = path.join(pathToApp, "dist");
 
-        const prefix = generatePrefix(this, props.config.prefix);
+        const prefix = generatePrefix(this);
         const account = cdk.Stack.of(this).account;
 
         const logsBucket = new s3.Bucket(this, "WebsiteLogsBucket", {
@@ -86,7 +85,7 @@ export class UserInterface extends Construct {
                 effect: iam.Effect.ALLOW,
                 actions: ["s3:PutObject", "s3:GetObject", "s3:ListBucket", "s3:DeleteObject"],
                 resources: [props.dataBucket.bucketArn, `${props.dataBucket.bucketArn}/*`],
-            })
+            }),
         );
 
         const exportsAsset = s3deploy.Source.jsonData("aws-exports.json", {
@@ -205,7 +204,7 @@ export class UserInterface extends Construct {
                     reason: "The wildcard is to cover all the objects in the data bucket.",
                 },
             ],
-            true
+            true,
         );
     }
 }
