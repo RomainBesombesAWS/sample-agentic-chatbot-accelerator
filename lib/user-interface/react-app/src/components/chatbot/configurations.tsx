@@ -24,6 +24,7 @@ import { Configuration } from "../../API";
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 import { listConfigurations as listConfigurationsQuery } from "../../graphql/queries";
+import ConfigurationWizard from "../wizard/inference-wizard";
 
 import {
     deleteConfiguration as deleteConfigurationMut,
@@ -59,6 +60,9 @@ export default function Configurations(props: ConfigurationsProps) {
         agentMode: false,
     };
     const [configDialog, setConfigDialog] = useState<InferenceConfig>(resetConfigDialogValue);
+
+    // Inference configuration Wizard
+    const [showWizard, setShowWizard] = useState(false);
 
     const { t } = useTranslation("LOGOS");
 
@@ -301,6 +305,22 @@ export default function Configurations(props: ConfigurationsProps) {
                                     configDialog={configDialog}
                                     setConfigDialog={setConfigDialog}
                                 />
+                                <Button variant="primary" onClick={() => setShowWizard(true)}>
+                                    temp-wizard
+                                </Button>
+                                <Button
+                                    iconAlt="Add config"
+                                    iconName="add-plus"
+                                    variant="inline-link"
+                                    onClick={() =>
+                                        setConfigDialog({
+                                            ...resetConfigDialogValue,
+                                            visible: true,
+                                        })
+                                    }
+                                >
+                                    {"temp-wizard"}
+                                </Button>
                                 <Button
                                     iconAlt="Add config"
                                     iconName="add-plus"
@@ -556,6 +576,15 @@ export default function Configurations(props: ConfigurationsProps) {
                 }
             />
             {shareModal}
+            {showWizard && (
+                <ConfigurationWizard
+                    onSubmit={(config) => {
+                        console.log("Configuration created:", config);
+                        setShowWizard(false);
+                    }}
+                    onCancel={() => setShowWizard(false)}
+                />
+            )}
         </>
     );
 }
