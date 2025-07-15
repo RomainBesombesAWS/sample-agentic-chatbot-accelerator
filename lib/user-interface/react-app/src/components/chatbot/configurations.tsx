@@ -13,6 +13,7 @@ import {
     Header,
     Modal,
     Pagination,
+    RadioGroup,
     Select,
     SpaceBetween,
     Table,
@@ -27,6 +28,7 @@ import { listConfigurations as listConfigurationsQuery } from "../../graphql/que
 import ConfigurationWizard from "../wizard/inference-wizard";
 
 import {
+    createConfiguration as createConfigurationMut,
     deleteConfiguration as deleteConfigurationMut,
     shareConfiguration as shareConfigurationMut,
 } from "../../graphql/mutations";
@@ -63,6 +65,8 @@ export default function Configurations(props: ConfigurationsProps) {
 
     // Inference configuration Wizard
     const [showWizard, setShowWizard] = useState(false);
+    const [showNewConfigModal, setShowNewConfigModal] = useState(false);
+    const [newConfigType, setNewConfigType] = useState<string>("");
 
     const { t } = useTranslation("LOGOS");
 
@@ -208,6 +212,70 @@ export default function Configurations(props: ConfigurationsProps) {
         </Modal>
     );
 
+    // Add this new modal before the existing shareModal:
+    const newConfigModal = (
+        <Modal
+            visible={showNewConfigModal}
+            onDismiss={() => {
+                setShowNewConfigModal(false);
+                setNewConfigType("");
+            }}
+            header="New Configuration"
+            closeAriaLabel="Close modal"
+            footer={
+                <Box float="right">
+                    <SpaceBetween direction="horizontal" size="xs">
+                        <Button
+                            variant="link"
+                            onClick={() => {
+                                setShowNewConfigModal(false);
+                                setNewConfigType("");
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="primary"
+                            disabled={!newConfigType}
+                            onClick={() => {
+                                if (newConfigType === "kb") {
+                                    setShowWizard(true);
+                                } else if (newConfigType === "agent") {
+                                    alert("TODO: Agent wizard not implemented yet");
+                                } else {
+                                    console.error("Invalid mode");
+                                }
+                                setShowNewConfigModal(false);
+                                setNewConfigType("");
+                            }}
+                        >
+                            Continue
+                        </Button>
+                    </SpaceBetween>
+                </Box>
+            }
+        >
+            <RadioGroup
+                value={newConfigType}
+                onChange={({ detail }) => setNewConfigType(detail.value)}
+                items={[
+                    {
+                        label: "Knowledge Base",
+                        value: "kb",
+                        description:
+                            "Create a configuration to chat with documents in a Knowledge Base.",
+                    },
+                    {
+                        label: "Agent",
+                        value: "agent",
+                        description:
+                            "Create a configuration to chat with an Amazon Bedrock Agent with access to your Knowledge Bases.",
+                    },
+                ]}
+            />
+        </Modal>
+    );
+
     return (
         <>
             <Modal
@@ -306,22 +374,10 @@ export default function Configurations(props: ConfigurationsProps) {
                                     setConfigDialog={setConfigDialog}
                                 />
                                 <Button
-                                    variant="inline-link"
-                                    iconName="add-plus"
-                                    onClick={() => setShowWizard(true)}
-                                >
-                                    temp-wizard
-                                </Button>
-                                <Button
                                     iconAlt="Add config"
                                     iconName="add-plus"
                                     variant="inline-link"
-                                    onClick={() =>
-                                        setConfigDialog({
-                                            ...resetConfigDialogValue,
-                                            visible: true,
-                                        })
-                                    }
+                                    onClick={() => setShowNewConfigModal(true)}
                                 >
                                     {t("CHATBOT.CONFIGURATION.NEW_BUTTON")}
                                 </Button>
@@ -567,11 +623,24 @@ export default function Configurations(props: ConfigurationsProps) {
                 }
             />
             {shareModal}
+            {newConfigModal}
             {showWizard && (
                 <ConfigurationWizard
-                    onSubmit={(config) => {
-                        console.log("Configuration created:", config);
-                        setShowWizard(false);
+                    onSubmit={async (config) => {
+                        try {
+                            await apiClient.graphql({
+                                query: createConfigurationMut,
+                                variables: {
+                                    configName: config.name,
+                                    configValue: JSON.stringify({ ...config, name: undefined }),
+                                    isAgenticMode: newConfigType === "agent",
+                                },
+                            });
+                            setShowWizard(false);
+                            await listConfigurations(); // Refresh the list
+                        } catch (error) {
+                            console.error("Error creating configuration:", error);
+                        }
                     }}
                     onCancel={() => setShowWizard(false)}
                 />
