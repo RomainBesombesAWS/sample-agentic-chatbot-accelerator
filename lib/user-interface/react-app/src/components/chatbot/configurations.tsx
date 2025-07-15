@@ -305,21 +305,12 @@ export default function Configurations(props: ConfigurationsProps) {
                                     configDialog={configDialog}
                                     setConfigDialog={setConfigDialog}
                                 />
-                                <Button variant="primary" onClick={() => setShowWizard(true)}>
-                                    temp-wizard
-                                </Button>
                                 <Button
-                                    iconAlt="Add config"
-                                    iconName="add-plus"
                                     variant="inline-link"
-                                    onClick={() =>
-                                        setConfigDialog({
-                                            ...resetConfigDialogValue,
-                                            visible: true,
-                                        })
-                                    }
+                                    iconName="add-plus"
+                                    onClick={() => setShowWizard(true)}
                                 >
-                                    {"temp-wizard"}
+                                    temp-wizard
                                 </Button>
                                 <Button
                                     iconAlt="Add config"

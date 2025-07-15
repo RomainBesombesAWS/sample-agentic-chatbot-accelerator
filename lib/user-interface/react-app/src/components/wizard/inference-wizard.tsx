@@ -6,6 +6,7 @@
 import {
     Alert,
     Box,
+    Checkbox,
     Container,
     FormField,
     Header,
@@ -63,6 +64,17 @@ export default function ConfigurationWizard({
         },
         name: initialData?.name || "",
     });
+
+    // Add search type options
+    const searchTypeOptions = [
+        { label: "Hybrid", value: "HYBRID" },
+        { label: "Semantic", value: "SEMANTIC" },
+    ];
+
+    // Add state for override enabled
+    const [overrideSearchEnabled, setOverrideSearchEnabled] = useState(
+        !!initialData?.retrievalConfiguration?.vectorSearchConfiguration?.overrideSearchType,
+    );
 
     const updateConfig = (path: string, value: any) => {
         setConfig((prev) => {
@@ -158,15 +170,6 @@ export default function ConfigurationWizard({
                                 }
                             </Box>
                         </FormField>
-                    </SpaceBetween>
-                </Container>
-            ),
-        },
-        {
-            title: "Advanced Parameters",
-            content: (
-                <Container header={<Header variant="h2">Advanced Settings</Header>}>
-                    <SpaceBetween direction="vertical" size="l">
                         <FormField
                             label="Temperature"
                             description="Controls randomness in the output (0.0-1.0)"
@@ -225,6 +228,15 @@ export default function ConfigurationWizard({
                                 }
                             </Box>
                         </FormField>
+                    </SpaceBetween>
+                </Container>
+            ),
+        },
+        {
+            title: "Retriever Configuration",
+            content: (
+                <Container header={<Header variant="h2">Advanced Settings</Header>}>
+                    <SpaceBetween direction="vertical" size="l">
                         <FormField
                             label="Number of Results"
                             description="Number of search results to retrieve (1-100)"
@@ -254,6 +266,55 @@ export default function ConfigurationWizard({
                                 }
                             </Box>
                         </FormField>
+                        <FormField
+                            label="Override Search Type"
+                            description="Override the default search behavior"
+                        >
+                            <Checkbox
+                                checked={overrideSearchEnabled}
+                                onChange={({ detail }) => {
+                                    setOverrideSearchEnabled(detail.checked);
+                                    if (!detail.checked) {
+                                        updateConfig(
+                                            "retrievalConfiguration.vectorSearchConfiguration.overrideSearchType",
+                                            undefined,
+                                        );
+                                    } else {
+                                        updateConfig(
+                                            "retrievalConfiguration.vectorSearchConfiguration.overrideSearchType",
+                                            "HYBRID",
+                                        );
+                                    }
+                                }}
+                            >
+                                Enable search type override
+                            </Checkbox>
+                        </FormField>
+                        {overrideSearchEnabled && (
+                            <FormField
+                                label="Search Type"
+                                description="Select the search type to use"
+                            >
+                                <Select
+                                    selectedOption={
+                                        searchTypeOptions.find(
+                                            (opt) =>
+                                                opt.value ===
+                                                config.retrievalConfiguration
+                                                    .vectorSearchConfiguration.overrideSearchType,
+                                        ) || null
+                                    }
+                                    onChange={({ detail }) =>
+                                        updateConfig(
+                                            "retrievalConfiguration.vectorSearchConfiguration.overrideSearchType",
+                                            detail.selectedOption?.value,
+                                        )
+                                    }
+                                    options={searchTypeOptions}
+                                    placeholder="Choose search type"
+                                />
+                            </FormField>
+                        )}
                     </SpaceBetween>
                 </Container>
             ),
@@ -303,7 +364,7 @@ export default function ConfigurationWizard({
         <Modal
             visible={true}
             onDismiss={onCancel}
-            header="Configuration Wizard"
+            header="Knowledge Base Mode Configuration"
             size="large"
             closeAriaLabel="Close wizard"
         >
@@ -331,9 +392,9 @@ export default function ConfigurationWizard({
                         index === 0
                             ? "Configure basic settings"
                             : index === 1
-                              ? "Select model and token limits"
+                              ? "Select model and inference parameters"
                               : index === 2
-                                ? "Fine-tune generation parameters"
+                                ? "Select parameters to tune the retrieval from the knowledge base"
                                 : "Review and confirm your configuration",
                 }))}
                 isLoadingNextStep={false}

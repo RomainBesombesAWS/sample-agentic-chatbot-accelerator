@@ -18,6 +18,7 @@ export interface ConfigurationData {
     retrievalConfiguration: {
         vectorSearchConfiguration: {
             numberOfResults: number;
+            overrideSearchType?: "HYBRID" | "SEMANTIC";
         };
     };
     name: string;
