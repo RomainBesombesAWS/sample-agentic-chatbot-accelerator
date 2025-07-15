@@ -19,10 +19,11 @@ import {
     Wizard,
 } from "@cloudscape-design/components";
 import { KnowledgeBase } from "../../API";
+import { AppContext } from "../../common/app-context";
 import { listKnowledgeBases as listKnowledgeBasesQuery } from "../../graphql/queries";
 
 import { generateClient } from "aws-amplify/api";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { ConfigurationData } from "./types";
 
 interface ConfigurationWizardProps {
@@ -31,16 +32,31 @@ interface ConfigurationWizardProps {
     initialData?: Partial<ConfigurationData>;
 }
 
-const modelOptions = [
-    { label: "Claude 3.5 Haiku", value: "us.anthropic.claude-3-5-haiku-20241022-v1:0" },
-    { label: "Claude 3.5 Sonnet", value: "us.anthropic.claude-3-5-sonnet-20241022-v2:0" },
-];
-
 export default function ConfigurationWizard({
     onSubmit,
     onCancel,
     initialData,
 }: ConfigurationWizardProps) {
+    const appConfig = useContext(AppContext);
+
+    const [modelOptions, setModelOptions] = useState<{ label: string; value: string }[]>([]);
+
+    useEffect(() => {
+        if (appConfig && appConfig.aws_bedrock_supported_models) {
+            const models = Object.entries(appConfig.aws_bedrock_supported_models).map(
+                ([label, value]) => {
+                    // Replace [REGION-PREFIX] with 'us' as shown in your hardcoded example
+                    const modelValue = value.replace(
+                        "[REGION-PREFIX]",
+                        appConfig.aws_project_region.split("-")[0],
+                    );
+                    return { label, value: modelValue };
+                },
+            );
+            setModelOptions(models);
+        }
+    }, [appConfig]);
+
     const [activeStepIndex, setActiveStepIndex] = useState(0);
     const [config, setConfig] = useState<ConfigurationData>({
         knowledgeBaseId: initialData?.knowledgeBaseId || "",
@@ -494,7 +510,7 @@ export default function ConfigurationWizard({
                                 : "Review and confirm your configuration",
                 }))}
                 isLoadingNextStep={false}
-                allowSkipTo={false}
+                allowSkipTo={!isStepValid(activeStepIndex)}
             />
         </Modal>
     );

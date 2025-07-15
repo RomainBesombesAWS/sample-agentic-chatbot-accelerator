@@ -112,6 +112,9 @@ export class UserInterface extends Construct {
             // Allow authenticated users to upload-delete files
             aws_user_files_s3_bucket: props.dataBucket.bucketName,
             aws_user_files_s3_bucket_region: cdk.Aws.REGION,
+            // Define supported models from the stack at deployment time
+            aws_bedrock_supported_models: props.config.supportedModels,
+
             // Todo - fill if you want to keep track of deployment configuration.
             config: {},
         });

@@ -292,4 +292,6 @@ export interface SystemConfig {
     };
 
     predefinedQuestions: string[];
+
+    supportedModels: Record<string, string>;
 }

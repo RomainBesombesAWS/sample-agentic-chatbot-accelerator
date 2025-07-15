@@ -4,7 +4,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
-import { VoiceId, LanguageCode as LCP, Engine } from "@aws-sdk/client-polly";
+import { Engine, LanguageCode as LCP, VoiceId } from "@aws-sdk/client-polly";
 import { LanguageCode as LCT } from "@aws-sdk/client-transcribe-streaming";
 
 export interface AppConfig {
@@ -18,6 +18,7 @@ export interface AppConfig {
     aws_polly_default_voiceId: VoiceId;
     aws_transcribe_region: string;
     aws_transcribe_default_languageCode: LCT;
+    aws_bedrock_supported_models: Record<string, string>;
 }
 
 export type LoadingStatus = "pending" | "loading" | "finished" | "error";
