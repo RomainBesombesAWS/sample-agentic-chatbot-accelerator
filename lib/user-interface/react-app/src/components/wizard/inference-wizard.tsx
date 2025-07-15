@@ -17,7 +17,11 @@ import {
     SpaceBetween,
     Wizard,
 } from "@cloudscape-design/components";
-import { useState } from "react";
+import { KnowledgeBase } from "../../API";
+import { listKnowledgeBases as listKnowledgeBasesQuery } from "../../graphql/queries";
+
+import { generateClient } from "aws-amplify/api";
+import { useEffect, useState } from "react";
 import { ConfigurationData } from "./types";
 
 interface ConfigurationWizardProps {
@@ -65,6 +69,27 @@ export default function ConfigurationWizard({
         name: initialData?.name || "",
     });
 
+    const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
+    const [isLoadingKnowledgeBases, setIsLoadingKnowledgeBases] = useState(false);
+
+    // Effects
+    useEffect(() => {
+        const fetchKnowledgeBases = async () => {
+            setIsLoadingKnowledgeBases(true);
+            try {
+                const apiClient = generateClient();
+                const result = await apiClient.graphql({ query: listKnowledgeBasesQuery });
+                setKnowledgeBases(result.data.listKnowledgeBases);
+            } catch (error) {
+                console.error("Failed to fetch knowledge bases:", error);
+            } finally {
+                setIsLoadingKnowledgeBases(false);
+            }
+        };
+
+        fetchKnowledgeBases();
+    }, []);
+
     // Add search type options
     const searchTypeOptions = [
         { label: "Hybrid", value: "HYBRID" },
@@ -108,15 +133,33 @@ export default function ConfigurationWizard({
                             />
                         </FormField>
                         <FormField
-                            label="Knowledge Base ID"
-                            description="The ID of the knowledge base to use"
+                            label="Knowledge Base"
+                            description="Select the knowledge base to use"
                         >
-                            <Input
-                                value={config.knowledgeBaseId}
-                                onChange={({ detail }) =>
-                                    updateConfig("knowledgeBaseId", detail.value)
+                            <Select
+                                selectedOption={
+                                    knowledgeBases.find((kb) => kb.id === config.knowledgeBaseId)
+                                        ? {
+                                              label: knowledgeBases.find(
+                                                  (kb) => kb.id === config.knowledgeBaseId,
+                                              )!.name,
+                                              value: config.knowledgeBaseId,
+                                          }
+                                        : null
                                 }
-                                placeholder="Enter knowledge base ID"
+                                onChange={({ detail }) =>
+                                    updateConfig(
+                                        "knowledgeBaseId",
+                                        detail.selectedOption?.value || "",
+                                    )
+                                }
+                                options={knowledgeBases.map((kb) => ({
+                                    label: kb.name,
+                                    value: kb.id,
+                                }))}
+                                placeholder="Choose a knowledge base"
+                                statusType={isLoadingKnowledgeBases ? "loading" : undefined}
+                                loadingText="Loading knowledge bases..."
                             />
                         </FormField>
                     </SpaceBetween>
@@ -124,7 +167,7 @@ export default function ConfigurationWizard({
             ),
         },
         {
-            title: "Model Configuration",
+            title: "Generation Configuration",
             content: (
                 <Container header={<Header variant="h2">Model Settings</Header>}>
                     <SpaceBetween direction="vertical" size="l">
