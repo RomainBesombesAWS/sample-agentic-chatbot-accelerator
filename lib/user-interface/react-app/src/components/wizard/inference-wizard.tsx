@@ -439,16 +439,8 @@ export default function ConfigurationWizard({
                         <Alert type="info" header="Configuration Summary">
                             Review your settings before creating the configuration.
                         </Alert>
-                        <Box>
-                            <pre
-                                style={{
-                                    background: "#f8f9fa",
-                                    padding: "16px",
-                                    borderRadius: "4px",
-                                    fontSize: "14px",
-                                    overflow: "auto",
-                                }}
-                            >
+                        <Box padding="m" variant="code">
+                            <pre style={{ margin: 0, overflow: "auto" }}>
                                 {JSON.stringify(config, null, 2)}
                             </pre>
                         </Box>
