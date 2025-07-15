@@ -14,6 +14,9 @@ export interface ConfigurationData {
                 topP: number;
             };
         };
+        promptTemplate?: {
+            textPromptTemplate: string;
+        };
     };
     retrievalConfiguration: {
         vectorSearchConfiguration: {
