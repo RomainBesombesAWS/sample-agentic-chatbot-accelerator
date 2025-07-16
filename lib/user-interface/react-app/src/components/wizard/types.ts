@@ -26,3 +26,18 @@ export interface ConfigurationData {
     };
     name: string;
 }
+
+export interface AgentConfigurationData {
+    agentId: string;
+    agentAliasId: string;
+    knowledgeBaseConfigurations: Array<{
+        knowledgeBaseId: string;
+        retrievalConfiguration: {
+            vectorSearchConfiguration: {
+                numberOfResults: number;
+                overrideSearchType?: "HYBRID" | "SEMANTIC";
+            };
+        };
+    }>;
+    name: string;
+}

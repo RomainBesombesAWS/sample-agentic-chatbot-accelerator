@@ -38,6 +38,7 @@ import { InferenceConfig } from "../admin/configure/types";
 
 import { useTranslation } from "react-i18next";
 import styles from "../../styles/chat.module.scss";
+import AgentConfigurationWizard from "../wizard/agent-wizard";
 
 export interface ConfigurationsProps {
     readonly toolsOpen: boolean;
@@ -65,6 +66,7 @@ export default function Configurations(props: ConfigurationsProps) {
 
     // Inference configuration Wizard
     const [showWizard, setShowWizard] = useState(false);
+    const [showAgentWizard, setShowAgentWizard] = useState(false);
     const [showNewConfigModal, setShowNewConfigModal] = useState(false);
     const [newConfigType, setNewConfigType] = useState<string>("");
 
@@ -241,7 +243,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                 if (newConfigType === "kb") {
                                     setShowWizard(true);
                                 } else if (newConfigType === "agent") {
-                                    alert("TODO: Agent wizard not implemented yet");
+                                    setShowAgentWizard(true);
                                 } else {
                                     console.error("Invalid mode");
                                 }
@@ -633,7 +635,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                 variables: {
                                     configName: config.name,
                                     configValue: JSON.stringify({ ...config, name: undefined }),
-                                    isAgenticMode: newConfigType === "agent",
+                                    isAgenticMode: false,
                                 },
                             });
                             setShowWizard(false);
@@ -643,6 +645,27 @@ export default function Configurations(props: ConfigurationsProps) {
                         }
                     }}
                     onCancel={() => setShowWizard(false)}
+                />
+            )}
+            {showAgentWizard && (
+                <AgentConfigurationWizard
+                    onSubmit={async (config) => {
+                        try {
+                            await apiClient.graphql({
+                                query: createConfigurationMut,
+                                variables: {
+                                    configName: config.name,
+                                    configValue: JSON.stringify({ ...config, name: undefined }),
+                                    isAgenticMode: true,
+                                },
+                            });
+                            setShowAgentWizard(false);
+                            await listConfigurations(); // Refresh the list
+                        } catch (error) {
+                            console.error("Error creating configuration:", error);
+                        }
+                    }}
+                    onCancel={() => setShowAgentWizard(false)}
                 />
             )}
         </>
