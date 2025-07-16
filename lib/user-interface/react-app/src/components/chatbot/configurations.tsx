@@ -25,7 +25,7 @@ import { Configuration } from "../../API";
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 import { listConfigurations as listConfigurationsQuery } from "../../graphql/queries";
-import ConfigurationWizard from "../wizard/inference-wizard";
+import KnowledgeBaseConfigurationWizard from "../wizard/kb-inference-wizard";
 
 import {
     createConfiguration as createConfigurationMut,
@@ -627,7 +627,7 @@ export default function Configurations(props: ConfigurationsProps) {
             {shareModal}
             {newConfigModal}
             {showWizard && (
-                <ConfigurationWizard
+                <KnowledgeBaseConfigurationWizard
                     onSubmit={async (config) => {
                         try {
                             await apiClient.graphql({

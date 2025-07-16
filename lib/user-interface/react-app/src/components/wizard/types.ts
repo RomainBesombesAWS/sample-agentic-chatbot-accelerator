@@ -3,7 +3,7 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
-export interface ConfigurationData {
+export interface KnowledgeBaseConfigurationData {
     knowledgeBaseId: string;
     modelArn: string;
     generationConfiguration: {

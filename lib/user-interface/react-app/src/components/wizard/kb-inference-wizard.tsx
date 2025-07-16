@@ -24,12 +24,12 @@ import { listKnowledgeBases as listKnowledgeBasesQuery } from "../../graphql/que
 
 import { generateClient } from "aws-amplify/api";
 import { useContext, useEffect, useState } from "react";
-import { ConfigurationData } from "./types";
+import { KnowledgeBaseConfigurationData } from "./types";
 
-interface ConfigurationWizardProps {
-    onSubmit: (config: ConfigurationData) => void;
+interface KnowledgeBaseConfigurationWizardProps {
+    onSubmit: (config: KnowledgeBaseConfigurationData) => void;
     onCancel: () => void;
-    initialData?: Partial<ConfigurationData>;
+    initialData?: Partial<KnowledgeBaseConfigurationData>;
 }
 
 const defaultGenerationPrompt = `You are a question answering agent. I will provide you with a set of search results. The user will provide you with a question. Your job is to answer the user's question using only information from the search results. If the search results do not contain information that can answer the question, please state that you could not find an exact answer to the question. 
@@ -58,11 +58,11 @@ $output_format_instructions$
 Here is the user's query:
 $query$`;
 
-export default function ConfigurationWizard({
+export default function KnowledgeBaseConfigurationWizard({
     onSubmit,
     onCancel,
     initialData,
-}: ConfigurationWizardProps) {
+}: KnowledgeBaseConfigurationWizardProps) {
     const appConfig = useContext(AppContext);
 
     const [modelOptions, setModelOptions] = useState<{ label: string; value: string }[]>([]);
@@ -84,7 +84,7 @@ export default function ConfigurationWizard({
     }, [appConfig]);
 
     const [activeStepIndex, setActiveStepIndex] = useState(0);
-    const [config, setConfig] = useState<ConfigurationData>({
+    const [config, setConfig] = useState<KnowledgeBaseConfigurationData>({
         knowledgeBaseId: initialData?.knowledgeBaseId || "",
         modelArn: initialData?.modelArn || "us.anthropic.claude-3-5-haiku-20241022-v1:0",
         generationConfiguration: {
