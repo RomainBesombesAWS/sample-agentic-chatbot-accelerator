@@ -4,6 +4,7 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
 import {
+    Alert,
     Box,
     Button,
     Checkbox,
@@ -17,8 +18,12 @@ import {
     SpaceBetween,
     Wizard,
 } from "@cloudscape-design/components";
-import { KnowledgeBase } from "../../API";
-import { listKnowledgeBases as listKnowledgeBasesQuery } from "../../graphql/queries";
+import { BedrockAgent, BedrockAgentAlias, KnowledgeBase } from "../../API";
+import {
+    listAgentAliases as listAgentAliasesQuery,
+    listBedrockAgents as listBedrockAgentsQuery,
+    listKnowledgeBases as listKnowledgeBasesQuery,
+} from "../../graphql/queries";
 
 import { generateClient } from "aws-amplify/api";
 import { useEffect, useState } from "react";
@@ -55,6 +60,12 @@ export default function AgentConfigurationWizard({
     const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
     const [isLoadingKnowledgeBases, setIsLoadingKnowledgeBases] = useState(false);
 
+    const [bedrockAgent, setBedrockAgent] = useState<BedrockAgent[]>([]);
+    const [isLoadingAgents, setIsLoadingAgents] = useState(false);
+
+    const [agentAliases, setAgentAliases] = useState<BedrockAgentAlias[]>([]);
+    const [isLoadingAgentAliases, setIsLoadingAgentAliases] = useState(false);
+
     // Add search type options
     const searchTypeOptions = [
         { label: "Hybrid", value: "HYBRID" },
@@ -76,6 +87,9 @@ export default function AgentConfigurationWizard({
                 const apiClient = generateClient();
                 const result = await apiClient.graphql({ query: listKnowledgeBasesQuery });
                 setKnowledgeBases(result.data.listKnowledgeBases);
+
+                const agentList = await apiClient.graphql({ query: listBedrockAgentsQuery });
+                setBedrockAgent(agentList.data.listBedrockAgents);
             } catch (error) {
                 console.error("Failed to fetch knowledge bases:", error);
             } finally {
@@ -83,8 +97,48 @@ export default function AgentConfigurationWizard({
             }
         };
 
+        const fetchBedrockAgents = async () => {
+            setIsLoadingAgents(true);
+            try {
+                const apiClient = generateClient();
+                const result = await apiClient.graphql({ query: listBedrockAgentsQuery });
+                setBedrockAgent(result.data.listBedrockAgents);
+            } catch (error) {
+                console.error("Failed to fetch Amazon Bedrock Agents:", error);
+            } finally {
+                setIsLoadingAgents(false);
+            }
+        };
+
         fetchKnowledgeBases();
+        fetchBedrockAgents();
     }, []);
+
+    // Add effect to fetch agent aliases when agent ID changes
+    useEffect(() => {
+        if (!config.agentId) {
+            setAgentAliases([]);
+            return;
+        }
+
+        const fetchAgentAliases = async () => {
+            setIsLoadingAgentAliases(true);
+            try {
+                const apiClient = generateClient();
+                const result = await apiClient.graphql({
+                    query: listAgentAliasesQuery,
+                    variables: { agentId: config.agentId },
+                });
+                setAgentAliases(result.data.listAgentAliases);
+            } catch (error) {
+                console.error("Failed to fetch agent aliases:", error);
+            } finally {
+                setIsLoadingAgentAliases(false);
+            }
+        };
+
+        fetchAgentAliases();
+    }, [config.agentId]);
 
     const updateConfig = (path: string, value: any) => {
         setConfig((prev) => {
@@ -167,23 +221,59 @@ export default function AgentConfigurationWizard({
                                 placeholder="Enter configuration name"
                             />
                         </FormField>
-                        <FormField label="Agent ID" description="The ID of the Bedrock agent">
-                            <Input
-                                value={config.agentId}
-                                onChange={({ detail }) => updateConfig("agentId", detail.value)}
-                                placeholder="Enter agent ID"
+                        <FormField label="Agent" description="Select the Bedrock agent to use">
+                            <Select
+                                selectedOption={
+                                    bedrockAgent.find((agent) => agent.id === config.agentId)
+                                        ? {
+                                              label: bedrockAgent.find(
+                                                  (agent) => agent.id === config.agentId,
+                                              )!.name,
+                                              value: config.agentId,
+                                          }
+                                        : null
+                                }
+                                onChange={({ detail }) => {
+                                    updateConfig("agentId", detail.selectedOption?.value || "");
+                                    // Clear agent alias when agent changes
+                                    updateConfig("agentAliasId", "");
+                                }}
+                                options={bedrockAgent.map((agent) => ({
+                                    label: agent.name,
+                                    value: agent.id,
+                                }))}
+                                placeholder="Choose a Bedrock agent"
+                                statusType={isLoadingAgents ? "loading" : undefined}
+                                loadingText="Loading Bedrock agents..."
                             />
                         </FormField>
+
                         <FormField
-                            label="Agent Alias ID"
-                            description="The alias ID of the Bedrock agent"
+                            label="Agent Alias"
+                            description="Select the alias of the Bedrock agent"
                         >
-                            <Input
-                                value={config.agentAliasId}
-                                onChange={({ detail }) =>
-                                    updateConfig("agentAliasId", detail.value)
+                            <Select
+                                selectedOption={
+                                    agentAliases.find((alias) => alias.id === config.agentAliasId)
+                                        ? {
+                                              label: agentAliases.find(
+                                                  (alias) => alias.id === config.agentAliasId,
+                                              )!.name,
+                                              value: config.agentAliasId,
+                                          }
+                                        : null
                                 }
-                                placeholder="Enter agent alias ID"
+                                onChange={({ detail }) =>
+                                    updateConfig("agentAliasId", detail.selectedOption?.value || "")
+                                }
+                                options={agentAliases.map((alias) => ({
+                                    label: alias.name,
+                                    value: alias.id,
+                                }))}
+                                placeholder="Choose an agent alias"
+                                disabled={!config.agentId}
+                                statusType={isLoadingAgentAliases ? "loading" : undefined}
+                                loadingText="Loading agent aliases..."
                             />
                         </FormField>
                     </SpaceBetween>
@@ -345,6 +435,23 @@ export default function AgentConfigurationWizard({
                             <Button onClick={addKnowledgeBase} variant="link">
                                 Add Knowledge Base
                             </Button>
+                        </Box>
+                    </SpaceBetween>
+                </Container>
+            ),
+        },
+        {
+            title: "Review",
+            content: (
+                <Container header={<Header variant="h2">Review Configuration</Header>}>
+                    <SpaceBetween direction="vertical" size="m">
+                        <Alert type="info" header="Configuration Summary">
+                            Review your settings before creating the configuration.
+                        </Alert>
+                        <Box padding="m" variant="code">
+                            <pre style={{ margin: 0, overflow: "auto" }}>
+                                {JSON.stringify(config, null, 2)}
+                            </pre>
                         </Box>
                     </SpaceBetween>
                 </Container>

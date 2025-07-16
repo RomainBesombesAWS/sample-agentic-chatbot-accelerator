@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Dict
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import AppSyncResolver
 from aws_lambda_powertools.logging import correlation_paths
+from routes.bedrock_agents import router as bedrock_agent_router
 from routes.configs import router as configs_router
 from routes.feedback import router as feedback_router
 from routes.knowledge_bases import router as kb_router
@@ -36,6 +37,7 @@ app.include_router(feedback_router)
 app.include_router(kb_router)
 app.include_router(questions_router)
 app.include_router(metadata_router)
+app.include_router(bedrock_agent_router)
 # -------------------------------------------- #
 
 

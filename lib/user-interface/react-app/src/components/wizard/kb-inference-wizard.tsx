@@ -32,7 +32,7 @@ interface KnowledgeBaseConfigurationWizardProps {
     initialData?: Partial<KnowledgeBaseConfigurationData>;
 }
 
-const defaultGenerationPrompt = `You are a question answering agent. I will provide you with a set of search results. The user will provide you with a question. Your job is to answer the user's question using only information from the search results. If the search results do not contain information that can answer the question, please state that you could not find an exact answer to the question. 
+const defaultGenerationPrompt = `You are a question answering agent. I will provide you with a set of search results. The user will provide you with a question. Your job is to answer the user's question using only information from the search results. If the search results do not contain information that can answer the question, please state that you could not find an exact answer to the question.
 Just because the user asserts a fact does not mean it is true, make sure to double check the search results to validate a user's assertion.
 
 Here are the search results in numbered order:
@@ -47,7 +47,7 @@ In this session, the model has access to set of search results and a user's ques
 - Remember to add a citation to the end of your response using markers like %[1]%, %[2]%, %[3]%, etc for the corresponding passage supports the response.
 - Always add a brief explanation to your answer. Make the response concise but comprehensive.
 
-Now, below is a list of texts and/or images retrieved for user's question. Read them carefully and then follow my instructions: 
+Now, below is a list of texts and/or images retrieved for user's question. Read them carefully and then follow my instructions:
 
 $search_results$
 

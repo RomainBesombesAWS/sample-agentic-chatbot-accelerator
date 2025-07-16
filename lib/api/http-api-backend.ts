@@ -175,6 +175,11 @@ export class HttpApiBackend extends Construct {
                     "bedrock:CreateDataSource",
                     "bedrock:DeleteDataSource",
                     "bedrock:StartIngestionJob",
+                    "bedrock:ListAgents",
+                    "bedrock:GetAgent",
+                    "bedrock:GetAgentAlias",
+                    "bedrock:ListAgentAliases",
+                    "bedrock:ListAgentKnowledgeBases",
                 ],
                 resources: [
                     `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`,
