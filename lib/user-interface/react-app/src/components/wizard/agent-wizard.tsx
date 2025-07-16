@@ -21,8 +21,8 @@ import {
 import { BedrockAgent, BedrockAgentAlias, KnowledgeBase } from "../../API";
 import {
     listAgentAliases as listAgentAliasesQuery,
+    listAgentKnowledgeBases as listAgentKnowledgeBasesQuery,
     listBedrockAgents as listBedrockAgentsQuery,
-    listKnowledgeBases as listKnowledgeBasesQuery,
 } from "../../graphql/queries";
 
 import { generateClient } from "aws-amplify/api";
@@ -81,22 +81,6 @@ export default function AgentConfigurationWizard({
 
     // Effects
     useEffect(() => {
-        const fetchKnowledgeBases = async () => {
-            setIsLoadingKnowledgeBases(true);
-            try {
-                const apiClient = generateClient();
-                const result = await apiClient.graphql({ query: listKnowledgeBasesQuery });
-                setKnowledgeBases(result.data.listKnowledgeBases);
-
-                const agentList = await apiClient.graphql({ query: listBedrockAgentsQuery });
-                setBedrockAgent(agentList.data.listBedrockAgents);
-            } catch (error) {
-                console.error("Failed to fetch knowledge bases:", error);
-            } finally {
-                setIsLoadingKnowledgeBases(false);
-            }
-        };
-
         const fetchBedrockAgents = async () => {
             setIsLoadingAgents(true);
             try {
@@ -110,7 +94,6 @@ export default function AgentConfigurationWizard({
             }
         };
 
-        fetchKnowledgeBases();
         fetchBedrockAgents();
     }, []);
 
@@ -139,6 +122,36 @@ export default function AgentConfigurationWizard({
 
         fetchAgentAliases();
     }, [config.agentId]);
+
+    useEffect(() => {
+        if (!config.agentAliasId) {
+            setKnowledgeBases([]);
+            return;
+        }
+
+        const fetchAgentKnowledgeBases = async () => {
+            setIsLoadingKnowledgeBases(true);
+            try {
+                const apiClient = generateClient();
+                const result = await apiClient.graphql({
+                    query: listAgentKnowledgeBasesQuery,
+                    variables: {
+                        agentId: config.agentId,
+                        agentVersion:
+                            agentAliases.find((alias) => alias.id === config.agentAliasId)
+                                ?.version || "DRAFT",
+                    },
+                });
+                setKnowledgeBases(result.data.listAgentKnowledgeBases);
+            } catch (error) {
+                console.error("Failed to fetch agent knowledge bases:", error);
+            } finally {
+                setIsLoadingKnowledgeBases(false);
+            }
+        };
+
+        fetchAgentKnowledgeBases();
+    }, [config.agentAliasId]);
 
     const updateConfig = (path: string, value: any) => {
         setConfig((prev) => {
@@ -432,7 +445,11 @@ export default function AgentConfigurationWizard({
                             </Box>
                         ))}
                         <Box textAlign="right">
-                            <Button onClick={addKnowledgeBase} variant="link">
+                            <Button
+                                onClick={addKnowledgeBase}
+                                variant="link"
+                                disabled={knowledgeBases.length < 2}
+                            >
                                 Add Knowledge Base
                             </Button>
                         </Box>

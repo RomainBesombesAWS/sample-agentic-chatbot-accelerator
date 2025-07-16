@@ -207,3 +207,17 @@ export const listAgentAliases = /* GraphQL */ `query ListAgentAliases($agentId: 
   APITypes.ListAgentAliasesQueryVariables,
   APITypes.ListAgentAliasesQuery
 >;
+export const listAgentKnowledgeBases = /* GraphQL */ `query ListAgentKnowledgeBases($agentId: String!, $agentVersion: String!) {
+  listAgentKnowledgeBases(agentId: $agentId, agentVersion: $agentVersion) {
+    name
+    id
+    arn
+    owner
+    description
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListAgentKnowledgeBasesQueryVariables,
+  APITypes.ListAgentKnowledgeBasesQuery
+>;

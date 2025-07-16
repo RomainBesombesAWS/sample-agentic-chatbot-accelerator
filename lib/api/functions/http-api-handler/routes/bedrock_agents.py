@@ -137,3 +137,61 @@ def list_agent_aliases(user_id: str, agentId: str) -> Sequence[Mapping]:
         raise
 
     return aliases
+
+
+@router.resolver(field_name="listAgentKnowledgeBases")
+@tracer.capture_method
+@fetch_user_id(router)
+def list_agent_knowledge_bases(
+    user_id: str, agentId: str, agentVersion: str
+) -> Sequence[Mapping]:
+    """List all knowledge bases associated with a specific Bedrock agent version.
+
+    Args:
+        user_id (str): ID of the user making the request
+        agentId (str): ID of the Bedrock agent to query knowledge bases for
+        agentVersion (str): Version of the agent to query knowledge bases for
+
+    Returns:
+        Sequence[Mapping]: List of knowledge base details containing:
+            - id: Knowledge base ID
+            - name: Knowledge base name
+            - arn: Knowledge base ARN
+            - owner: Owner of the knowledge base (from CreatedBy tag, defaults to "Admin")
+            - description: Knowledge base description (optional)
+
+    Raises:
+        ClientError: If there is an error calling the Bedrock API
+    """
+    logger.info(
+        f"User {user_id} is querying knowledge bases associated with the of the Bedrock Agent {agentId} version {agentVersion}"
+    )
+    kbs = []
+    try:
+        response = BEDROCK_AGENT_CLIENT.list_agent_knowledge_bases(
+            agentId=agentId,
+            agentVersion=agentVersion,
+        )
+        for summary in response.get("agentKnowledgeBaseSummaries", []):
+            kb_id = summary.get("knowledgeBaseId")
+            kb_properties = BEDROCK_AGENT_CLIENT.get_knowledge_base(
+                knowledgeBaseId=kb_id
+            )["knowledgeBase"]
+            kb_arn = kb_properties.get("knowledgeBaseArn")
+            kb_name = kb_properties.get("name")
+            kb_description = kb_properties.get("description")
+            kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
+            tags = kb_tags.get("tags", {})
+            created_by = tags.get("CreatedBy", "Admin")
+
+            kb_data = {"id": kb_id, "name": kb_name, "arn": kb_arn, "owner": created_by}
+            if kb_description:
+                kb_data["description"] = kb_description
+
+            kbs.append(kb_data)
+
+    except ClientError as err:
+        logger.exception(err)
+        raise
+
+    return kbs

@@ -513,6 +513,22 @@ export type ListAgentAliasesQuery = {
   } >,
 };
 
+export type ListAgentKnowledgeBasesQueryVariables = {
+  agentId: string,
+  agentVersion: string,
+};
+
+export type ListAgentKnowledgeBasesQuery = {
+  listAgentKnowledgeBases:  Array< {
+    __typename: "KnowledgeBase",
+    name: string,
+    id: string,
+    arn: string,
+    owner: string,
+    description?: string | null,
+  } >,
+};
+
 export type ReceiveMessagesSubscriptionVariables = {
   sessionId?: string | null,
 };
