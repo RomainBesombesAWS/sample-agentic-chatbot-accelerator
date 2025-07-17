@@ -16,13 +16,11 @@
                             "documentExtension": "{% $states.input.documentExtension %}",
                             "objectName": "{% $states.input.objectName %}",
                             "processedOn": "{% $states.input.processedOn %}",
-
                             "s3RequestTimestamp": "{% $states.input.s3RequestTimestamp %}",
                             "bucket": "{% $states.input.bucket %}",
                             "key": "{% $states.input.key %}",
                             "eTag": "{% $states.input.etag %}",
                             "detailType": "{% $states.input.detailType %}",
-
                             "prefixInput": "{% $states.input.prefixInput %}",
                             "prefixProcessing": "{% $states.input.prefixProcessing %}",
                             "prefixDataSource": "{% $states.input.prefixDataSource %}",
@@ -31,7 +29,6 @@
                             "stackName": "{% $states.input.stackName %}",
                             "transcribeJobPrefix": "{% $states.input.transcribeJobPrefix %}",
                             "languageCode": "{% $states.input.languageCode %}",
-
                             "executionId": "{% $states.context.Execution.Name %}"
                         },
                         "Next": "Check Request Timestamp"
@@ -48,13 +45,17 @@
                             },
                             "UpdateExpression": "SET S3RequestTimestamp = :s3RequestTimestampValue",
                             "ExpressionAttributeValues": {
-                                ":s3RequestTimestampValue": { "S": "{% $s3RequestTimestamp %}" }
+                                ":s3RequestTimestampValue": {
+                                    "S": "{% $s3RequestTimestamp %}"
+                                }
                             },
                             "ConditionExpression": "(attribute_not_exists(S3RequestTimestamp) OR S3RequestTimestamp <= :s3RequestTimestampValue)"
                         },
                         "Catch": [
                             {
-                                "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+                                "ErrorEquals": [
+                                    "DynamoDB.ConditionalCheckFailedException"
+                                ],
                                 "Next": "Expired Request"
                             }
                         ],
@@ -72,15 +73,23 @@
                             },
                             "UpdateExpression": "REMOVE NonExistingElement",
                             "ExpressionAttributeValues": {
-                                ":eTagValue": { "S": "{% $eTag %}" },
-                                ":detailTypeValue": { "S": "{% $detailType %}" },
-                                ":objectCreatedValue": { "S": "Object Created" }
+                                ":eTagValue": {
+                                    "S": "{% $eTag %}"
+                                },
+                                ":detailTypeValue": {
+                                    "S": "{% $detailType %}"
+                                },
+                                ":objectCreatedValue": {
+                                    "S": "Object Created"
+                                }
                             },
                             "ConditionExpression": "(attribute_not_exists(DocumentId) OR ETag <> :eTagValue OR :detailTypeValue <> :objectCreatedValue)"
                         },
                         "Catch": [
                             {
-                                "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+                                "ErrorEquals": [
+                                    "DynamoDB.ConditionalCheckFailedException"
+                                ],
                                 "Next": "Expired Request"
                             }
                         ],
@@ -98,23 +107,47 @@
                             },
                             "UpdateExpression": "SET ExecutionId = :executionIdValue, BucketName = :bucketNameValue, ObjectName = :objectNameValue, DocumentStatus = :documentStatusValue, ProcessingStartedOn = :processedOnValue, DocumentType = :documentTypeValue, Extension = :extensionValue, LockedBy = :executionIdValue, TextExtractionStatus= :textExtractionStatusValue, ETag= :eTagValue, RawInputPrefix = :rawPrefix, DataSourcePrefix = :dstPrefix",
                             "ExpressionAttributeValues": {
-                                ":executionIdValue": { "S": "{% $executionId %}" },
-                                ":bucketNameValue": { "S": "{% $bucket %}" },
-                                ":objectNameValue": { "S": "{% $objectName %}" },
-                                ":documentStatusValue": { "S": "NOT_STARTED" },
-                                ":processedOnValue": { "S": "{% $processedOn %}" },
-                                ":documentTypeValue": { "S": "{% $documentType %}" },
-                                ":extensionValue": { "S": "{% $documentExtension %}" },
-                                ":textExtractionStatusValue": { "S": "UNDEFINED" },
-                                ":eTagValue": { "S": "{% $eTag %}" },
-                                ":rawPrefix": { "S": "{% $prefixInput %}" },
-                                ":dstPrefix": { "S": "{% $prefixDataSource %}" }
+                                ":executionIdValue": {
+                                    "S": "{% $executionId %}"
+                                },
+                                ":bucketNameValue": {
+                                    "S": "{% $bucket %}"
+                                },
+                                ":objectNameValue": {
+                                    "S": "{% $objectName %}"
+                                },
+                                ":documentStatusValue": {
+                                    "S": "NOT_STARTED"
+                                },
+                                ":processedOnValue": {
+                                    "S": "{% $processedOn %}"
+                                },
+                                ":documentTypeValue": {
+                                    "S": "{% $documentType %}"
+                                },
+                                ":extensionValue": {
+                                    "S": "{% $documentExtension %}"
+                                },
+                                ":textExtractionStatusValue": {
+                                    "S": "UNDEFINED"
+                                },
+                                ":eTagValue": {
+                                    "S": "{% $eTag %}"
+                                },
+                                ":rawPrefix": {
+                                    "S": "{% $prefixInput %}"
+                                },
+                                ":dstPrefix": {
+                                    "S": "{% $prefixDataSource %}"
+                                }
                             },
                             "ConditionExpression": "(attribute_not_exists(LockedBy))"
                         },
                         "Catch": [
                             {
-                                "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+                                "ErrorEquals": [
+                                    "DynamoDB.ConditionalCheckFailedException"
+                                ],
                                 "Next": "Wait And Retry Lock"
                             }
                         ],
@@ -158,7 +191,9 @@
                                         },
                                         "Catch": [
                                             {
-                                                "ErrorEquals": ["States.ALL"],
+                                                "ErrorEquals": [
+                                                    "States.ALL"
+                                                ],
                                                 "Next": "CleanUp Processing - Error"
                                             }
                                         ],
@@ -197,11 +232,12 @@
                                         },
                                         "Catch": [
                                             {
-                                                "ErrorEquals": ["States.ALL"],
+                                                "ErrorEquals": [
+                                                    "States.ALL"
+                                                ],
                                                 "Next": "CleanUp DataSource - Error"
                                             }
                                         ],
-
                                         "End": true
                                     },
                                     "CleanUp DataSource - Error": {
@@ -314,11 +350,15 @@
                                 "Condition": "{% $documentType = 'KB_OFFICE' %}",
                                 "Comment": "KB_OFFICE",
                                 "Next": "Update Text Extraction Status"
+                            },
+                            {
+                                "Condition": "{% $documentType = 'PRESENTATION' %}",
+                                "Comment": "PRESENTATION",
+                                "Next": "Presentation to PDF"
                             }
                         ],
                         "Default": "Update Status - Extension not supported"
                     },
-
                     "JSON": {
                         "Type": "Parallel",
                         "Branches": [
@@ -401,7 +441,6 @@
                                                 }
                                             }
                                         },
-
                                         "End": true
                                     }
                                 }
@@ -414,7 +453,6 @@
                             "metadataExtension": ".txt"
                         }
                     },
-
                     "Transcribe": {
                         "Type": "Parallel",
                         "Branches": [
@@ -459,7 +497,9 @@
                                         },
                                         "Retry": [
                                             {
-                                                "ErrorEquals": ["ThrottlingException"],
+                                                "ErrorEquals": [
+                                                    "ThrottlingException"
+                                                ],
                                                 "IntervalSeconds": 2,
                                                 "MaxAttempts": 5,
                                                 "BackoffRate": 2
@@ -558,7 +598,36 @@
                             "metadataExtension": ".txt"
                         }
                     },
-
+                    "Presentation to PDF": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::lambda:invoke",
+                        "Arguments": {
+                            "FunctionName": "${lambdaPresentation2Pdf}",
+                            "Payload": {
+                                "bucket": "{% $bucket %}",
+                                "keyIn": "{% $keyStaging %}",
+                                "keyOut": "{% $join([$prefixProcessing, $documentId, $documentId], '/') & '.pdf' %}"
+                            }
+                        },
+                        "Retry": [
+                            {
+                                "ErrorEquals": [
+                                    "Lambda.ServiceException",
+                                    "Lambda.AWSLambdaException",
+                                    "Lambda.SdkClientException",
+                                    "Lambda.TooManyRequestsException"
+                                ],
+                                "IntervalSeconds": 1,
+                                "MaxAttempts": 3,
+                                "BackoffRate": 2
+                            }
+                        ],
+                        "Assign": {
+                            "keyStaging": "{% $join([$prefixProcessing, $documentId, $documentId], '/') & '.pdf' %}",
+                            "documentExtension": ".pdf"
+                        },
+                        "Next": "Update Text Extraction Status"
+                    },
                     "Update Status - Extension not supported": {
                         "Type": "Task",
                         "Resource": "arn:aws:states:::dynamodb:updateItem",
@@ -589,7 +658,9 @@
                         "Next": "Create Metadata File",
                         "Retry": [
                             {
-                                "ErrorEquals": ["States.ALL"],
+                                "ErrorEquals": [
+                                    "States.ALL"
+                                ],
                                 "BackoffRate": 2,
                                 "IntervalSeconds": 1,
                                 "JitterStrategy": "FULL",

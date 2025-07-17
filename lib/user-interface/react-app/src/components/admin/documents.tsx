@@ -443,8 +443,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     showFileLastModified
                     showFileSize
                     tokenLimit={3}
-                    constraintText="File types supported: PDF, DOC, DOCX, TXT, MD, MP4, MOV, MP3,"
-                    accept=".pdf,.doc,.docx,.txt,.md,.mp4,.mov,.mp3"
+                    constraintText="File types supported: PDF, DOC, DOCX, TXT, MD, MP4, MOV, MP3, PPT, PPTX, PPS, PPSX, ODP"
+                    accept=".pdf,.doc,.docx,.txt,.md,.mp4,.mov,.mp3,.ppt,.pptx,.pps,.ppsx,.odp"
                     errorText={uploadError}
                 />
 

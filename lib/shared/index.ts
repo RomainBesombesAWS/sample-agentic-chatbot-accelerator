@@ -9,10 +9,10 @@ Credits for this file go to the author of https://github.com/aws-samples/aws-gen
 */
 import * as cdk from "aws-cdk-lib";
 import * as lambda from "aws-cdk-lib/aws-lambda";
-import * as path from "path";
 import { Construct } from "constructs";
-import { SharedAssetBundler } from "./shared-asset-bundler";
+import * as path from "path";
 import { Layer } from "../layer";
+import { SharedAssetBundler } from "./shared-asset-bundler";
 
 const pythonRuntime = lambda.Runtime.PYTHON_3_13;
 const powerToolsLayerVersion = "5";

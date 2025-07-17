@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# -------------------------------------------------------------------------
+# Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# This is AWS Content subject to the terms of the Customer Agreement
+# -------------------------------------------------------------------------
+
+set -euo pipefail
+
+while true; do
+  HEADERS="$(mktemp)"
+  EVENT_DATA="$(mktemp)"
+
+  # Get an event
+  curl -sS -LD "$HEADERS" -o "$EVENT_DATA" "http://${AWS_LAMBDA_RUNTIME_API}/2018-06-01/runtime/invocation/next"
+  REQUEST_ID="$(grep -Fi Lambda-Runtime-Aws-Request-Id "$HEADERS" | tr -d "\r" | awk -F": " "{print \$2}")" || true
+
+  # Execute the handler
+  RESPONSE="$(cat "$EVENT_DATA" | /var/task/convert.sh)" || true
+
+  # Send the response
+  curl -sS -X POST "http://${AWS_LAMBDA_RUNTIME_API}/2018-06-01/runtime/invocation/$REQUEST_ID/response" -d "$RESPONSE"
+
+  # Cleanup
+  rm -f "$HEADERS" "$EVENT_DATA"
+done

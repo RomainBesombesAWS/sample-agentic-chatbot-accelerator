@@ -111,9 +111,10 @@ The workflow architecture is shown in [Figure 2](#fig-pipeline). The high-level 
 
 3. **Processing Logic**
       - Handles different file types through specialized workflows:
-        - **Native formats**: Direct transfer to destination (PDFs, Word documents, CSV, TXT, HTML, markdown)
+        - **Native formats**: Direct transfer to destination (PDFs, Word documents, Excel sheets, CSV, TXT, HTML, markdown)
         - **Multimedia files**: Processing through Amazon Transcribe
         - **Formatted JSON files**: Processing JSON in the following format: ```{"text": "...", "metadata": {...}}```
+        - **Presentations** (PPT/PPTX/ODP/PPS/PPSX extensions): Reformatting to PDFs via `libreoffice` and then pursuing the native formats logic;
         - **Unsupported formats**: Graceful exit with appropriate status indicators
       - At the end of processing, the output is copied to the  _dataSourcePrefix_, metadata is added in subsequent steps.
 

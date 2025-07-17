@@ -43,6 +43,7 @@ export class SfnSteps extends Construct {
     public readonly funcCreateMetadataFile: lambda.Function;
     public readonly funcReadTranscribe: lambda.Function;
     public readonly funcReadJson: lambda.Function;
+    public readonly funcPresentation2Pdf: lambda.Function;
 
     constructor(scope: Construct, id: string, props: SfnStepsProps) {
         super(scope, id);
@@ -95,7 +96,23 @@ export class SfnSteps extends Construct {
         });
         props.dataBucket.grantReadWrite(this.funcReadJson);
 
-        [this.funcCreateMetadataFile, this.funcReadTranscribe, this.funcReadJson].forEach(
+        /* Presentation to PDF conversion */
+        this.funcPresentation2Pdf = createLambda(this, {
+            name: `${prefix}-dataProcessing-Presentation2Pdf`,
+            asset: "presentation2pdf",
+            handler: "convert.sh",
+            timeout: 2,
+            memorySize: 2048,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+            image: true, // Use Docker container for LibreOffice
+        });
+        props.dataBucket.grantReadWrite(this.funcPresentation2Pdf);
+
+        [this.funcCreateMetadataFile, this.funcReadTranscribe, this.funcReadJson, this.funcPresentation2Pdf].forEach(
             (func) => {
                 NagSuppressions.addResourceSuppressions(
                     func,
