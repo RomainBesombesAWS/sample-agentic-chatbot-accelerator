@@ -54,6 +54,9 @@ export default function AgentConfigurationWizard({
                 },
             },
         ],
+        streamingConfigurations: initialData?.streamingConfigurations || {
+            streamFinalResponse: false,
+        },
         name: initialData?.name || "",
     });
 
@@ -288,6 +291,24 @@ export default function AgentConfigurationWizard({
                                 statusType={isLoadingAgentAliases ? "loading" : undefined}
                                 loadingText="Loading agent aliases..."
                             />
+                        </FormField>
+                        <FormField
+                            label="Streaming"
+                            description="Enable streaming for the final response"
+                        >
+                            <Checkbox
+                                checked={
+                                    config.streamingConfigurations?.streamFinalResponse || false
+                                }
+                                onChange={({ detail }) =>
+                                    updateConfig(
+                                        "streamingConfigurations.streamFinalResponse",
+                                        detail.checked,
+                                    )
+                                }
+                            >
+                                Stream Final Response
+                            </Checkbox>
                         </FormField>
                     </SpaceBetween>
                 </Container>

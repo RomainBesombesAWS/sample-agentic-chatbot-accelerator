@@ -487,7 +487,7 @@ export default function KnowledgeBaseCreationWizard({
                 activeStepIndex={activeStepIndex}
                 onCancel={onCancel}
                 onSubmit={() => onSubmit(config)}
-                steps={steps.map((step, index) => ({
+                steps={steps.map((step, _) => ({
                     title: step.title,
                     content: step.content,
                 }))}

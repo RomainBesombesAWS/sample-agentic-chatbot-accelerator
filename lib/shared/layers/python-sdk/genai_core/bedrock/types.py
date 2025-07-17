@@ -1085,8 +1085,8 @@ class AgentKnowledgeBaseConfiguration(BaseModel):
 
 
 class AgentStreamingConfigurations(BaseModel):
-    applyGuardrailInterval: int
     streamFinalResponse: bool
+    applyGuardrailInterval: Optional[int] = 100
 
 
 class AgentInferenceConfiguration(BaseModel):

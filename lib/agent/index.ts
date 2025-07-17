@@ -92,6 +92,30 @@ export class Agent extends Construct {
             shouldPrepareAgent: true,
         });
 
+        // Override the foundation model permissions with streaming support
+        this.agent.role.addToPrincipalPolicy(
+            new iam.PolicyStatement({
+                actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+                resources: [
+                    `arn:${cdk.Aws.PARTITION}:bedrock:*::foundation-model/*`, // All regions, all models
+                ],
+            }),
+        );
+
+        // Add cross-region inference profile permissions
+        this.agent.role.addToPrincipalPolicy(
+            new iam.PolicyStatement({
+                actions: [
+                    "bedrock:GetInferenceProfile",
+                    "bedrock:InvokeModel",
+                    "bedrock:InvokeModelWithResponseStream",
+                ],
+                resources: [
+                    `arn:${cdk.Aws.PARTITION}:bedrock:*:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`, // All regions
+                ],
+            }),
+        );
+
         const knowledgeBases = props.knowledgeBases;
         knowledgeBases.forEach((kb) => {
             this.agent.addKnowledgeBase(kb);
@@ -107,16 +131,6 @@ export class Agent extends Construct {
                 resources: props.actionGroups
                     .map((ag) => ag.executor?.lambdaFunction?.functionArn)
                     .filter((arn): arn is string => arn !== undefined),
-            }),
-        );
-
-        this.agent.role.addToPrincipalPolicy(
-            new iam.PolicyStatement({
-                actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
-                resources: [
-                    `arn:${cdk.Aws.PARTITION}:bedrock:${cdk.Aws.REGION}::foundation-model/*`,
-                    `arn:${cdk.Aws.PARTITION}:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:inference-profile/*`,
-                ],
             }),
         );
 

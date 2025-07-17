@@ -39,6 +39,9 @@ export interface AgentConfigurationData {
             };
         };
     }>;
+    streamingConfigurations?: {
+        streamFinalResponse: boolean;
+    };
     name: string;
 }
 
