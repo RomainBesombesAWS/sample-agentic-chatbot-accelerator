@@ -476,6 +476,25 @@ export default function AgentConfigurationWizard({
         },
     ];
 
+    const isStepValid = (stepIndex: number): boolean => {
+        switch (stepIndex) {
+            case 0:
+                return (
+                    config.name.trim() !== "" &&
+                    config.agentId.trim() !== "" &&
+                    config.agentAliasId.trim() !== ""
+                );
+            case 1:
+                return config.knowledgeBaseConfigurations.every(
+                    (kb) => kb.knowledgeBaseId.trim() !== "",
+                );
+            case 2:
+                return true;
+            default:
+                return false;
+        }
+    };
+
     return (
         <Modal
             visible={true}
@@ -499,6 +518,7 @@ export default function AgentConfigurationWizard({
                     nextButton: "Next",
                     submitButton: "Create configuration",
                 }}
+                isLoadingNextStep={!isStepValid(activeStepIndex)}
             />
         </Modal>
     );

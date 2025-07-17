@@ -316,12 +316,22 @@ export default function KnowledgeBaseCreationWizard({
             content: (
                 <Container header={<Header variant="h2">Knowledge Base Settings</Header>}>
                     <SpaceBetween direction="vertical" size="l">
-                        <FormField label="Name">
+                        <FormField
+                            label="Name"
+                            errorText={
+                                config.name.includes(" ")
+                                    ? "Knowledge Base name cannot contain spaces"
+                                    : config.name.trim() === ""
+                                      ? "Knowledge Base name is required"
+                                      : ""
+                            }
+                        >
                             <Textarea
                                 value={config.name}
                                 onChange={({ detail }) => updateConfig("name", detail.value)}
                                 placeholder="Enter knowledge base name"
                                 rows={1}
+                                invalid={config.name.trim() === "" || config.name.includes(" ")}
                             />
                         </FormField>
                         <FormField label="Description">
@@ -370,12 +380,22 @@ export default function KnowledgeBaseCreationWizard({
                                 header={<Header variant="h3">Data Source {index + 1}</Header>}
                             >
                                 <SpaceBetween direction="vertical" size="m">
-                                    <FormField label="Data Source ID">
+                                    <FormField
+                                        label="Data Source ID"
+                                        errorText={
+                                            ds.id.includes(" ")
+                                                ? "Data Source name cannot contain spaces"
+                                                : ds.id.trim() === ""
+                                                  ? "Data Source Base name is required"
+                                                  : ""
+                                        }
+                                    >
                                         <Input
                                             value={ds.id}
                                             onChange={({ detail }) =>
                                                 updateDataSource(index, "id", detail.value)
                                             }
+                                            invalid={ds.id.includes(" ") || ds.id.trim() === ""}
                                         />
                                     </FormField>
                                     <FormField label="Description">
@@ -441,6 +461,15 @@ export default function KnowledgeBaseCreationWizard({
         },
     ];
 
+    const isStepValid = (stepIndex: number) => {
+        if (stepIndex === 0) {
+            return config.name.trim() !== "" && !config.name.includes(" ");
+        }
+        if (stepIndex === 1) {
+            return config.dataSources.every((ds) => ds.id.trim() !== "" && !ds.id.includes(" "));
+        }
+    };
+
     return (
         <Modal visible={true} onDismiss={onCancel} header="Create Knowledge Base" size="max">
             <Wizard
@@ -462,6 +491,7 @@ export default function KnowledgeBaseCreationWizard({
                     title: step.title,
                     content: step.content,
                 }))}
+                isLoadingNextStep={!isStepValid(activeStepIndex)}
             />
         </Modal>
     );
