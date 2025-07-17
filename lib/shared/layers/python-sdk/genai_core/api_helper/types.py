@@ -31,6 +31,7 @@ class StatusResponse(Enum):
     INVALID_NAME = "INVALID_NAME"
     UNKNOWN_ERROR = "UNKNOWN_ERROR"
     SERVICE_ERROR = "SERVICE_ERROR"
+    ALREADY_EXISTS = "ALREADY_EXISTS"
 
 
 class KnowledgeBase(BaseModel):

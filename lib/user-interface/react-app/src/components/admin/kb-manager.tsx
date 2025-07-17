@@ -4,23 +4,23 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 //
 // -----------------------------------------------------------------------
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCollection } from "@cloudscape-design/collection-hooks";
 import {
-    Table,
+    Alert,
+    Box,
     Button,
     CollectionPreferences,
-    Pagination,
-    Box,
-    TextFilter,
     Container,
-    Header,
-    SpaceBetween,
-    Modal,
-    Select,
     Flashbar,
-    Alert,
+    Header,
+    Modal,
+    Pagination,
+    Select,
+    SpaceBetween,
+    Table,
+    TextFilter,
 } from "@cloudscape-design/components";
-import { useCollection } from "@cloudscape-design/collection-hooks";
+import { useCallback, useContext, useEffect, useState } from "react";
 
 import { generateClient } from "aws-amplify/api";
 
@@ -28,21 +28,24 @@ import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 
 import { KnowledgeBase, ResponseStatus, S3DataSource } from "../../API";
+import { StorageHelper } from "../../common/helpers/storage-helper";
 import {
-    listKnowledgeBases as listKnowledgeBasesQuery,
-    listDataSources as listDataSourcesQuery,
-    checkOnSyncInProgress as checkOnSyncInProgressQuery,
-} from "../../graphql/queries";
-import {
+    createKnowledgeBase as createKnowledgeBaseMut,
     deleteDataSource as deleteDataSourceMut,
     deleteKnowledgeBase as deleteKnowledgeBaseMut,
     syncKnowledgeBase as syncKnowledgeBaseMut,
 } from "../../graphql/mutations";
-import { StorageHelper } from "../../common/helpers/storage-helper";
+import {
+    checkOnSyncInProgress as checkOnSyncInProgressQuery,
+    listDataSources as listDataSourcesQuery,
+    listKnowledgeBases as listKnowledgeBasesQuery,
+} from "../../graphql/queries";
 
-import { KbConfigurationManager } from "../admin/configure/kb-config";
 import { DataSourceConfigurationManager } from "../admin/configure/data-source-config";
+import { KbConfigurationManager } from "../admin/configure/kb-config";
 import { DataSourceConfig, KbConfig } from "../admin/configure/types";
+import KnowledgeBaseCreationWizard from "../wizard/kb-creation-wizard";
+import { KnowledgeBaseCreationData } from "../wizard/types";
 import { OperationStatus } from "./configure/types";
 
 export interface KBManagerProps {
@@ -85,6 +88,10 @@ export default function KBManager(props: KBManagerProps) {
 
     const [syncStatus, setSyncStatus] = useState<OperationStatus | undefined>(undefined);
 
+    const [showKbCreationWizard, setShowKbCreationWizard] = useState(false);
+    const [creationStatus, setCreationStatus] = useState<OperationStatus | undefined>(undefined);
+    const [showKbCreationModal, setShowKbCreationModal] = useState<boolean>(false);
+
     // ---------------------------------------------------------------------------------- //
 
     const apiClient = generateClient();
@@ -120,7 +127,13 @@ export default function KBManager(props: KBManagerProps) {
         };
 
         loadTable();
-    }, [props.toolsOpen, kbConfigDialog.visible, dsConfigDialog.visible, showKbModalDelete]);
+    }, [
+        props.toolsOpen,
+        kbConfigDialog.visible,
+        dsConfigDialog.visible,
+        showKbModalDelete,
+        showKbCreationModal,
+    ]);
 
     useEffect(() => {
         if (!appContext || selectedItems.length !== 1) return;
@@ -219,8 +232,8 @@ export default function KBManager(props: KBManagerProps) {
                                     delStatus === "failed"
                                         ? "Failed to remove the data source"
                                         : delStatus === "in-progress"
-                                        ? `Deletion in progress...`
-                                        : "Successful",
+                                          ? `Deletion in progress...`
+                                          : "Successful",
                                 loading: delStatus === "in-progress",
                                 id: `message-ds-${delStatus}`,
                             },
@@ -251,6 +264,35 @@ export default function KBManager(props: KBManagerProps) {
         </Modal>
     );
 
+    const handleKbCreation = async (config: KnowledgeBaseCreationData) => {
+        try {
+            setShowKbCreationWizard(false);
+            setShowKbCreationModal(true);
+            setCreationStatus("in-progress");
+            const apiClient = generateClient();
+            await apiClient.graphql({
+                query: createKnowledgeBaseMut,
+                variables: {
+                    kbName: config.name,
+                    props: JSON.stringify({ ...config, name: undefined }),
+                },
+            });
+            setCreationStatus("success");
+            await fetchKnowledgeBases(); // Refresh the list
+            setTimeout(() => {
+                setCreationStatus(undefined);
+                setShowKbCreationModal(false);
+            }, 1000);
+        } catch (error) {
+            setCreationStatus("failed");
+            console.error("Failed to create knowledge base:", error);
+            setTimeout(() => {
+                setCreationStatus(undefined);
+                setShowKbCreationModal(false);
+            }, 1000);
+        }
+    };
+
     // ---------------------------------------------------------------------------------- //
 
     // ---------------------------------------------------------------------------------- //
@@ -266,8 +308,8 @@ export default function KBManager(props: KBManagerProps) {
                     apiClient.graphql({
                         query: deleteKnowledgeBaseMut,
                         variables: { kbId: s.id },
-                    })
-                )
+                    }),
+                ),
             );
             setDelStatus("success");
 
@@ -294,13 +336,17 @@ export default function KBManager(props: KBManagerProps) {
                         <Button variant="link" onClick={() => setShowKbModalDelete(false)}>
                             {"Cancel"}
                         </Button>
-                        <Button variant="primary" onClick={deleteSelectedKbs}>
+                        <Button
+                            variant="primary"
+                            onClick={deleteSelectedKbs}
+                            disabled={delStatus !== undefined}
+                        >
                             {"OK"}
                         </Button>
                     </SpaceBetween>{" "}
                 </Box>
             }
-            header={"Delete session" + (selectedItems.length > 1 ? "s" : "")}
+            header={"Delete Knowledge Bases" + (selectedItems.length > 1 ? "s" : "")}
         >
             <SpaceBetween direction="vertical" size="m">
                 {delStatus && (
@@ -312,8 +358,8 @@ export default function KBManager(props: KBManagerProps) {
                                     delStatus === "failed"
                                         ? "Failed to remove a Knowledge Base"
                                         : delStatus === "in-progress"
-                                        ? `Deletion in progress...`
-                                        : "Successful",
+                                          ? `Deletion in progress...`
+                                          : "Successful",
                                 loading: delStatus === "in-progress",
                                 id: `message-kb-${delStatus}`,
                             },
@@ -325,6 +371,34 @@ export default function KBManager(props: KBManagerProps) {
                         ? `the Knowledge Base ${selectedItems[0].name} ?`
                         : `${selectedItems.length} Knowledge Bases?`
                 }`}
+            </SpaceBetween>{" "}
+        </Modal>
+    );
+
+    const createKbModal = (
+        <Modal
+            onDismiss={() => setShowKbCreationModal(false)}
+            visible={showKbCreationModal}
+            header={"Knowledge Base Creation Process"}
+        >
+            <SpaceBetween direction="vertical" size="m">
+                {creationStatus && (
+                    <Flashbar
+                        items={[
+                            {
+                                type: creationStatus === "failed" ? "error" : "success",
+                                content:
+                                    creationStatus === "failed"
+                                        ? "Failed to create a Knowledge Base"
+                                        : creationStatus === "in-progress"
+                                          ? `Creation in progress...`
+                                          : "Successful",
+                                loading: creationStatus === "in-progress",
+                                id: `message-kb-${creationStatus}`,
+                            },
+                        ]}
+                    />
+                )}
             </SpaceBetween>{" "}
         </Modal>
     );
@@ -501,12 +575,7 @@ export default function KBManager(props: KBManagerProps) {
                                     iconAlt="add-kb"
                                     iconName="add-plus"
                                     variant="inline-link"
-                                    onClick={() =>
-                                        setKbConfigDialog({
-                                            ...resetKbConfigDialogValue,
-                                            visible: true,
-                                        })
-                                    }
+                                    onClick={() => setShowKbCreationWizard(true)}
                                 >
                                     {"New Knowledge Base"}
                                 </Button>
@@ -540,7 +609,7 @@ export default function KBManager(props: KBManagerProps) {
                                     disabled={
                                         selectedItems.length !== 1 ||
                                         selectedItems.some(
-                                            (item) => item.owner.toLowerCase() === "admin"
+                                            (item) => item.owner.toLowerCase() === "admin",
                                         )
                                     }
                                     iconAlt="add-ds"
@@ -560,7 +629,7 @@ export default function KBManager(props: KBManagerProps) {
                                     disabled={
                                         selectedItems.length !== 1 ||
                                         selectedItems.some(
-                                            (item) => item.owner.toLowerCase() === "admin"
+                                            (item) => item.owner.toLowerCase() === "admin",
                                         )
                                     }
                                     iconAlt="rm-ds"
@@ -574,7 +643,7 @@ export default function KBManager(props: KBManagerProps) {
                                     disabled={
                                         selectedItems.length == 0 ||
                                         selectedItems.some(
-                                            (item) => item.owner.toLowerCase() === "admin"
+                                            (item) => item.owner.toLowerCase() === "admin",
                                         )
                                     }
                                     iconAlt="rm-kb"
@@ -621,14 +690,21 @@ export default function KBManager(props: KBManagerProps) {
                             item.owner === "Admin"
                                 ? "admin"
                                 : item.owner === StorageHelper.getUserId()
-                                ? StorageHelper.getUserName()
-                                : "Someone else",
+                                  ? StorageHelper.getUserName()
+                                  : "Someone else",
                         isRowHeader: true,
                     },
                 ]}
             />
             {deleteDsModal}
             {deleteKbModal}
+            {showKbCreationWizard && (
+                <KnowledgeBaseCreationWizard
+                    onSubmit={handleKbCreation}
+                    onCancel={() => setShowKbCreationWizard(false)}
+                />
+            )}
+            {createKbModal}
         </Container>
     );
 }

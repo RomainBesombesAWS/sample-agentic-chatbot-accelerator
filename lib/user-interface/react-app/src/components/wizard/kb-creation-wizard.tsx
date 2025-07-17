@@ -1,0 +1,468 @@
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
+import {
+    Alert,
+    Box,
+    Button,
+    Container,
+    FormField,
+    Header,
+    Input,
+    Modal,
+    Select,
+    Slider,
+    SpaceBetween,
+    Textarea,
+    Wizard,
+} from "@cloudscape-design/components";
+import { useState } from "react";
+import { KnowledgeBaseCreationData } from "./types";
+
+interface KnowledgeBaseCreationWizardProps {
+    onSubmit: (config: KnowledgeBaseCreationData) => void;
+    onCancel: () => void;
+    initialData?: Partial<KnowledgeBaseCreationData>;
+}
+
+export default function KnowledgeBaseCreationWizard({
+    onSubmit,
+    onCancel,
+    initialData,
+}: KnowledgeBaseCreationWizardProps) {
+    const [activeStepIndex, setActiveStepIndex] = useState(0);
+    const [config, setConfig] = useState<KnowledgeBaseCreationData>({
+        name: initialData?.name || "",
+        description: initialData?.description || "",
+        model: {
+            id: initialData?.model?.id || "amazon.titan-embed-text-v2:0",
+            precision: initialData?.model?.precision || "FLOAT",
+            vectorSize: initialData?.model?.vectorSize || 512,
+        },
+        dataSources: initialData?.dataSources || [
+            {
+                id: "",
+                inputPrefix: "inputs",
+                dataSourcePrefix: "knowledge-base-data-source",
+                description: "",
+                chunkingProps: {
+                    type: "SEMANTIC",
+                    semanticChunkingProps: {
+                        bufferSize: 1,
+                        breakpointPercentileThreshold: 75,
+                        maxTokens: 512,
+                    },
+                },
+            },
+        ],
+    });
+
+    const modelOptions = [
+        { label: "Titan Text Embeddings v2", value: "amazon.titan-embed-text-v2:0" },
+        { label: "Titan Text Embeddings v1", value: "amazon.titan-embed-text-v1" },
+    ];
+
+    const chunkingTypeOptions = [
+        { label: "Semantic", value: "SEMANTIC" },
+        { label: "Fixed Size", value: "FIXED_SIZE" },
+        { label: "Hierarchical", value: "HIERARCHICAL" },
+        { label: "None", value: "NONE" },
+    ];
+
+    const updateConfig = (path: string, value: any) => {
+        setConfig((prev) => {
+            const newConfig = { ...prev };
+            const keys = path.split(".");
+            let current: any = newConfig;
+
+            for (let i = 0; i < keys.length - 1; i++) {
+                if (!current[keys[i]]) current[keys[i]] = {};
+                current = current[keys[i]];
+            }
+            current[keys[keys.length - 1]] = value;
+            return newConfig;
+        });
+    };
+
+    const updateDataSource = (index: number, field: string, value: any) => {
+        const newDataSources = [...config.dataSources];
+        const keys = field.split(".");
+        let current: any = newDataSources[index];
+
+        for (let i = 0; i < keys.length - 1; i++) {
+            if (!current[keys[i]]) current[keys[i]] = {};
+            current = current[keys[i]];
+        }
+        current[keys[keys.length - 1]] = value;
+
+        // Clear other chunking props when type changes
+        if (field === "chunkingProps.type") {
+            delete newDataSources[index].chunkingProps.semanticChunkingProps;
+            delete newDataSources[index].chunkingProps.fixedChunkingProps;
+            delete newDataSources[index].chunkingProps.hierarchicalChunkingProps;
+
+            if (value === "SEMANTIC") {
+                newDataSources[index].chunkingProps.semanticChunkingProps = {
+                    bufferSize: 1,
+                    breakpointPercentileThreshold: 75,
+                    maxTokens: 512,
+                };
+            } else if (value === "FIXED_SIZE") {
+                newDataSources[index].chunkingProps.fixedChunkingProps = {
+                    maxTokens: 512,
+                    overlapPercentage: 20,
+                };
+            } else if (value === "HIERARCHICAL") {
+                newDataSources[index].chunkingProps.hierarchicalChunkingProps = {
+                    overlapTokens: 60,
+                    maxParentTokenSize: 1536,
+                    maxChildTokenSize: 300,
+                };
+            }
+        }
+
+        setConfig({ ...config, dataSources: newDataSources });
+    };
+
+    const addDataSource = () => {
+        setConfig({
+            ...config,
+            dataSources: [
+                ...config.dataSources,
+                {
+                    id: "",
+                    inputPrefix: "inputs",
+                    dataSourcePrefix: "knowledge-base-data-source",
+                    description: "",
+                    chunkingProps: {
+                        type: "SEMANTIC",
+                        semanticChunkingProps: {
+                            bufferSize: 1,
+                            breakpointPercentileThreshold: 75,
+                            maxTokens: 512,
+                        },
+                    },
+                },
+            ],
+        });
+    };
+
+    const removeDataSource = (index: number) => {
+        if (config.dataSources.length > 1) {
+            const newDataSources = [...config.dataSources];
+            newDataSources.splice(index, 1);
+            setConfig({ ...config, dataSources: newDataSources });
+        }
+    };
+
+    const renderChunkingConfig = (ds: any, index: number) => {
+        switch (ds.chunkingProps.type) {
+            case "SEMANTIC":
+                return (
+                    <>
+                        <FormField label="Max Tokens">
+                            <Slider
+                                value={ds.chunkingProps.semanticChunkingProps?.maxTokens || 512}
+                                onChange={({ detail }) =>
+                                    updateDataSource(
+                                        index,
+                                        "chunkingProps.semanticChunkingProps.maxTokens",
+                                        detail.value,
+                                    )
+                                }
+                                min={100}
+                                max={2000}
+                                step={50}
+                            />
+                        </FormField>
+                        <FormField label="Breakpoint Threshold">
+                            <Slider
+                                value={
+                                    ds.chunkingProps.semanticChunkingProps
+                                        ?.breakpointPercentileThreshold || 75
+                                }
+                                onChange={({ detail }) =>
+                                    updateDataSource(
+                                        index,
+                                        "chunkingProps.semanticChunkingProps.breakpointPercentileThreshold",
+                                        detail.value,
+                                    )
+                                }
+                                min={50}
+                                max={95}
+                                step={5}
+                            />
+                        </FormField>
+                        <FormField label="Buffer Size">
+                            <Slider
+                                value={ds.chunkingProps.semanticChunkingProps?.bufferSize || 1}
+                                onChange={({ detail }) =>
+                                    updateDataSource(
+                                        index,
+                                        "chunkingProps.semanticChunkingProps.bufferSize",
+                                        detail.value,
+                                    )
+                                }
+                                min={0}
+                                max={5}
+                                step={1}
+                            />
+                        </FormField>
+                    </>
+                );
+            case "FIXED_SIZE":
+                return (
+                    <>
+                        <FormField label="Max Tokens">
+                            <Slider
+                                value={ds.chunkingProps.fixedChunkingProps?.maxTokens || 512}
+                                onChange={({ detail }) =>
+                                    updateDataSource(
+                                        index,
+                                        "chunkingProps.fixedChunkingProps.maxTokens",
+                                        detail.value,
+                                    )
+                                }
+                                min={100}
+                                max={2000}
+                                step={50}
+                            />
+                        </FormField>
+                        <FormField label="Overlap Percentage">
+                            <Slider
+                                value={ds.chunkingProps.fixedChunkingProps?.overlapPercentage || 20}
+                                onChange={({ detail }) =>
+                                    updateDataSource(
+                                        index,
+                                        "chunkingProps.fixedChunkingProps.overlapPercentage",
+                                        detail.value,
+                                    )
+                                }
+                                min={0}
+                                max={50}
+                                step={5}
+                            />
+                        </FormField>
+                    </>
+                );
+            case "HIERARCHICAL":
+                return (
+                    <>
+                        <FormField label="Max Parent Token Size">
+                            <Slider
+                                value={
+                                    ds.chunkingProps.hierarchicalChunkingProps
+                                        ?.maxParentTokenSize || 1536
+                                }
+                                onChange={({ detail }) =>
+                                    updateDataSource(
+                                        index,
+                                        "chunkingProps.hierarchicalChunkingProps.maxParentTokenSize",
+                                        detail.value,
+                                    )
+                                }
+                                min={500}
+                                max={3000}
+                                step={100}
+                            />
+                        </FormField>
+                        <FormField label="Max Child Token Size">
+                            <Slider
+                                value={
+                                    ds.chunkingProps.hierarchicalChunkingProps?.maxChildTokenSize ||
+                                    300
+                                }
+                                onChange={({ detail }) =>
+                                    updateDataSource(
+                                        index,
+                                        "chunkingProps.hierarchicalChunkingProps.maxChildTokenSize",
+                                        detail.value,
+                                    )
+                                }
+                                min={100}
+                                max={1000}
+                                step={50}
+                            />
+                        </FormField>
+                        <FormField label="Overlap Tokens">
+                            <Slider
+                                value={
+                                    ds.chunkingProps.hierarchicalChunkingProps?.overlapTokens || 60
+                                }
+                                onChange={({ detail }) =>
+                                    updateDataSource(
+                                        index,
+                                        "chunkingProps.hierarchicalChunkingProps.overlapTokens",
+                                        detail.value,
+                                    )
+                                }
+                                min={0}
+                                max={200}
+                                step={10}
+                            />
+                        </FormField>
+                    </>
+                );
+            default:
+                return null;
+        }
+    };
+
+    const steps = [
+        {
+            title: "Basic Configuration",
+            content: (
+                <Container header={<Header variant="h2">Knowledge Base Settings</Header>}>
+                    <SpaceBetween direction="vertical" size="l">
+                        <FormField label="Name">
+                            <Textarea
+                                value={config.name}
+                                onChange={({ detail }) => updateConfig("name", detail.value)}
+                                placeholder="Enter knowledge base name"
+                                rows={1}
+                            />
+                        </FormField>
+                        <FormField label="Description">
+                            <Textarea
+                                value={config.description}
+                                onChange={({ detail }) => updateConfig("description", detail.value)}
+                                placeholder="Enter knowledge base description"
+                                rows={3}
+                            />
+                        </FormField>
+                        <FormField label="Embedding Model">
+                            <Select
+                                selectedOption={
+                                    modelOptions.find((opt) => opt.value === config.model.id) ||
+                                    null
+                                }
+                                onChange={({ detail }) =>
+                                    updateConfig("model.id", detail.selectedOption?.value || "")
+                                }
+                                options={modelOptions}
+                            />
+                        </FormField>
+                        <FormField label="Vector Size">
+                            <Slider
+                                value={config.model.vectorSize}
+                                onChange={({ detail }) =>
+                                    updateConfig("model.vectorSize", detail.value)
+                                }
+                                min={256}
+                                max={1536}
+                                step={256}
+                            />
+                        </FormField>
+                    </SpaceBetween>
+                </Container>
+            ),
+        },
+        {
+            title: "Data Sources",
+            content: (
+                <Container header={<Header variant="h2">Configure Data Sources</Header>}>
+                    <SpaceBetween direction="vertical" size="l">
+                        {config.dataSources.map((ds, index) => (
+                            <Container
+                                key={index}
+                                header={<Header variant="h3">Data Source {index + 1}</Header>}
+                            >
+                                <SpaceBetween direction="vertical" size="m">
+                                    <FormField label="Data Source ID">
+                                        <Input
+                                            value={ds.id}
+                                            onChange={({ detail }) =>
+                                                updateDataSource(index, "id", detail.value)
+                                            }
+                                        />
+                                    </FormField>
+                                    <FormField label="Description">
+                                        <Input
+                                            value={ds.description}
+                                            onChange={({ detail }) =>
+                                                updateDataSource(index, "description", detail.value)
+                                            }
+                                        />
+                                    </FormField>
+                                    <FormField label="Chunking Type">
+                                        <Select
+                                            selectedOption={
+                                                chunkingTypeOptions.find(
+                                                    (opt) => opt.value === ds.chunkingProps.type,
+                                                ) || null
+                                            }
+                                            onChange={({ detail }) =>
+                                                updateDataSource(
+                                                    index,
+                                                    "chunkingProps.type",
+                                                    detail.selectedOption?.value,
+                                                )
+                                            }
+                                            options={chunkingTypeOptions}
+                                        />
+                                    </FormField>
+                                    {renderChunkingConfig(ds, index)}
+                                    {config.dataSources.length > 1 && (
+                                        <Button
+                                            onClick={() => removeDataSource(index)}
+                                            variant="link"
+                                        >
+                                            Remove Data Source
+                                        </Button>
+                                    )}
+                                </SpaceBetween>
+                            </Container>
+                        ))}
+                        <Button onClick={addDataSource} variant="link">
+                            Add Data Source
+                        </Button>
+                    </SpaceBetween>
+                </Container>
+            ),
+        },
+        {
+            title: "Review",
+            content: (
+                <Container header={<Header variant="h2">Review Configuration</Header>}>
+                    <SpaceBetween direction="vertical" size="m">
+                        <Alert type="info" header="Configuration Summary">
+                            Review your settings before creating the knowledge base.
+                        </Alert>
+                        <Box padding="m" variant="code">
+                            <pre style={{ margin: 0, overflow: "auto" }}>
+                                {JSON.stringify(config, null, 2)}
+                            </pre>
+                        </Box>
+                    </SpaceBetween>
+                </Container>
+            ),
+        },
+    ];
+
+    return (
+        <Modal visible={true} onDismiss={onCancel} header="Create Knowledge Base" size="max">
+            <Wizard
+                i18nStrings={{
+                    stepNumberLabel: (stepNumber) => `Step ${stepNumber}`,
+                    collapsedStepsLabel: (stepNumber, stepsCount) =>
+                        `Step ${stepNumber} of ${stepsCount}`,
+                    navigationAriaLabel: "Steps",
+                    cancelButton: "Cancel",
+                    previousButton: "Previous",
+                    nextButton: "Next",
+                    submitButton: "Create Knowledge Base",
+                }}
+                onNavigate={({ detail }) => setActiveStepIndex(detail.requestedStepIndex)}
+                activeStepIndex={activeStepIndex}
+                onCancel={onCancel}
+                onSubmit={() => onSubmit(config)}
+                steps={steps.map((step, index) => ({
+                    title: step.title,
+                    content: step.content,
+                }))}
+            />
+        </Modal>
+    );
+}

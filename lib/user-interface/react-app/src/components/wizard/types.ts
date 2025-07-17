@@ -41,3 +41,36 @@ export interface AgentConfigurationData {
     }>;
     name: string;
 }
+
+export interface KnowledgeBaseCreationData {
+    name: string;
+    description: string;
+    model: {
+        id: string;
+        precision: "FLOAT" | "BINARY";
+        vectorSize: number;
+    };
+    dataSources: Array<{
+        id: string;
+        inputPrefix: string;
+        dataSourcePrefix: string;
+        description: string;
+        chunkingProps: {
+            type: "SEMANTIC" | "FIXED_SIZE" | "HIERARCHICAL" | "NONE";
+            semanticChunkingProps?: {
+                bufferSize: number;
+                breakpointPercentileThreshold: number;
+                maxTokens: number;
+            };
+            fixedChunkingProps?: {
+                maxTokens: number;
+                overlapPercentage: number;
+            };
+            hierarchicalChunkingProps?: {
+                overlapTokens: number;
+                maxParentTokenSize: number;
+                maxChildTokenSize: number;
+            };
+        };
+    }>;
+}
