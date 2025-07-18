@@ -230,11 +230,19 @@ export default function AgentConfigurationWizard({
                         <FormField
                             label="Configuration Name"
                             description="A unique name for this configuration"
+                            errorText={
+                                config.name.includes(" ")
+                                    ? "Configuration name cannot contain spaces"
+                                    : config.name.trim() === ""
+                                      ? "Configuration name is required"
+                                      : ""
+                            }
                         >
                             <Input
                                 value={config.name || ""}
                                 onChange={({ detail }) => updateConfig("name", detail.value)}
                                 placeholder="Enter configuration name"
+                                invalid={config.name.trim() === "" || config.name.includes(" ")}
                             />
                         </FormField>
                         <FormField label="Agent" description="Select the Bedrock agent to use">
