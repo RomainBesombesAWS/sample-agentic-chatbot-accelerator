@@ -25,6 +25,7 @@ export class Shared extends Construct {
     readonly pythonRuntime: lambda.Runtime = pythonRuntime;
     readonly lambdaArchitecture: lambda.Architecture;
     readonly boto3Layer: lambda.ILayerVersion;
+    readonly strandsLayer: lambda.ILayerVersion;
     readonly powerToolsLayer: lambda.ILayerVersion;
     readonly sharedCode: SharedAssetBundler;
 
@@ -46,19 +47,19 @@ export class Shared extends Construct {
                       cdk.Aws.REGION
                   }:017000801446:layer:AWSLambdaPowertoolsPythonV3-${pythonRuntime.name.replace(
                       ".",
-                      ""
+                      "",
                   )}-x86_64:${powerToolsLayerVersion}`
                 : `arn:${cdk.Aws.PARTITION}:lambda:${
                       cdk.Aws.REGION
                   }:017000801446:layer:AWSLambdaPowertoolsPythonV3-${pythonRuntime.name.replace(
                       ".",
-                      ""
+                      "",
                   )}-arm64:${powerToolsLayerVersion}`;
 
         const powerToolsLayer = lambda.LayerVersion.fromLayerVersionArn(
             this,
             "PowertoolsLayer",
-            powerToolsArn
+            powerToolsArn,
         );
 
         const boto3Layer = new Layer(this, "Boto3Latest", {
@@ -67,10 +68,17 @@ export class Shared extends Construct {
             path: path.join(__dirname, "./layers/boto3-latest"),
         });
 
+        const strandsLayer = new Layer(this, "StrandsLatest", {
+            runtime: pythonRuntime,
+            architecture: this.lambdaArchitecture,
+            path: path.join(__dirname, "./layers/strands-agent"),
+        });
+
         this.sharedCode = new SharedAssetBundler(this, "genai-core", [
             path.join(__dirname, "layers", "python-sdk", "genai_core"),
         ]);
         this.powerToolsLayer = powerToolsLayer;
         this.boto3Layer = boto3Layer.layer;
+        this.strandsLayer = strandsLayer.layer;
     } // End of construct
 }

@@ -1,0 +1,93 @@
+# ----------------------------------------------------------------------
+# Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# This is AWS Content subject to the terms of the Customer Agreement
+# ----------------------------------------------------------------------
+from __future__ import annotations
+
+import json
+from enum import Enum
+from typing import Dict, List, Optional, Union
+
+from pydantic import BaseModel, field_serializer
+
+DEFAULT_ANSWER = "Sorry, something went wrong. Can you please reformulate your query?"
+
+
+class EFramework(Enum):
+    BEDROCK_MANAGED = "BEDROCK_MANAGED"
+    STRANDS = "STRANDS"
+
+
+class ERole(Enum):
+    """Defines the possible roles in a chatbot conversation.
+
+    Attributes:
+        ASSISTANT: Role representing the AI assistant/chatbot
+        USER: Role representing the human user interacting with the chatbot
+    """
+
+    ASSISTANT = "assistant"
+    USER = "user"
+
+
+# ----------------------------------------------------------------------
+class InferenceConfig(BaseModel):
+    """Configuration for model inference parameters.
+
+    Attributes:
+        maxTokens (int): Maximum number of tokens to generate in the response
+        temperature (float): Controls randomness in response generation. Higher values (e.g. 1.0) make output more random,
+            lower values (e.g. 0.1) make it more focused and deterministic
+        topP (float): Nucleus sampling parameter that controls diversity of generated tokens. Default 0.999
+        stopSequences (Optional[List[str]]): List of sequences that will stop text generation when encountered. Default None
+    """
+
+    maxTokens: int
+    temperature: float
+    topP: float = 0.999
+    stopSequences: Optional[List[str]] = None
+
+
+class ChatbotMessage(BaseModel):
+    """Represents a message in a chatbot conversation.
+
+    Attributes:
+        role (Role): The role of the entity sending the message.
+            See `Role` for valid options.
+        content (List[Dict[str, str]]): A list of dictionaries representing the content of the message.
+            This format follows specifications of Bedrock Converse API.
+
+    Examples:
+        >>> message = ChatbotMessage(role=Role.USER, content=[{"text": "Hello, how are you?"}])
+    """
+
+    messageId: str
+    role: ERole
+    content: List[Dict[str, Union[str, Dict]]]
+
+    @staticmethod
+    def init_from_string(
+        message: str, messageId: str, role: ERole = ERole.USER
+    ) -> ChatbotMessage:
+        return ChatbotMessage(
+            messageId=messageId, role=role, content=[{"text": message}]
+        )
+
+    @field_serializer("role")
+    def serialize_role(self, role: ERole):
+        return role.value
+
+    def get_message(self, default_answer: Optional[str] = None) -> str:
+        if not self.content:
+            return default_answer if default_answer else DEFAULT_ANSWER
+
+        if "text" in self.content[0]:
+            return self.content[0]["text"]  # type: ignore
+
+        return json.dumps(self.content[0])
+
+
+class Token(BaseModel):
+    position: int
+    value: str

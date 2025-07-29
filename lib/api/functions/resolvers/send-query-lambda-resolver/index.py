@@ -37,6 +37,7 @@ def handler(event, _: LambdaContext):
         "timestamp": str(int(round(datetime.now(timezone.utc).timestamp()))),
         "userId": event["identity"]["sub"],
         "data": request.get("data", {}),
+        "framework": request.get("framework", "BEDROCK_MANAGED"),
     }
 
     try:

@@ -28,6 +28,7 @@ import {
     ChatbotMode,
     ChatBotRunRequest,
     ChatInputState,
+    Framework,
     GroupedInferenceConfiguration,
     InferenceConfiguration,
     IngestionJobStatus,
@@ -272,6 +273,11 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
         const request: ChatBotRunRequest = {
             action: ChatBotAction.Run,
+            framework:
+                props.configuration?.mode === "knowledgebase" ||
+                props.configuration?.mode === "agent"
+                    ? Framework.BEDROCK_MANAGED
+                    : Framework.STRANDS,
             data: {
                 text: value,
                 sessionId: props.session.id,

@@ -5,19 +5,19 @@
 
 import json
 import os
-from typing import Mapping, Optional
+from typing import Dict, Optional
 
 import boto3
 
 SNS_CLIENT = boto3.client("sns")
 
 
-def send_to_client(detail: Mapping, topic_arn: Optional[str] = None) -> None:
+def send_to_client(detail: Dict, topic_arn: Optional[str] = None) -> None:
     """
     Send a message to an SNS topic.
 
     Args:
-        detail (Mapping): The message details to be sent. If "direction" is not specified,
+        detail (Dict): The message details to be sent. If "direction" is not specified,
                          it will be set to "OUT".
         topic_arn (Optional[str]): The ARN of the SNS topic to publish to. If not provided,
                                   uses the MESSAGE_TOPIC_ARN environment variable.
@@ -27,6 +27,9 @@ def send_to_client(detail: Mapping, topic_arn: Optional[str] = None) -> None:
     """
     if not detail.get("direction"):
         detail["direction"] = "OUT"
+
+    if not detail.get("framework"):
+        detail["framework"] = "BEDROCK_MANAGED"
 
     if not topic_arn:
         topic_arn = os.environ["MESSAGE_TOPIC_ARN"]

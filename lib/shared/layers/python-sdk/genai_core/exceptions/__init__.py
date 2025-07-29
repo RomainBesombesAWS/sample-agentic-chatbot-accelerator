@@ -14,6 +14,7 @@ from .exceptions import (
     LogosException,
     ReadFromDynamoError,
     StartTranscribeJobError,
+    StrandsAgentsError,
     TranscribeJobFailed,
     UserNotFoundException,
     WriteToDynamoError,
@@ -34,4 +35,5 @@ __all__ = [
     "KnowledgeBaseWithNoIndexedDocuments",
     "FailedIndexCreation",
     "FailedIndexDeletion",
+    "StrandsAgentsError",
 ]

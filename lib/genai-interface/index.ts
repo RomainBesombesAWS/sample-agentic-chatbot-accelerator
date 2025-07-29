@@ -11,6 +11,7 @@ import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambdaEventSources from "aws-cdk-lib/aws-lambda-event-sources";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as sqs from "aws-cdk-lib/aws-sqs";
 
@@ -38,10 +39,15 @@ export class GenAIInterface extends Construct {
         super(scope, id);
 
         const prefix = generatePrefix(this);
+        const account = cdk.Stack.of(this).account;
 
         const bedrockPolicyStatements = [
             new iam.PolicyStatement({
-                actions: ["bedrock:RetrieveAndGenerate", "bedrock:Retrieve"],
+                actions: [
+                    "bedrock:RetrieveAndGenerate",
+                    "bedrock:Retrieve",
+                    "bedrock:GetKnowledgeBase",
+                ],
                 resources: props.knowledgeBases.map((x) => x.knowledgeBaseArn),
             }),
             new iam.PolicyStatement({
@@ -118,21 +124,70 @@ export class GenAIInterface extends Construct {
             }),
         );
 
+        // Strands agent Lambda
+        const logsBucket = new s3.Bucket(this, "StrandsSessionManagerBucketLogs", {
+            bucketName: `${prefix}-strands-session-manager-bucket-logs-${account}`,
+            blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            autoDeleteObjects: true,
+            enforceSSL: true,
+        });
+
+        const strandsSessionBucket = new s3.Bucket(this, "StrandsSessionManagerBucket", {
+            bucketName: `${prefix}-strands-session-manager-${account}`,
+            blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            autoDeleteObjects: true,
+            enforceSSL: true,
+            serverAccessLogsBucket: logsBucket,
+        });
+
+        const invokeStrandsAgent = createLambda(this, {
+            name: `${prefix}-invoke-strandsAgent`,
+            asset: "strands-agent",
+            handler: "index.handler",
+            timeout: lambdaTimeout,
+            memorySize: 512,
+            shared: props.shared,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+                SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
+                SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
+                MESSAGE_TOPIC_ARN: props.messagesTopic.topicArn,
+                ACCOUNT_ID: cdk.Stack.of(this).account,
+                GRAPHQL_ENDPOINT: props.api.graphqlUrl,
+                SESSION_MANAGER_BUCKET: strandsSessionBucket.bucketName,
+            },
+            layers: [props.shared.strandsLayer],
+            dir: __dirname,
+        });
+        bedrockPolicyStatements.forEach((statement) => {
+            invokeStrandsAgent.addToRolePolicy(statement);
+        });
+        props.sessionsTable.grantReadWriteData(invokeStrandsAgent);
+        props.messagesTopic.grantPublish(invokeStrandsAgent);
+        props.api.grantMutation(invokeStrandsAgent);
+        strandsSessionBucket.grantReadWrite(invokeStrandsAgent);
+
+        //
         this.ingestionQueue = queue;
 
-        NagSuppressions.addResourceSuppressions(
-            sampleFunction,
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-                {
-                    id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-            ],
-            true,
-        );
+        //
+        [sampleFunction, invokeStrandsAgent].forEach((func) => {
+            NagSuppressions.addResourceSuppressions(
+                func,
+                [
+                    {
+                        id: "AwsSolutions-IAM4",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                    {
+                        id: "AwsSolutions-IAM5",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                ],
+                true,
+            );
+        });
     } // end of constructor
 }

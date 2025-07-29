@@ -13,6 +13,8 @@ from typing import Dict, List, Optional, Union
 from genai_core.exceptions import InvalidReference
 from pydantic import BaseModel, field_serializer, model_validator
 
+from ..types import InferenceConfig
+
 DEFAULT_ANSWER = "Sorry, something went wrong. Can you please reformulate your query?"
 
 
@@ -167,23 +169,6 @@ class GuardrailConfiguration(BaseModel):
 
     guardrailId: str
     guardrailVersion: str
-
-
-class InferenceConfig(BaseModel):
-    """Configuration for model inference parameters.
-
-    Attributes:
-        maxTokens (int): Maximum number of tokens to generate in the response
-        temperature (float): Controls randomness in response generation. Higher values (e.g. 1.0) make output more random,
-            lower values (e.g. 0.1) make it more focused and deterministic
-        topP (float): Nucleus sampling parameter that controls diversity of generated tokens. Default 0.999
-        stopSequences (Optional[List[str]]): List of sequences that will stop text generation when encountered. Default None
-    """
-
-    maxTokens: int
-    temperature: float
-    topP: float = 0.999
-    stopSequences: Optional[List[str]] = None
 
 
 class KBInferenceConfig(BaseModel):

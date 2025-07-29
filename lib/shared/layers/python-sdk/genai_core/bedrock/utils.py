@@ -3,9 +3,9 @@
 # This is AWS Content subject to the terms of the Customer Agreement
 # ----------------------------------------------------------------------
 
-
 import functools
-from typing import Callable, List, Mapping, Sequence
+import re
+from typing import Callable, List, Mapping, Optional, Sequence
 
 PRICE_PER_1000_TOKEN = {
     "anthropic.claude-3-sonnet-20240229-v1:0": {
@@ -144,3 +144,31 @@ def append_message_to_chat_history(messages: List[Mapping], response) -> None:
     """
     message = response["output"]["message"]
     messages.append(message)
+
+
+def extract_tag_content(llm_response: str, tag: str) -> Optional[str]:
+    """Extracts content between XML-style tags from a string.
+
+    Args:
+        llm_response (str): The string containing the tagged content
+        tag (str): The name of the tag to extract content from
+
+    Returns:
+        Optional[str]: The content between the tags if found, None otherwise.
+            If opening/closing tags are missing, they will be added automatically.
+
+    Examples:
+        >>> extract_tag_content("<foo>bar</foo>", "foo")
+        'bar'
+    """
+    if f"<{tag}>" not in llm_response:
+        llm_response = f"<{tag}>" + llm_response
+    if f"</{tag}>" not in llm_response:
+        llm_response = llm_response + f"</{tag}>"
+    pattern = f"<{tag}>(.*?)</{tag}>"
+    matches = re.findall(pattern, llm_response, re.DOTALL)
+
+    # filter out empty matches
+    matches = [elem for elem in matches if elem]
+
+    return matches[-1] if matches else None

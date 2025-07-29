@@ -228,3 +228,13 @@ class FailedIndexDeletion(LogosException):
         return (
             f"[{self.get_error_code()}] Failed to delete opensearch serverless index."
         )
+
+
+@dataclass
+class StrandsAgentsError(LogosException):
+    __error_code__ = 14
+
+    err_msg: str
+
+    def __str__(self):
+        return f"[{self.get_error_code()}] Strands agents runtime error: {self.err_msg}"

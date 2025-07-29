@@ -33,6 +33,11 @@ export enum SearchType {
     HYBRID = "HYBRID",
 }
 
+export enum Framework {
+    BEDROCK_MANAGED = "BEDROCK_MANAGED",
+    STRANDS = "STRANDS",
+}
+
 /**
  * Interface defining properties for fixed-size text chunking strategy
  * @property maxTokens - Maximum number of tokens per chunk

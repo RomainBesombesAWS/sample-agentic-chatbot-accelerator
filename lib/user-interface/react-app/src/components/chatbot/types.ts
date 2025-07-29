@@ -30,6 +30,11 @@ export enum IngestionJobStatus {
     Broken = "broken",
 }
 
+export enum Framework {
+    BEDROCK_MANAGED = "BEDROCK_MANAGED",
+    STRANDS = "STRANDS",
+}
+
 // -------------------------- Interfaces -----------------------------
 export interface InferenceConfiguration {
     label: string;
@@ -99,6 +104,7 @@ export interface ChatBotHeartbeatRequest {
 
 export interface ChatBotRunRequest {
     action: ChatBotAction.Run;
+    framework: Framework;
     data: {
         sessionId: string;
         messageId: string;

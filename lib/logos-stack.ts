@@ -1,23 +1,23 @@
 import * as cdk from "aws-cdk-lib";
-import { Construct } from "constructs";
 import * as lambda from "aws-cdk-lib/aws-lambda";
-import { Shared } from "./shared";
-import { NagSuppressions } from "cdk-nag";
-import { GenAIInterface } from "./genai-interface";
-import { Direction, SystemConfig } from "./shared/types";
-import { Authentication } from "./authentication";
-import { ChatbotApi } from "./api";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
-import { UserInterface } from "./user-interface";
-import { DataProcessing } from "./data-processing";
-import { VectorKnowledgeBase } from "./knowledge-base";
-import { Guardrail } from "./guardrail";
+import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
 import { ActionGroups } from "./action-groups";
 import { Agent } from "./agent";
-import { InferenceConfiguration } from "./inference-configurations";
-import { PredefinedQuestions } from "./predefined-questions";
+import { ChatbotApi } from "./api";
+import { Authentication } from "./authentication";
 import { DataPrivateBucket } from "./data-private";
+import { DataProcessing } from "./data-processing";
+import { GenAIInterface } from "./genai-interface";
+import { Guardrail } from "./guardrail";
+import { InferenceConfiguration } from "./inference-configurations";
+import { VectorKnowledgeBase } from "./knowledge-base";
+import { PredefinedQuestions } from "./predefined-questions";
+import { Shared } from "./shared";
+import { Direction, Framework, SystemConfig } from "./shared/types";
+import { UserInterface } from "./user-interface";
 
 export interface LogosProps extends cdk.StackProps {
     readonly config: SystemConfig;
@@ -55,7 +55,7 @@ export class LogosStack extends cdk.Stack {
                     config: props.config,
                     dataProcessing: _config,
                 }),
-            ])
+            ]),
         );
 
         const knowledgeBases: { [key: string]: VectorKnowledgeBase } = Object.fromEntries(
@@ -70,13 +70,13 @@ export class LogosStack extends cdk.Stack {
                         [..._config.dataProcessings].map((x) => [
                             x,
                             props.config.dataProcessingParameters[x].dataSourcePrefix,
-                        ])
+                        ]),
                     ),
                     shared: shared,
                     dataSourcePrefixToInputPrefixes:
                         DataProcessing._dataSourcePrefixToInputPrefixes,
                 }),
-            ])
+            ]),
         );
 
         const dataPrivateBucket = new DataPrivateBucket(this, "DataPrivateBucketConstruct", {
@@ -89,7 +89,7 @@ export class LogosStack extends cdk.Stack {
             createActionGroupFilter: new Set(
                 Object.values(props.config.agentParameters ?? {})
                     .map((agent) => agent.actionGroups ?? [])
-                    .flat()
+                    .flat(),
             ),
             dataPrivateBucket: dataPrivateBucket.dataPrivateBucket,
             dataPrivateBucketAccessRole: dataPrivateBucket.dataPrivateBucketAccessRole,
@@ -103,7 +103,7 @@ export class LogosStack extends cdk.Stack {
                     config: props.config,
                     knowledgeBases:
                         _config.knowledgeBases?.map(
-                            (kbName) => knowledgeBases[kbName].knowledgeBase
+                            (kbName) => knowledgeBases[kbName].knowledgeBase,
                         ) || [],
                     actionGroups:
                         _config.actionGroups?.map((agName) => actionGroups.actionGroups[agName]) ||
@@ -112,7 +112,7 @@ export class LogosStack extends cdk.Stack {
                     crossRegion: _config.crossRegion,
                     instruction: _config.instruction,
                 }),
-            ])
+            ]),
         );
 
         const guardrails: { [key: string]: Guardrail } = Object.fromEntries(
@@ -124,7 +124,7 @@ export class LogosStack extends cdk.Stack {
                     config: props.config,
                     guardrailParameters: _config,
                 }),
-            ])
+            ]),
         );
 
         const inferenceConfigTable = new InferenceConfiguration(this, "InferenceConfigsTable", {
@@ -153,7 +153,7 @@ export class LogosStack extends cdk.Stack {
             predefinedQuestionsTable: predefinedQuestionsTable,
             dataPrivateBucket: dataPrivateBucket.dataPrivateBucket,
             dataPrivateBucketAccessRole: dataPrivateBucket.dataPrivateBucketAccessRole,
-            queueStartPipeline:DataProcessing._queueStartPipeline,
+            queueStartPipeline: DataProcessing._queueStartPipeline,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {
@@ -163,7 +163,7 @@ export class LogosStack extends cdk.Stack {
             byUserIdIndex: api.byUserIndex,
             messagesTopic: api.messagesTopic,
             knowledgeBases: Object.entries(knowledgeBases ?? {}).map(
-                ([_name, kb]) => kb.knowledgeBase
+                ([_name, kb]) => kb.knowledgeBase,
             ),
             agents: Object.entries(agents ?? {}).map(([_name, agent]) => agent.agent),
             api: api.graphqlApi,
@@ -174,11 +174,34 @@ export class LogosStack extends cdk.Stack {
                     direction: sns.FilterOrPolicy.filter(
                         sns.SubscriptionFilter.stringFilter({
                             allowlist: [Direction.In],
-                        })
+                        }),
+                    ),
+                    mode: sns.FilterOrPolicy.filter(
+                        sns.SubscriptionFilter.stringFilter({
+                            allowlist: [Framework.BEDROCK_MANAGED],
+                        }),
                     ),
                 },
-            })
+            }),
         );
+
+        // api.messagesTopic.addSubscription(
+        //     new subscriptions.SqsSubscription(genaiInterface.ingestionQueue, {
+        //         // TODO update queue name
+        //         filterPolicyWithMessageBody: {
+        //             direction: sns.FilterOrPolicy.filter(
+        //                 sns.SubscriptionFilter.stringFilter({
+        //                     allowlist: [Direction.In],
+        //                 }),
+        //             ),
+        //             mode: sns.FilterOrPolicy.filter(
+        //                 sns.SubscriptionFilter.stringFilter({
+        //                     allowlist: [ExecutionMode.STRANDS],
+        //                 }),
+        //             ),
+        //         },
+        //     }),
+        // );
 
         new UserInterface(this, "UserInterface", {
             config: props.config,
@@ -210,7 +233,7 @@ export class LogosStack extends cdk.Stack {
                     id: "AwsSolutions-IAM5",
                     reason: "IAM role implicitly created by CDK.",
                 },
-            ]
+            ],
         );
         NagSuppressions.addResourceSuppressionsByPath(
             this,
@@ -222,7 +245,7 @@ export class LogosStack extends cdk.Stack {
                     id: "AwsSolutions-L1",
                     reason: "Resource automatically created by CDK.",
                 },
-            ]
+            ],
         );
     }
 }
