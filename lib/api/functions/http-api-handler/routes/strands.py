@@ -89,8 +89,31 @@ def list_agents(user_id: str) -> Sequence[Mapping]:
         return []
 
 
-# listStrandAgentVersion(agentName: String!): [Int!]! @aws_cognito_user_pools
-# getStrandsAgentConfig(agentName: String!, agentVersion: String!): String
+@router.resolver(field_name="listStrandAgentVersion")
+@tracer.capture_method
+@fetch_user_id(router)
+def list_agent_versions(user_id: str, agentName: str) -> Sequence[int]:
+    try:
+        # Query all versions of the specific agent
+        response = TABLE.query(
+            KeyConditionExpression="AgentName = :agent_name",
+            ExpressionAttributeValues={":agent_name": agentName},
+            ProjectionExpression="AgentVersion, IsPrivate, CreatedBy",
+        )
+
+        versions = []
+        for item in response["Items"]:
+            # Check authorization: only include if user created it or it's not private
+            if item.get("CreatedBy") == user_id or not item.get("IsPrivate", True):
+                versions.append(item["AgentVersion"])
+
+        return sorted(versions, reverse=True)
+
+    except Exception as e:
+        logger.error(f"Error listing agent versions: {e}")
+        return []
+
+
 @router.resolver(field_name="getStrandsAgentConfig")
 @tracer.capture_method
 @fetch_user_id(router)
