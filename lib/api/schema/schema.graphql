@@ -98,6 +98,12 @@ type BedrockAgentAlias {
     version: String!
 }
 
+type StrandsAgent @aws_cognito_user_pools {
+    agentName: String!
+    isPrivate: Boolean!
+    numberOfVersions: Int!
+    latestVersion: Int!
+}
 
 type Mutation {
     sendQuery(data: String): String @aws_cognito_user_pools
@@ -157,9 +163,9 @@ type Query {
     listAgentAliases(agentId: String!): [BedrockAgentAlias!]! @aws_cognito_user_pools
     listAgentKnowledgeBases(agentId: String!, agentVersion: String!): [KnowledgeBase!]! @aws_cognito_user_pools
     # Strands
-    listStrandsAgents: [String!]! @aws_cognito_user_pools
+    listStrandsAgents: [StrandsAgent!]! @aws_cognito_user_pools
     listStrandAgentVersion(agentName: String!): [Int!]! @aws_cognito_user_pools
-    getStrandsAgentConfig(agentName: String!, agentVersion: String!): String!
+    getStrandsAgentConfig(agentName: String!, agentVersion: Int!): String!
 }
 
 schema {

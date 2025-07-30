@@ -222,7 +222,13 @@ export const listAgentKnowledgeBases = /* GraphQL */ `query ListAgentKnowledgeBa
   APITypes.ListAgentKnowledgeBasesQuery
 >;
 export const listStrandsAgents = /* GraphQL */ `query ListStrandsAgents {
-  listStrandsAgents
+  listStrandsAgents {
+    agentName
+    isPrivate
+    numberOfVersions
+    latestVersion
+    __typename
+  }
 }
 ` as GeneratedQuery<
   APITypes.ListStrandsAgentsQueryVariables,
@@ -235,7 +241,7 @@ export const listStrandAgentVersion = /* GraphQL */ `query ListStrandAgentVersio
   APITypes.ListStrandAgentVersionQueryVariables,
   APITypes.ListStrandAgentVersionQuery
 >;
-export const getStrandsAgentConfig = /* GraphQL */ `query GetStrandsAgentConfig($agentName: String!, $agentVersion: String!) {
+export const getStrandsAgentConfig = /* GraphQL */ `query GetStrandsAgentConfig($agentName: String!, $agentVersion: Int!) {
   getStrandsAgentConfig(agentName: $agentName, agentVersion: $agentVersion)
 }
 ` as GeneratedQuery<

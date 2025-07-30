@@ -108,6 +108,14 @@ export type BedrockAgentAlias = {
   version: string,
 };
 
+export type StrandsAgent = {
+  __typename: "StrandsAgent",
+  agentName: string,
+  isPrivate: boolean,
+  numberOfVersions: number,
+  latestVersion: number,
+};
+
 export type SendQueryMutationVariables = {
   data?: string | null,
 };
@@ -547,7 +555,13 @@ export type ListStrandsAgentsQueryVariables = {
 };
 
 export type ListStrandsAgentsQuery = {
-  listStrandsAgents: Array< string >,
+  listStrandsAgents:  Array< {
+    __typename: "StrandsAgent",
+    agentName: string,
+    isPrivate: boolean,
+    numberOfVersions: number,
+    latestVersion: number,
+  } >,
 };
 
 export type ListStrandAgentVersionQueryVariables = {
@@ -560,7 +574,7 @@ export type ListStrandAgentVersionQuery = {
 
 export type GetStrandsAgentConfigQueryVariables = {
   agentName: string,
-  agentVersion: string,
+  agentVersion: number,
 };
 
 export type GetStrandsAgentConfigQuery = {

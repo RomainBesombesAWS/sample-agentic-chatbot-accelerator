@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------- #
 import json
 import os
-from typing import Mapping
+from typing import Mapping, Sequence
 
 import boto3
 import pydantic
@@ -14,11 +14,12 @@ from aws_lambda_powertools.event_handler.graphql_appsync.router import Router
 from botocore.exceptions import ClientError
 from genai_core.api_helper.auth import fetch_user_id
 from genai_core.api_helper.types import StatusResponse
-from genai_core.aws_strands.types import AgentConfiguration
+from genai_core.aws_strands.types import AgentConfiguration, AgentTool
 from genai_core.bedrock.types import (
     AgentInferenceConfiguration,
     KnowledgeBaseInferenceConfiguration,
 )
+from genai_core.exceptions import LogosException
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -35,15 +36,96 @@ dynamodb = boto3.resource("dynamodb")
 TABLE = dynamodb.Table(CONFIGURATION_TABLE_NAME)  # type: ignore
 # -------------------------------------------------------------------- #
 
+
 # ---- Queries ---- #
 # listStrandsAgents: [String!]! @aws_cognito_user_pools
+@router.resolver(field_name="listStrandsAgents")
+@tracer.capture_method
+@fetch_user_id(router)
+def list_agents(user_id: str) -> Sequence[Mapping]:
+    try:
+        # Scan table to get all agent data
+        response = TABLE.scan(
+            FilterExpression="CreatedBy = :user_id OR IsPrivate = :false",
+            ExpressionAttributeValues={":user_id": user_id, ":false": False},
+            ProjectionExpression="AgentName, AgentVersion, IsPrivate, CreatedBy",
+        )
+
+        # Group by agent name and calculate metadata
+        agents_data = {}
+        for item in response["Items"]:
+            agent_name = item["AgentName"]
+            agent_version = item["AgentVersion"]
+            is_private = item.get("IsPrivate", True)
+
+            if agent_name not in agents_data:
+                agents_data[agent_name] = {
+                    "agentName": agent_name,
+                    "isPrivate": is_private,
+                    "versions": [],
+                    "latestVersion": agent_version,
+                }
+
+            agents_data[agent_name]["versions"].append(agent_version)
+            if agent_version > agents_data[agent_name]["latestVersion"]:
+                agents_data[agent_name]["latestVersion"] = agent_version
+
+        # Format final result
+        result = []
+        for agent_data in agents_data.values():
+            result.append(
+                {
+                    "agentName": agent_data["agentName"],
+                    "isPrivate": agent_data["isPrivate"],
+                    "numberOfVersions": len(agent_data["versions"]),
+                    "latestVersion": agent_data["latestVersion"],
+                }
+            )
+
+        return result
+
+    except Exception as e:
+        logger.error(f"Error listing agents: {e}")
+        return []
+
+
 # listStrandAgentVersion(agentName: String!): [Int!]! @aws_cognito_user_pools
 # getStrandsAgentConfig(agentName: String!, agentVersion: String!): String
+@router.resolver(field_name="getStrandsAgentConfig")
+@tracer.capture_method
+@fetch_user_id(router)
+def get_strands_agent_config(user_id: str, agentName: str, agentVersion: int) -> str:
+    try:
+        # Get the configuration from the table based on agentName and agentVersion
+        response = TABLE.get_item(
+            Key={"AgentName": agentName, "AgentVersion": agentVersion}
+        )
+
+        # If no agentName and agentVersion combo --> raise error
+        if "Item" not in response:
+            raise LogosException("Agent configuration not found")
+
+        item = response["Item"]
+
+        # If agentName and agentVersion is there but isPrivate and userId do not match --> raise error
+        if item.get("IsPrivate", True) and item.get("CreatedBy") != user_id:
+            raise LogosException("Unauthorized access to private agent configuration")
+
+        # Return a JSON dump of the configuration
+        config = AgentConfiguration(
+            instructions=item["Instructions"],
+            tools=[AgentTool(**tool) for tool in item["Tools"]],
+            toolParameters=item["ToolsParams"],
+        )
+
+        return config.model_dump_json()
+
+    except Exception as e:
+        logger.error(f"Error retrieving agent config: {e}")
+        raise e
+
 
 # --- Mutations --- #
-#    createStrandsAgentConfig(agentName: String!, configValue: String!): AdminOpsResult @aws_cognito_user_pools
-
-
 @router.resolver(field_name="createStrandsAgentConfig")
 @tracer.capture_method
 @fetch_user_id(router)
