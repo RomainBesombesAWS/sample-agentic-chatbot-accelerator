@@ -33,6 +33,7 @@ export enum ResponseStatus {
   INVALID_NAME = "INVALID_NAME",
   SERVICE_ERROR = "SERVICE_ERROR",
   UNKNOWN_ERROR = "UNKNOWN_ERROR",
+  ALREADY_EXISTS = "ALREADY_EXISTS",
 }
 
 
@@ -303,6 +304,19 @@ export type BatchUpdateMetadataMutation = {
   } | null,
 };
 
+export type CreateStrandsAgentConfigMutationVariables = {
+  agentName: string,
+  configValue: string,
+};
+
+export type CreateStrandsAgentConfigMutation = {
+  createStrandsAgentConfig?:  {
+    __typename: "AdminOpsResult",
+    id?: string | null,
+    status: ResponseStatus,
+  } | null,
+};
+
 export type ListSessionsQueryVariables = {
 };
 
@@ -527,6 +541,30 @@ export type ListAgentKnowledgeBasesQuery = {
     owner: string,
     description?: string | null,
   } >,
+};
+
+export type ListStrandsAgentsQueryVariables = {
+};
+
+export type ListStrandsAgentsQuery = {
+  listStrandsAgents: Array< string >,
+};
+
+export type ListStrandAgentVersionQueryVariables = {
+  agentName: string,
+};
+
+export type ListStrandAgentVersionQuery = {
+  listStrandAgentVersion: Array< number >,
+};
+
+export type GetStrandsAgentConfigQueryVariables = {
+  agentName: string,
+  agentVersion: string,
+};
+
+export type GetStrandsAgentConfigQuery = {
+  getStrandsAgentConfig: string,
 };
 
 export type ReceiveMessagesSubscriptionVariables = {

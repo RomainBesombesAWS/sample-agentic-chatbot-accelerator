@@ -51,6 +51,7 @@ enum ResponseStatus {
     INVALID_NAME
     SERVICE_ERROR
     UNKNOWN_ERROR
+    ALREADY_EXISTS
 }
 
 type KnowledgeBase {
@@ -120,6 +121,8 @@ type Mutation {
     # Metadata
     updateMetadata(documentId: String!, metadata: String!): AdminOpsResult @aws_cognito_user_pools
     batchUpdateMetadata(metadataFile: String!): AdminOpsResult @aws_cognito_user_pools
+    # Strands
+    createStrandsAgentConfig(agentName: String!, configValue: String!): AdminOpsResult @aws_cognito_user_pools
 }
 
 type Subscription {
@@ -153,6 +156,10 @@ type Query {
     listBedrockAgents: [BedrockAgent!]! @aws_cognito_user_pools
     listAgentAliases(agentId: String!): [BedrockAgentAlias!]! @aws_cognito_user_pools
     listAgentKnowledgeBases(agentId: String!, agentVersion: String!): [KnowledgeBase!]! @aws_cognito_user_pools
+    # Strands
+    listStrandsAgents: [String!]! @aws_cognito_user_pools
+    listStrandAgentVersion(agentName: String!): [Int!]! @aws_cognito_user_pools
+    getStrandsAgentConfig(agentName: String!, agentVersion: String!): String!
 }
 
 schema {

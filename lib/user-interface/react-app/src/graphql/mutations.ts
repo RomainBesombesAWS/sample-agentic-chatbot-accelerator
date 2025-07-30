@@ -195,3 +195,14 @@ export const batchUpdateMetadata = /* GraphQL */ `mutation BatchUpdateMetadata($
   APITypes.BatchUpdateMetadataMutationVariables,
   APITypes.BatchUpdateMetadataMutation
 >;
+export const createStrandsAgentConfig = /* GraphQL */ `mutation CreateStrandsAgentConfig($agentName: String!, $configValue: String!) {
+  createStrandsAgentConfig(agentName: $agentName, configValue: $configValue) {
+    id
+    status
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.CreateStrandsAgentConfigMutationVariables,
+  APITypes.CreateStrandsAgentConfigMutation
+>;
