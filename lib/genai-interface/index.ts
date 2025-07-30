@@ -33,7 +33,8 @@ interface GenAIConstructProps {
 }
 
 export class GenAIInterface extends Construct {
-    public readonly ingestionQueue: sqs.Queue;
+    public readonly bedrockIngestionQueue: sqs.Queue;
+    public readonly strandsIngestionQueue: sqs.Queue;
 
     constructor(scope: Construct, id: string, props: GenAIConstructProps) {
         super(scope, id);
@@ -78,7 +79,7 @@ export class GenAIInterface extends Construct {
         ];
 
         const lambdaTimeout = 3;
-        const sampleFunction = createLambda(this, {
+        const bedrockCallerFunction = createLambda(this, {
             name: `${prefix}-bedrockAgent-caller`,
             asset: "agent",
             handler: "index.handler",
@@ -97,11 +98,11 @@ export class GenAIInterface extends Construct {
         });
 
         bedrockPolicyStatements.forEach((statement) => {
-            sampleFunction.addToRolePolicy(statement);
+            bedrockCallerFunction.addToRolePolicy(statement);
         });
-        props.sessionsTable.grantReadWriteData(sampleFunction);
-        props.messagesTopic.grantPublish(sampleFunction);
-        props.api.grantMutation(sampleFunction);
+        props.sessionsTable.grantReadWriteData(bedrockCallerFunction);
+        props.messagesTopic.grantPublish(bedrockCallerFunction);
+        props.api.grantMutation(bedrockCallerFunction);
 
         const dlq = new sqs.Queue(this, "BedrockIngestionQueue-DLQ", {
             enforceSSL: true,
@@ -110,6 +111,7 @@ export class GenAIInterface extends Construct {
         });
         const queue = new sqs.Queue(this, "BedrockIngestionQueue", {
             enforceSSL: true,
+            queueName: `${prefix}-bedrockIngestionQueue`,
             removalPolicy: cdk.RemovalPolicy.DESTROY,
             deadLetterQueue: {
                 queue: dlq,
@@ -117,8 +119,8 @@ export class GenAIInterface extends Construct {
             },
             visibilityTimeout: cdk.Duration.minutes(lambdaTimeout * 6),
         });
-        queue.grantConsumeMessages(sampleFunction);
-        sampleFunction.addEventSource(
+        queue.grantConsumeMessages(bedrockCallerFunction);
+        bedrockCallerFunction.addEventSource(
             new lambdaEventSources.SqsEventSource(queue, {
                 reportBatchItemFailures: true,
             }),
@@ -142,6 +144,22 @@ export class GenAIInterface extends Construct {
             serverAccessLogsBucket: logsBucket,
         });
 
+        const strandsDlq = new sqs.Queue(this, "StrandsIngestionQueue-DLQ", {
+            enforceSSL: true,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            queueName: `${prefix}-strandsIngestionQueue-dlq`,
+        });
+        const strandsQueue = new sqs.Queue(this, "StrandsIngestionQueue", {
+            enforceSSL: true,
+            queueName: `${prefix}-strandsIngestionQueue`,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            deadLetterQueue: {
+                queue: strandsDlq,
+                maxReceiveCount: 3,
+            },
+            visibilityTimeout: cdk.Duration.minutes(lambdaTimeout * 6),
+        });
+
         const invokeStrandsAgent = createLambda(this, {
             name: `${prefix}-invoke-strandsAgent`,
             asset: "strands-agent",
@@ -161,6 +179,13 @@ export class GenAIInterface extends Construct {
             layers: [props.shared.strandsLayer],
             dir: __dirname,
         });
+
+        strandsQueue.grantConsumeMessages(invokeStrandsAgent);
+        invokeStrandsAgent.addEventSource(
+            new lambdaEventSources.SqsEventSource(strandsQueue, {
+                reportBatchItemFailures: true,
+            }),
+        );
         bedrockPolicyStatements.forEach((statement) => {
             invokeStrandsAgent.addToRolePolicy(statement);
         });
@@ -170,10 +195,11 @@ export class GenAIInterface extends Construct {
         strandsSessionBucket.grantReadWrite(invokeStrandsAgent);
 
         //
-        this.ingestionQueue = queue;
+        this.bedrockIngestionQueue = queue;
+        this.strandsIngestionQueue = strandsQueue;
 
         //
-        [sampleFunction, invokeStrandsAgent].forEach((func) => {
+        [bedrockCallerFunction, invokeStrandsAgent].forEach((func) => {
             NagSuppressions.addResourceSuppressions(
                 func,
                 [

@@ -14,9 +14,10 @@ from typing import TYPE_CHECKING, List, Optional, Tuple
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.utilities.batch import (  # process_partial_response,
+from aws_lambda_powertools.utilities.batch import (
     BatchProcessor,
     EventType,
+    process_partial_response,
 )
 from aws_lambda_powertools.utilities.parser import BaseModel, event_parser, parse
 from genai_core.api_helper.appsync import AppSyncClient
@@ -31,8 +32,7 @@ from strands.session.s3_session_manager import S3SessionManager
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
-
-    # from aws_lambda_powertools.utilities.typing import LambdaContext
+    from aws_lambda_powertools.utilities.typing import LambdaContext
 
 
 # ------------------------- Lambda Powertools ----------------------- #
@@ -63,7 +63,7 @@ class CallArguments(BaseModel):
     sessionId: str
     messageId: str
     text: Optional[str] = None
-    runAgentInferenceConfiguration: Optional[str] = None
+    inferenceConfig: Optional[str] = None
 
 
 class InputModel(BaseModel):
@@ -99,7 +99,7 @@ def handle_run(record: InputModel) -> None:
         logger.error(err_msg)
         raise LogosException(err_msg)
 
-    if record.data.runAgentInferenceConfiguration is None:
+    if record.data.inferenceConfig is None:
         err_msg = "Run request must contain an agent inference configuration"
         logger.error(err_msg)
         raise LogosException(err_msg)
@@ -112,7 +112,7 @@ def handle_run(record: InputModel) -> None:
     )
 
     run_agent_cfg = RunAgentConfiguration.model_validate_json(
-        record.data.runAgentInferenceConfiguration
+        record.data.inferenceConfig
     )
 
     agent = create_agent(
@@ -138,6 +138,24 @@ def handle_run(record: InputModel) -> None:
     # Save to DynamoDB for conversation rendering in the UI
     save_conversation_exchange(
         ai_response=generated_answer, record=record, rationale=rationale
+    )
+
+    response_data = {
+        "content": generated_answer,
+        "sessionId": record.data.sessionId,
+        "messageId": record.data.messageId,
+        "type": "text",
+        # TODO add metadata
+    }
+    send_to_client(
+        {
+            "action": ChatbotAction.FINAL_RESPONSE.value,
+            "userId": record.userId,
+            "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
+            "type": "text",
+            "framework": EFramework.STRANDS.value,
+            "data": response_data,
+        }
     )
 
 
@@ -204,6 +222,7 @@ async def handle_stream(
                 "userId": user_id,
                 "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
                 "type": "text",
+                "framework": EFramework.STRANDS.value,
                 "data": {
                     "sessionId": session_id,
                     "token": {
@@ -267,7 +286,7 @@ def save_conversation_exchange(
         message=user_prompt,  # type: ignore - # TODO - reorganize types' locations
         render=True,
         # configuration_name=record.data.inferenceConfigName,
-        inference_config_as_str=record.data.runAgentInferenceConfiguration,
+        inference_config_as_str=record.data.inferenceConfig,
     )
     history_handler.add_message_to_chat(
         message=assistant_response,  # type: ignore - # TODO - reorganize types' locations
@@ -367,21 +386,21 @@ def record_handler(record: SQSRecord) -> None:
         )
 
 
-# @logger.inject_lambda_context(log_event=True)
-# @tracer.capture_lambda_handler
-# def handler(event, context: LambdaContext):
-#     process_partial_response(
-#         event=event,
-#         record_handler=record_handler,
-#         processor=processor,
-#         context=context,
-#     )
-
-
-@event_parser(model=InputModel)
 @logger.inject_lambda_context(log_event=True)
 @tracer.capture_lambda_handler
-def handler(event: InputModel, _):
-    handle_run(event)
+def handler(event, context: LambdaContext):
+    process_partial_response(
+        event=event,
+        record_handler=record_handler,
+        processor=processor,
+        context=context,
+    )
 
-    return {"statusCode": 200, "body": {"stub": "This is just to test the app."}}
+
+# @event_parser(model=InputModel)
+# @logger.inject_lambda_context(log_event=True)
+# @tracer.capture_lambda_handler
+# def handler(event: InputModel, _):
+#     handle_run(event)
+
+#     return {"statusCode": 200, "body": {"stub": "This is just to test the app."}}

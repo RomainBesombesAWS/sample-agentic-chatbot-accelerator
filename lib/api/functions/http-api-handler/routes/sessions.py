@@ -30,7 +30,7 @@ def get_sessions(user_id: str):
             .get("content", "<no title>"),
             "startTime": f'{session.get("StartTime")}',
             "configuration": {
-                "id": session.get("ConfigurationName"),
+                "id": session.get("ConfigurationName", "???"),
                 "value": session.get("ConfigurationValue"),
             },
         }
@@ -72,7 +72,7 @@ def get_session(user_id: str, id: str):
         "startTime": f'{session.get("StartTime")}',
         "history": history,
         "configuration": {
-            "id": session.get("ConfigurationName"),
+            "id": session.get("ConfigurationName", "???"),
             "value": session.get("ConfigurationValue"),
             "agentMode": session.get("ConfigurationAgentMode", False),
         },

@@ -97,6 +97,7 @@ export interface ChatBotMessageResponse {
 
 export interface ChatBotHeartbeatRequest {
     action: ChatBotAction.Heartbeat;
+    framework: Framework;
     data: {
         sessionId: string;
     };

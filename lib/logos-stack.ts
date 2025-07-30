@@ -169,14 +169,14 @@ export class LogosStack extends cdk.Stack {
             api: api.graphqlApi,
         });
         api.messagesTopic.addSubscription(
-            new subscriptions.SqsSubscription(genaiInterface.ingestionQueue, {
+            new subscriptions.SqsSubscription(genaiInterface.bedrockIngestionQueue, {
                 filterPolicyWithMessageBody: {
                     direction: sns.FilterOrPolicy.filter(
                         sns.SubscriptionFilter.stringFilter({
                             allowlist: [Direction.In],
                         }),
                     ),
-                    mode: sns.FilterOrPolicy.filter(
+                    framework: sns.FilterOrPolicy.filter(
                         sns.SubscriptionFilter.stringFilter({
                             allowlist: [Framework.BEDROCK_MANAGED],
                         }),
@@ -185,23 +185,22 @@ export class LogosStack extends cdk.Stack {
             }),
         );
 
-        // api.messagesTopic.addSubscription(
-        //     new subscriptions.SqsSubscription(genaiInterface.ingestionQueue, {
-        //         // TODO update queue name
-        //         filterPolicyWithMessageBody: {
-        //             direction: sns.FilterOrPolicy.filter(
-        //                 sns.SubscriptionFilter.stringFilter({
-        //                     allowlist: [Direction.In],
-        //                 }),
-        //             ),
-        //             mode: sns.FilterOrPolicy.filter(
-        //                 sns.SubscriptionFilter.stringFilter({
-        //                     allowlist: [ExecutionMode.STRANDS],
-        //                 }),
-        //             ),
-        //         },
-        //     }),
-        // );
+        api.messagesTopic.addSubscription(
+            new subscriptions.SqsSubscription(genaiInterface.strandsIngestionQueue, {
+                filterPolicyWithMessageBody: {
+                    direction: sns.FilterOrPolicy.filter(
+                        sns.SubscriptionFilter.stringFilter({
+                            allowlist: [Direction.In],
+                        }),
+                    ),
+                    framework: sns.FilterOrPolicy.filter(
+                        sns.SubscriptionFilter.stringFilter({
+                            allowlist: [Framework.STRANDS],
+                        }),
+                    ),
+                },
+            }),
+        );
 
         new UserInterface(this, "UserInterface", {
             config: props.config,
