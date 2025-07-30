@@ -18,6 +18,7 @@ import { generatePrefix } from "../../shared/utils";
  */
 export class ChatbotDynamoDBTables extends Construct {
     public readonly sessionsTable: dynamodb.Table;
+    public readonly agentsTable: dynamodb.Table;
     public readonly byUserIdIndex: string = "byUserId";
 
     constructor(scope: Construct, id: string, config: SystemConfig) {
@@ -51,6 +52,26 @@ export class ChatbotDynamoDBTables extends Construct {
             },
         });
 
+        // agents' table
+        const agentTable = new dynamodb.Table(this, "AgentsTable", {
+            tableName: `${prefix}-agentsTable`,
+            partitionKey: {
+                name: "AgentName",
+                type: dynamodb.AttributeType.STRING,
+            },
+            sortKey: {
+                name: "AgentVersion",
+                type: dynamodb.AttributeType.NUMBER,
+            },
+            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+            encryption: dynamodb.TableEncryption.AWS_MANAGED,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            pointInTimeRecoverySpecification: {
+                pointInTimeRecoveryEnabled: true,
+            },
+        });
+
         this.sessionsTable = sessionsTable;
+        this.agentsTable = agentTable;
     }
 }

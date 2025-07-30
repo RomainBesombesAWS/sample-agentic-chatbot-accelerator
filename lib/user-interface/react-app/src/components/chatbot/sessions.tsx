@@ -5,34 +5,34 @@ This is AWS Content subject to the terms of the Customer Agreement
 File:
     ...
 */
-import { generateClient } from "aws-amplify/api";
+import { useCollection } from "@cloudscape-design/collection-hooks";
 import {
+    Alert,
     Box,
+    Button,
+    CollectionPreferences,
+    Header,
+    Modal,
+    Pagination,
     SpaceBetween,
     Table,
-    Pagination,
-    Button,
     TableProps,
-    Header,
-    CollectionPreferences,
-    Modal,
-    Alert,
 } from "@cloudscape-design/components";
+import { generateClient } from "aws-amplify/api";
 import { DateTime } from "luxon";
-import { useState, useEffect, useContext, useCallback } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { v4 as uuidv4 } from "uuid";
-import { useCollection } from "@cloudscape-design/collection-hooks";
-import { AppContext } from "../../common/app-context";
-import RouterButton from "../wrappers/router-button";
 import { Session } from "../../API";
+import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
-import { listSessions as listSessionQuery } from "../../graphql/queries";
 import {
     deleteSession as deleteSessionMut,
     deleteUserSessions as deleteUserSessionsMut,
 } from "../../graphql/mutations";
-import { useTranslation } from "react-i18next";
+import { listSessions as listSessionQuery } from "../../graphql/queries";
+import RouterButton from "../wrappers/router-button";
 
 export interface SessionsProps {
     readonly toolsOpen: boolean;
@@ -109,8 +109,8 @@ export default function Sessions(props: SessionsProps) {
                 apiClient.graphql({
                     query: deleteSessionMut,
                     variables: { id: s.id },
-                })
-            )
+                }),
+            ),
         );
         await listSessions();
         setIsLoading(false);
@@ -250,7 +250,11 @@ export default function Sessions(props: SessionsProps) {
                                     iconAlt="Refresh list"
                                     iconName="refresh"
                                     variant="inline-link"
-                                    onClick={() => listSessions()}
+                                    onClick={async () => {
+                                        setIsLoading(true);
+                                        await listSessions();
+                                        setIsLoading(false);
+                                    }}
                                 >
                                     {t("CHATBOT.SESSIONS.REFRESH")}
                                 </Button>
@@ -296,7 +300,7 @@ export default function Sessions(props: SessionsProps) {
                             width: 200,
                             cell: (e: Session) =>
                                 DateTime.fromISO(
-                                    new Date(e.startTime).toISOString()
+                                    new Date(e.startTime).toISOString(),
                                 ).toLocaleString(DateTime.DATETIME_SHORT),
                             sortingComparator: (a, b) => {
                                 return (

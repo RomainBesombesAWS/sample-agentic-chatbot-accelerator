@@ -58,6 +58,7 @@ export class ChatbotApi extends Construct {
     public readonly messagesTopic: sns.Topic;
     public readonly outBoundQueue: sqs.Queue;
     public readonly sessionsTable: dynamodb.Table;
+    public readonly agentsTable: dynamodb.Table;
     public readonly byUserIndex: string;
     public readonly graphqlApi: appsync.GraphqlApi;
 
@@ -112,6 +113,7 @@ export class ChatbotApi extends Construct {
             ...props,
             api: api,
             sessionsTable: chatTables.sessionsTable,
+            agentsTable: chatTables.agentsTable,
             byUserIdIndex: chatTables.byUserIdIndex,
             dataBucket: props.dataBucket,
             queueStartPipeline: props.queueStartPipeline,
@@ -130,6 +132,7 @@ export class ChatbotApi extends Construct {
         this.outBoundQueue = realtimeBackend.queue;
         this.graphqlApi = api;
         this.sessionsTable = chatTables.sessionsTable;
+        this.agentsTable = chatTables.agentsTable;
         this.byUserIndex = chatTables.byUserIdIndex;
 
         // CDK NAG Suppression

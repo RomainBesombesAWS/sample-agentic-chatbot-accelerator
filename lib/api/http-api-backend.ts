@@ -29,6 +29,7 @@ export interface HttpApiBackendProps {
     readonly config: SystemConfig;
     readonly userPool: cognito.UserPool;
     readonly sessionsTable: dynamodb.Table;
+    readonly agentsTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly api: appsync.GraphqlApi;
     readonly dataBucket: s3.Bucket;
@@ -71,6 +72,7 @@ export class HttpApiBackend extends Construct {
             environment: {
                 ...props.shared.defaultEnvironmentVariables,
                 SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
+                AGENTS_TABLE_NAME: props.agentsTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 CONFIGURATION_TABLE_NAME: props.configTable.tableName,
                 ENV_PREFIX: props.config.prefix,
@@ -156,6 +158,7 @@ export class HttpApiBackend extends Construct {
 
         props.dataBucket.grantReadWrite(lambdaResolver);
         props.sessionsTable.grantReadWriteData(lambdaResolver);
+        props.agentsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
         props.predefinedQuestionsTable.grantReadData(lambdaResolver);
         props.documentTable.grantReadWriteData(lambdaResolver);
