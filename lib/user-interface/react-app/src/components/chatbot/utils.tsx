@@ -19,6 +19,7 @@ export function updateMessageHistoryRef(
     if (
         response.action === ChatBotAction.FinalResponse ||
         response.action === ChatBotAction.LLMNewToken ||
+        response.action === ChatBotAction.ThinkingProcessToken ||
         response.action === ChatBotAction.Error
     ) {
         const content = response.data?.content;

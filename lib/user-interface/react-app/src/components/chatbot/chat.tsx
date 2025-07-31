@@ -14,7 +14,6 @@ import { AppContext } from "../../common/app-context";
 import { CHATBOT_NAME } from "../../common/constants";
 import { getSession } from "../../graphql/queries";
 import styles from "../../styles/chat.module.scss";
-import { ExecutionMode } from "../admin/configure/types";
 import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
 import {
@@ -96,14 +95,9 @@ export default function Chat(props: { sessionId?: string }) {
                         value: result.data.getSession.configuration
                             ? result.data.getSession.configuration.value
                             : "",
-                        mode: result.data.getSession.configuration?.executionMode
-                            ? result.data.getSession.configuration.executionMode ===
-                              ExecutionMode.BEDROCK_AGENT
-                                ? ChatbotMode.BedrockAgent
-                                : result.data.getSession.configuration.executionMode ===
-                                    ExecutionMode.STRANDS_AGENT
-                                  ? ChatbotMode.StrandsAgent
-                                  : ChatbotMode.KnowledgeBase
+                        mode: result.data.getSession.configuration
+                            ? (result.data.getSession.configuration.executionMode as ChatbotMode) ||
+                              ChatbotMode.KnowledgeBase
                             : ChatbotMode.KnowledgeBase,
                     });
                     window.scrollTo({

@@ -452,6 +452,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             } catch (error) {
                 console.log(error);
                 setIngestionStatus(IngestionJobStatus.Broken);
+                throw new Error("This should not happen");
                 // todo set sync status to failed
             }
         }

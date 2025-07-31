@@ -11,10 +11,10 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 import boto3
-import botocore
 from botocore.exceptions import ClientError
 from genai_core.bedrock.types import ChatbotMessage, ERole
 from genai_core.exceptions import ReadFromDynamoError, WriteToDynamoError
+from genai_core.types import EChatbotMode
 
 if TYPE_CHECKING:
     from aws_lambda_powertools import Logger
@@ -43,7 +43,7 @@ class DocumentStore:
     """
 
     def __init__(self, table_name: str, logger: Logger):
-        self._table = DYNAMO_RESOURCE.Table(table_name)
+        self._table = DYNAMO_RESOURCE.Table(table_name)  # type: ignore
         self._logger = logger
 
     def update_field(self, document_id: str, field_name: str, field_value: str) -> None:
@@ -65,7 +65,7 @@ class DocumentStore:
                 Key={"DocumentId": document_id},
                 AttributeUpdates={field_name: {"Value": field_value, "Action": "PUT"}},
             )
-        except botocore.exceptions.ClientError as err:
+        except ClientError as err:
             raise WriteToDynamoError(self._table.table_name) from err
 
     def update_doc_status(self, document_id, status: DocumentProcessingState) -> None:
@@ -83,7 +83,7 @@ class DocumentStore:
         """
         try:
             self.update_field(document_id, "DocumentStatus", status)
-        except botocore.exceptions.ClientError as err:
+        except ClientError as err:
             raise WriteToDynamoError(self._table.table_name) from err
 
     def get_document(self, document_id: str) -> Optional[Dict]:
@@ -100,7 +100,7 @@ class DocumentStore:
         """
         try:
             response = self._table.get_item(Key={"DocumentId": document_id})
-        except botocore.exceptions.ClientError as err:
+        except ClientError as err:
             raise ReadFromDynamoError(self._table.table_name) from err
 
         return response.get("Item")
@@ -120,7 +120,7 @@ class ChatHistoryHandler:
     """
 
     def __init__(self, table_name: str, session_id: str, user_id: str, logger):
-        self._table = DYNAMO_RESOURCE.Table(table_name)
+        self._table = DYNAMO_RESOURCE.Table(table_name)  # type: ignore
         self._session_id = session_id
         self._user_id = user_id
         self._logger = logger
@@ -179,7 +179,7 @@ class ChatHistoryHandler:
         inferenceConfig: Optional[Dict] = None,
         configuration_name: Optional[str] = None,
         inference_config_as_str: Optional[str] = None,
-        configuration_agent_mode: Optional[str] = None,
+        configuration_agent_mode: Optional[EChatbotMode] = None,
     ) -> None:
         """Adds a new message to the chat history.
 
@@ -226,14 +226,15 @@ class ChatHistoryHandler:
                 "UserId": self._user_id,
                 "History": to_add,
                 "StartTime": datetime.now(timezone.utc).isoformat(),
-                "BedrockSessionId": bedrock_session_id,
             }
+            if bedrock_session_id:
+                new_item_attributes["BedrockSessionId"] = bedrock_session_id
             if configuration_name:
                 new_item_attributes["ConfigurationName"] = configuration_name
             if inference_config_as_str:
                 new_item_attributes["ConfigurationValue"] = inference_config_as_str
             if configuration_agent_mode:
-                new_item_attributes["ConfigurationAgentMode"] = configuration_agent_mode
+                new_item_attributes["ExecutionMode"] = configuration_agent_mode.value
             self._table.put_item(Item=new_item_attributes)
             self._logger.info(
                 f"New chat history created for session {self._session_id} - user {self._user_id}"
@@ -248,7 +249,7 @@ class ChatHistoryHandler:
         except ClientError as error:
             if error.response["Error"]["Code"] == "ResourceNotFoundException":
                 self._logger.warning(
-                    "No record found with session id: %s", self.session_id
+                    "No record found with session id: %s", self._session_id
                 )
             else:
                 self._logger.exception(error)

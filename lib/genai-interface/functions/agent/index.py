@@ -35,7 +35,6 @@ from genai_core.bedrock.types import (
     AgentInferenceConfiguration,
     ChatbotMessage,
     Citation,
-    EChatbotMode,
     EGuardrailAction,
     ERole,
     EStreamEvent,
@@ -44,6 +43,7 @@ from genai_core.bedrock.types import (
 )
 from genai_core.data.dynamo import ChatHistoryHandler
 from genai_core.exceptions import InvalidConfiguration, LogosException
+from genai_core.types import EChatbotMode
 from pydantic import ValidationError
 
 if TYPE_CHECKING:
@@ -282,7 +282,7 @@ def handle_run(record: InputModel) -> None:
         caller = BedrockKnowledgeBaseCaller(
             client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config
         )
-    elif record.data.mode is EChatbotMode.AGENT:
+    elif record.data.mode is EChatbotMode.BEDROCK_AGENT:
         logger.info(f"Session {record.data.sessionId} is in agent mode")
         try:
             config = AgentInferenceConfiguration.model_validate_json(
@@ -336,7 +336,7 @@ def handle_run(record: InputModel) -> None:
         bedrock_session_id=caller.session_id,
         configuration_name=record.data.inferenceConfigName,
         inference_config_as_str=record.data.inferenceConfig,
-        configuration_agent_mode=record.data.mode == EChatbotMode.AGENT,
+        configuration_agent_mode=record.data.mode,
     )
     assistant_response = ChatbotMessage.init_from_string(
         messageId=record.data.messageId, message=generated_answer, role=ERole.ASSISTANT

@@ -27,7 +27,7 @@ from genai_core.aws_strands.agents import StrandsAgentCaller, create_agent
 from genai_core.aws_strands.types import EStreamEvent, RunAgentConfiguration
 from genai_core.data.dynamo import ChatHistoryHandler
 from genai_core.exceptions import LogosException
-from genai_core.types import ChatbotMessage, EFramework, ERole, Token
+from genai_core.types import ChatbotMessage, EChatbotMode, EFramework, ERole, Token
 from strands.session.s3_session_manager import S3SessionManager
 
 if TYPE_CHECKING:
@@ -64,6 +64,7 @@ class CallArguments(BaseModel):
     messageId: Optional[str] = None
     text: Optional[str] = None
     inferenceConfig: Optional[str] = None
+    inferenceConfigName: Optional[str] = None
 
 
 class InputModel(BaseModel):
@@ -291,13 +292,14 @@ def save_conversation_exchange(
         messageId=record.data.messageId, message=ai_response, role=ERole.ASSISTANT
     )
     history_handler.add_message_to_chat(
-        message=user_prompt,  # type: ignore - # TODO - reorganize types' locations
+        message=user_prompt,  # type: ignore
         render=True,
-        # configuration_name=record.data.inferenceConfigName,
+        configuration_name=record.data.inferenceConfigName,
         inference_config_as_str=record.data.inferenceConfig,
+        configuration_agent_mode=EChatbotMode.STRANDS_AGENT,
     )
     history_handler.add_message_to_chat(
-        message=assistant_response,  # type: ignore - # TODO - reorganize types' locations
+        message=assistant_response,  # type: ignore
         render=True,
         # TODO add metadata here
         # TODO add rationale here

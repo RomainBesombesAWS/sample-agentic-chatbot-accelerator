@@ -74,7 +74,7 @@ def get_session(user_id: str, id: str):
         "configuration": {
             "id": session.get("ConfigurationName", "???"),
             "value": session.get("ConfigurationValue"),
-            "executionMode": session.get("ExecutionMode", False),
+            "executionMode": session.get("ExecutionMode", "???"),
         },
     }
 

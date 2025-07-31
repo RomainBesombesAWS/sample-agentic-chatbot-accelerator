@@ -31,6 +31,19 @@ class ERole(Enum):
     USER = "user"
 
 
+class EChatbotMode(Enum):
+    """Defines the possible operating modes for a chatbot.
+
+    Attributes:
+        KB: Knowledge base mode where the chatbot uses a knowledge base to answer queries
+        AGENT: Agent mode where the chatbot acts as an interactive agent with additional capabilities
+    """
+
+    KB = "knowledgebase"
+    BEDROCK_AGENT = "bedrockAgent"
+    STRANDS_AGENT = "strandsAgent"
+
+
 # ----------------------------------------------------------------------
 class InferenceConfig(BaseModel):
     """Configuration for model inference parameters.
