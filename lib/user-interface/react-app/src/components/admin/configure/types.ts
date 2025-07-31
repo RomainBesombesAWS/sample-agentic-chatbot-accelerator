@@ -3,15 +3,20 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
-
 export interface BaseConfig {
     id: string;
     value: string;
     visible: boolean;
 }
 
+export enum ExecutionMode {
+    BEDROCK_KB = "BEDROCK_KB",
+    BEDROCK_AGENT = "BEDROCK_AGENT",
+    STRANDS_AGENT = "STRANDS_AGENT",
+}
+
 export interface InferenceConfig extends BaseConfig {
-    agentMode?: boolean;
+    executionMode: ExecutionMode;
 }
 
 export interface KbConfig extends BaseConfig {}

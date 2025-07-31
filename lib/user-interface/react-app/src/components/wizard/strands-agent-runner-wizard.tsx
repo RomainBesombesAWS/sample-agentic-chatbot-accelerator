@@ -322,7 +322,7 @@ export default function StrandsAgentRunnerWizard({
                                 }}
                                 type="number"
                                 inputMode="decimal"
-                                step="0.05"
+                                step={0.05}
                             />
                         </FormField>
                         <FormField label="Max Tokens" description="Value between 100 and 4000">
@@ -338,7 +338,7 @@ export default function StrandsAgentRunnerWizard({
                                     }
                                 }}
                                 type="number"
-                                step="100"
+                                step={100}
                             />
                         </FormField>
                         <FormField label="Top P" description="Value between 0 and 1">
@@ -355,7 +355,7 @@ export default function StrandsAgentRunnerWizard({
                                 }}
                                 type="number"
                                 inputMode="decimal"
-                                step="0.001"
+                                step={0.001}
                             />
                         </FormField>
                     </SpaceBetween>

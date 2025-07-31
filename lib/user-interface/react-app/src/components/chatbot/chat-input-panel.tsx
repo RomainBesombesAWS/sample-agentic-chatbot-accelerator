@@ -36,6 +36,7 @@ import {
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
+import { ExecutionMode } from "../admin/configure/types";
 import PredefinedQuestions from "./predefined-questions";
 import SpeechToText from "./speech-to-text";
 
@@ -110,9 +111,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         IngestionJobStatus.Checking,
     );
 
-    console.debug("Configuration:");
-    console.debug(props.configuration);
-
     const messageHistoryRef = useRef<ChatBotHistoryItem[]>([]);
 
     const client = generateClient();
@@ -180,24 +178,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         sub.then(() => {
             setReadyState(ReadyState.OPEN);
             console.log(`Subscribed to session ${props.session.id}`);
-
-            const request: ChatBotHeartbeatRequest = {
-                action: ChatBotAction.Heartbeat,
-                data: {
-                    sessionId: props.session.id,
-                },
-            };
-            const result = client.graphql({
-                query: sendQuery,
-                variables: {
-                    data: JSON.stringify(request),
-                },
-            });
-            Promise.all([result])
-                .then((x) => console.log("Query successful", x))
-                .catch((err) => {
-                    console.log(Utils.getErrorMessage(err));
-                });
         }).catch((err) => {
             console.log(err);
             setReadyState(ReadyState.CLOSED);
@@ -210,6 +190,32 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             }).catch((err) => console.log(err));
         };
     }, [props.session.id]);
+
+    // Send heartbeat only when configuration is selected or changes
+    useEffect(() => {
+        if (!props.configuration || readyState !== ReadyState.OPEN) return;
+
+        const request: ChatBotHeartbeatRequest = {
+            action: ChatBotAction.Heartbeat,
+            framework:
+                props.configuration.mode === ChatbotMode.StrandsAgent
+                    ? Framework.STRANDS
+                    : Framework.BEDROCK_MANAGED,
+            data: {
+                sessionId: props.session.id,
+            },
+        };
+
+        client
+            .graphql({
+                query: sendQuery,
+                variables: {
+                    data: JSON.stringify(request),
+                },
+            })
+            .then((x) => console.log("Heartbeat sent", x))
+            .catch((err) => console.log(Utils.getErrorMessage(err)));
+    }, [props.configuration, readyState]);
 
     /* handles window scroll events */
     useEffect(() => {
@@ -271,13 +277,14 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
         const message_id = generateMessageId(messageHistoryRef.current.length);
 
+        console.info("Mode = ", props.configuration?.mode);
+
         const request: ChatBotRunRequest = {
             action: ChatBotAction.Run,
             framework:
-                props.configuration?.mode === "knowledgebase" ||
-                props.configuration?.mode === "agent"
-                    ? Framework.BEDROCK_MANAGED
-                    : Framework.STRANDS,
+                props.configuration?.mode === ChatbotMode.StrandsAgent
+                    ? Framework.STRANDS
+                    : Framework.BEDROCK_MANAGED,
             data: {
                 text: value,
                 sessionId: props.session.id,
@@ -287,6 +294,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 mode: props.configuration?.mode,
             },
         };
+
         console.log(request);
         setState((state) => ({
             ...state,
@@ -342,50 +350,39 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             const configurations = await fetchConfigurations();
             console.log(configurations);
 
-            const standardKBConfigs = configurations.filter(
-                (config) => !config.isCustom && !config.agentMode,
+            const kbConfigs = configurations.filter(
+                (config) => config.executionMode === ExecutionMode.BEDROCK_KB,
             );
-            const standardAgentConfigs = configurations.filter(
-                (config) => !config.isCustom && config.agentMode,
+            const bedrockAgentConfigs = configurations.filter(
+                (config) => config.executionMode === ExecutionMode.BEDROCK_AGENT,
             );
-            const customKBConfigs = configurations.filter(
-                (config) => config.isCustom && !config.agentMode,
-            );
-            const customAgentConfigs = configurations.filter(
-                (config) => config.isCustom && config.agentMode,
+            const strandsAgentConfig = configurations.filter(
+                (config) => config.executionMode === ExecutionMode.STRANDS_AGENT,
             );
 
             setOptions([
                 {
-                    label: "Shared KB Configurations",
-                    options: standardKBConfigs.map((config) => ({
+                    label: "Bedrock Knowledge Base Configurations",
+                    options: kbConfigs.map((config) => ({
                         label: config.id,
                         value: config.value,
                         mode: ChatbotMode.KnowledgeBase,
                     })),
                 },
                 {
-                    label: "Shared Agent Configurations",
-                    options: standardAgentConfigs.map((config) => ({
+                    label: "Bedrock Agent Configurations",
+                    options: bedrockAgentConfigs.map((config) => ({
                         label: config.id,
                         value: config.value,
-                        mode: ChatbotMode.Agent,
+                        mode: ChatbotMode.BedrockAgent,
                     })),
                 },
                 {
-                    label: "Private KB Configurations",
-                    options: customKBConfigs.map((config) => ({
+                    label: "Strands Agent Configurations",
+                    options: strandsAgentConfig.map((config) => ({
                         label: config.id,
                         value: config.value,
-                        mode: ChatbotMode.KnowledgeBase,
-                    })),
-                },
-                {
-                    label: "Private Agent Configurations",
-                    options: customAgentConfigs.map((config) => ({
-                        label: config.id,
-                        value: config.value,
-                        mode: ChatbotMode.Agent,
+                        mode: ChatbotMode.StrandsAgent,
                     })),
                 },
             ]);
@@ -416,10 +413,15 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 let knowledgeBaseIds: string[] = [];
                 if (selectedConfiguration.mode === ChatbotMode.KnowledgeBase) {
                     knowledgeBaseIds.push(configValues.knowledgeBaseId);
-                } else if (selectedConfiguration.mode === ChatbotMode.Agent) {
+                } else if (selectedConfiguration.mode === ChatbotMode.BedrockAgent) {
                     configValues.knowledgeBaseConfigurations.map((kbConfig: any) =>
                         knowledgeBaseIds.push(kbConfig.knowledgeBaseId),
                     );
+                } else if (selectedConfiguration.mode === ChatbotMode.StrandsAgent) {
+                    // STRANDS agents may not need KB sync checking, set ready immediately
+                    // TODO check if there is agent has KB
+                    setIngestionStatus(IngestionJobStatus.Ready);
+                    return;
                 } else {
                     throw new Error("Unexpected value: " + selectedConfiguration.mode);
                 }

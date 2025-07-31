@@ -13,7 +13,6 @@ import {
     Header,
     Modal,
     Pagination,
-    RadioGroup,
     Select,
     SpaceBetween,
     Table,
@@ -38,6 +37,9 @@ import { InferenceConfig } from "../admin/configure/types";
 
 import { useTranslation } from "react-i18next";
 import styles from "../../styles/chat.module.scss";
+
+import { ExecutionMode } from "../admin/configure/types";
+import BedrockAgentConfigurationWizard from "../wizard/bedrock-agent-wizard";
 import StrandsAgentRunnerWizard from "../wizard/strands-agent-runner-wizard";
 
 export interface ConfigurationsProps {
@@ -60,13 +62,15 @@ export default function Configurations(props: ConfigurationsProps) {
         visible: false,
         id: "",
         value: "",
-        agentMode: false,
+        executionMode: ExecutionMode.BEDROCK_KB,
     };
     const [configDialog, setConfigDialog] = useState<InferenceConfig>(resetConfigDialogValue);
 
     // Inference configuration Wizard
     const [showWizard, setShowWizard] = useState(false);
     const [showAgentWizard, setShowAgentWizard] = useState(false);
+    const [showStrandsWizard, setShowStrandsWizard] = useState(false);
+
     const [showNewConfigModal, setShowNewConfigModal] = useState(false);
     const [newConfigType, setNewConfigType] = useState<string>("");
 
@@ -91,8 +95,7 @@ export default function Configurations(props: ConfigurationsProps) {
                 const typeMatches = !selectedType || item.isCustom === (selectedType === "custom");
 
                 // Check mode filter
-                const modeMatches =
-                    !selectedMode || item.agentMode === (selectedMode === "agent-true");
+                const modeMatches = !selectedMode || item.executionMode === selectedMode;
 
                 // Item must match all active filters
                 return typeMatches && modeMatches;
@@ -244,8 +247,8 @@ export default function Configurations(props: ConfigurationsProps) {
                                     setShowWizard(true);
                                 } else if (newConfigType === "bedrock-agent") {
                                     setShowAgentWizard(true);
-                                } else {
-                                    console.error("Invalid mode");
+                                } else if (newConfigType === "strands-agent") {
+                                    setShowStrandsWizard(true); // You'll need to add this state
                                 }
                                 setShowNewConfigModal(false);
                                 setNewConfigType("");
@@ -257,24 +260,36 @@ export default function Configurations(props: ConfigurationsProps) {
                 </Box>
             }
         >
-            <RadioGroup
-                value={newConfigType}
-                onChange={({ detail }) => setNewConfigType(detail.value)}
-                items={[
-                    {
-                        label: "Bedrock Knowledge Base",
-                        value: "bedrock-kb",
-                        description:
-                            "Create a configuration to chat with documents in a Knowledge Base.",
-                    },
-                    {
-                        label: "Bedrock Agent (legacy)",
-                        value: "bedrock-agent",
-                        description:
-                            "Create a configuration to chat with an Amazon Bedrock Agent with access to your Knowledge Bases.",
-                    },
-                ]}
-            />
+            <SpaceBetween direction="vertical" size="s">
+                <div
+                    onClick={() => setNewConfigType("bedrock-kb")}
+                    className={`${styles.selectableCard} ${newConfigType === "bedrock-kb" ? styles.selected : ""}`}
+                >
+                    <Box variant="h3">Bedrock Knowledge Base</Box>
+                    <Box variant="p" color="text-body-secondary">
+                        Create a configuration to chat with documents in a Knowledge Base.
+                    </Box>
+                </div>
+                <div
+                    onClick={() => setNewConfigType("bedrock-agent")}
+                    className={`${styles.selectableCard} ${newConfigType === "bedrock-agent" ? styles.selected : ""}`}
+                >
+                    <Box variant="h3">Bedrock Agent (Legacy)</Box>
+                    <Box variant="p" color="text-body-secondary">
+                        Create a configuration to chat with an Amazon Bedrock Agent with access to
+                        your Knowledge Bases.
+                    </Box>
+                </div>
+                <div
+                    onClick={() => setNewConfigType("strands-agent")}
+                    className={`${styles.selectableCard} ${newConfigType === "strands-agent" ? styles.selected : ""}`}
+                >
+                    <Box variant="h3">Strands Agent</Box>
+                    <Box variant="p" color="text-body-secondary">
+                        Create a configuration to chat with a Strands Agent.
+                    </Box>
+                </div>
+            </SpaceBetween>
         </Modal>
     );
 
@@ -425,11 +440,9 @@ export default function Configurations(props: ConfigurationsProps) {
                                                     visible: true,
                                                     id: selectedItem.id || "",
                                                     value: formattedValue,
-                                                    // Convert null to undefined and ensure boolean type
-                                                    agentMode:
-                                                        selectedItem.agentMode === null
-                                                            ? undefined
-                                                            : !!selectedItem.agentMode,
+                                                    executionMode: selectedItem.executionMode
+                                                        ? (selectedItem.executionMode as ExecutionMode)
+                                                        : ExecutionMode.BEDROCK_KB,
                                                 }),
                                             );
                                         } catch (error) {
@@ -508,9 +521,11 @@ export default function Configurations(props: ConfigurationsProps) {
                                     selectedMode
                                         ? {
                                               label:
-                                                  selectedMode === "agent-true"
+                                                  selectedMode === "bedrock-agent"
                                                       ? "Bedrock Agent"
-                                                      : "Bedrock Knowledge Base",
+                                                      : selectedMode === "strands-agent"
+                                                        ? "Strands Agent"
+                                                        : "Bedrock Knowledge Base",
                                               value: selectedMode,
                                           }
                                         : null
@@ -520,8 +535,9 @@ export default function Configurations(props: ConfigurationsProps) {
                                 }
                                 options={[
                                     { label: "All", value: "" },
-                                    { label: "Bedrock Agent", value: "agent-true" },
-                                    { label: "Bedrock Knowledge Base", value: "agent-false" },
+                                    { label: "Bedrock Agent", value: "BEDROCK_AGENT" },
+                                    { label: "Bedrock Knowledge Base", value: "BEDROCK_KB" },
+                                    { label: "Strands Agent", value: "STRANDS_AGENT" },
                                 ]}
                                 selectedAriaLabel="Selected"
                                 expandToViewport={true}
@@ -548,9 +564,17 @@ export default function Configurations(props: ConfigurationsProps) {
                         {
                             id: "mode",
                             header: "Mode",
-                            sortingField: "agentMode",
-                            cell: (e: Configuration) =>
-                                e.agentMode ? "Bedrock Agent" : "Bedrock Knowledge Base",
+                            sortingField: "executionMode",
+                            cell: (e: Configuration) => {
+                                switch (e.executionMode) {
+                                    case ExecutionMode.BEDROCK_AGENT:
+                                        return "Bedrock Agent";
+                                    case ExecutionMode.STRANDS_AGENT:
+                                        return "Strands Agent";
+                                    default:
+                                        return "Bedrock Knowledge Base";
+                                }
+                            },
                             isRowHeader: true,
                         },
                         {
@@ -597,7 +621,9 @@ export default function Configurations(props: ConfigurationsProps) {
                                                         null,
                                                         4,
                                                     ),
-                                                    agentMode: e.agentMode || false,
+                                                    executionMode:
+                                                        (e.executionMode as ExecutionMode) ||
+                                                        ExecutionMode.BEDROCK_KB,
                                                 }));
                                                 break;
                                             case "copy":
@@ -640,7 +666,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                 variables: {
                                     configName: config.name,
                                     configValue: JSON.stringify({ ...config, name: undefined }),
-                                    isAgenticMode: false,
+                                    executionMode: ExecutionMode.BEDROCK_KB.valueOf(),
                                 },
                             });
                             setShowWizard(false);
@@ -653,15 +679,15 @@ export default function Configurations(props: ConfigurationsProps) {
                 />
             )}
             {showAgentWizard && (
-                <StrandsAgentRunnerWizard // TODO - for test only! Revert this line
+                <BedrockAgentConfigurationWizard
                     onSubmit={async (config) => {
                         try {
                             await apiClient.graphql({
                                 query: createConfigurationMut,
                                 variables: {
-                                    configName: config.agentName, // TODO - for test only! Revert this line
+                                    configName: config.name,
                                     configValue: JSON.stringify({ ...config, name: undefined }),
-                                    isAgenticMode: true,
+                                    executionMode: ExecutionMode.BEDROCK_AGENT.valueOf(),
                                 },
                             });
                             setShowAgentWizard(false);
@@ -671,6 +697,27 @@ export default function Configurations(props: ConfigurationsProps) {
                         }
                     }}
                     onCancel={() => setShowAgentWizard(false)}
+                />
+            )}
+            {showStrandsWizard && (
+                <StrandsAgentRunnerWizard
+                    onSubmit={async (config) => {
+                        try {
+                            await apiClient.graphql({
+                                query: createConfigurationMut,
+                                variables: {
+                                    configName: config.name,
+                                    configValue: JSON.stringify(config.value),
+                                    executionMode: ExecutionMode.STRANDS_AGENT.valueOf(),
+                                },
+                            });
+                            setShowStrandsWizard(false);
+                            await listConfigurations();
+                        } catch (error) {
+                            console.error("Error creating configuration:", error);
+                        }
+                    }}
+                    onCancel={() => setShowStrandsWizard(false)}
                 />
             )}
         </>

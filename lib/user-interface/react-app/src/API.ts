@@ -66,7 +66,7 @@ export type Configuration = {
   id: string,
   isCustom?: boolean | null,
   value: string,
-  agentMode?: boolean | null,
+  executionMode?: string | null,
 };
 
 export type KnowledgeBase = {
@@ -177,7 +177,7 @@ export type DeleteConfigurationMutation = {
 export type CreateConfigurationMutationVariables = {
   configName: string,
   configValue: string,
-  isAgenticMode?: boolean | null,
+  executionMode: string,
 };
 
 export type CreateConfigurationMutation = {
@@ -347,7 +347,7 @@ export type ListSessionsQuery = {
       id: string,
       isCustom?: boolean | null,
       value: string,
-      agentMode?: boolean | null,
+      executionMode?: string | null,
     } | null,
   } >,
 };
@@ -375,7 +375,7 @@ export type GetSessionQuery = {
       id: string,
       isCustom?: boolean | null,
       value: string,
-      agentMode?: boolean | null,
+      executionMode?: string | null,
     } | null,
   } | null,
 };
@@ -399,7 +399,7 @@ export type ListConfigurationsQuery = {
     id: string,
     isCustom?: boolean | null,
     value: string,
-    agentMode?: boolean | null,
+    executionMode?: string | null,
   } >,
 };
 

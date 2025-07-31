@@ -13,7 +13,8 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.graphql_appsync.router import Router
 from botocore.exceptions import ClientError
 from genai_core.api_helper.auth import fetch_user_id
-from genai_core.api_helper.types import StatusResponse
+from genai_core.api_helper.types import ExecutionMode, StatusResponse
+from genai_core.aws_strands.types import RunAgentConfiguration
 from genai_core.bedrock.types import (
     AgentInferenceConfiguration,
     KnowledgeBaseInferenceConfiguration,
@@ -95,7 +96,9 @@ def list_configurations(user_id: str):
             "id": cfg.get("ConfigName"),
             "isCustom": cfg.get("IsCustom"),
             "value": cfg.get("Value"),  # the content of the configuration
-            "agentMode": cfg.get("AgentMode", False),
+            "executionMode": cfg.get(
+                "ExecutionMode", ExecutionMode.BEDROCK_KB.value
+            ),  # TODO check if it really makes sense to default to BEDROCK_KB
         }
         for cfg in configurations
     ]
@@ -141,7 +144,7 @@ def delete_configuration(user_id: str, configName: str) -> Mapping:
 @tracer.capture_method
 @fetch_user_id(router)
 def create_configuration(
-    user_id: str, configName: str, configValue: str, isAgenticMode: bool
+    user_id: str, configName: str, configValue: str, executionMode: str
 ) -> Mapping:
     """Creates a new configuration for a given user.
 
@@ -177,19 +180,31 @@ def create_configuration(
         "id": configName,
         "status": StatusResponse.UNKNOWN_ERROR.value,
     }
+    try:
+        parsed_execution_mode = ExecutionMode(executionMode)
+    except ValueError:
+        logger.error(f"Failed to parse execution mode: {executionMode}")
+        return response
 
     try:
         loaded_cfg = json.loads(configValue)
-        if isAgenticMode:
+        if parsed_execution_mode == ExecutionMode.BEDROCK_AGENT:
             AgentInferenceConfiguration(**loaded_cfg)
             logger.info(
                 "The agent configuration is valid because it was successfully parsed"
             )
-        else:
+        elif parsed_execution_mode == ExecutionMode.BEDROCK_KB:
             KnowledgeBaseInferenceConfiguration(**loaded_cfg)
             logger.info(
                 "The knowledge base configuration is valid because it was successfully parsed"
             )
+        elif parsed_execution_mode == ExecutionMode.STRANDS_AGENT:
+            RunAgentConfiguration(**loaded_cfg)
+            logger.info("The strands agent configuration is valid")
+        else:
+            logger.error(f"The execution mode [{parsed_execution_mode}] is not valid")
+            response["status"] = StatusResponse.INVALID_CONFIG.value
+            return response
     except (json.JSONDecodeError, pydantic.ValidationError):
         logger.error("Invalid configuration")
         response["status"] = StatusResponse.INVALID_CONFIG.value
@@ -214,7 +229,7 @@ def create_configuration(
                 "UserId": user_id,
                 "Value": configValue,
                 "IsCustom": True,
-                "AgentMode": isAgenticMode,
+                "ExecutionMode": executionMode,
             },
         )
         logger.info(f"Created new config {configName} for user {user_id}")

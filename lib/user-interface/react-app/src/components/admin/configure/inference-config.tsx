@@ -5,28 +5,47 @@
 // ----------------------------------------------------------------------
 import { generateClient } from "aws-amplify/api";
 
-import { InferenceConfig } from "./types";
-import { Toggle } from "@cloudscape-design/components";
+import { Select } from "@cloudscape-design/components";
 import { createConfiguration as createConfigurationMut } from "../../../graphql/mutations";
+import { InferenceConfig } from "./types";
 
 import { ConfigurationCommonManager } from "./common";
+import { ExecutionMode } from "./types";
 
 export function InferenceConfigurationManager(props: {
     configDialog: InferenceConfig;
     setConfigDialog: React.Dispatch<React.SetStateAction<InferenceConfig>>;
 }) {
+    const getExecutionModeLabel = (mode: ExecutionMode | undefined) => {
+        switch (mode) {
+            case ExecutionMode.BEDROCK_KB:
+                return "Knowledge Base";
+            case ExecutionMode.BEDROCK_AGENT:
+                return "Bedrock Agent";
+            case ExecutionMode.STRANDS_AGENT:
+                return "Strands Agent";
+            default:
+                return "Invalid";
+        }
+    };
     const additionalControls = (
-        <Toggle
+        <Select
+            selectedOption={{
+                label: getExecutionModeLabel(props.configDialog.executionMode),
+                value: props.configDialog.executionMode || ExecutionMode.BEDROCK_KB,
+            }}
             onChange={({ detail }) =>
                 props.setConfigDialog((prev) => ({
                     ...prev,
-                    agentMode: detail.checked,
+                    executionMode: detail.selectedOption.value as ExecutionMode,
                 }))
             }
-            checked={props.configDialog.agentMode ?? false}
-        >
-            Agentic mode
-        </Toggle>
+            options={[
+                { label: "Knowledge Base", value: ExecutionMode.BEDROCK_KB },
+                { label: "Bedrock Agent", value: ExecutionMode.BEDROCK_AGENT },
+                { label: "Strands Agent", value: ExecutionMode.STRANDS_AGENT },
+            ]}
+        />
     );
 
     const handleSave = async (config: InferenceConfig) => {
@@ -36,7 +55,7 @@ export function InferenceConfigurationManager(props: {
             variables: {
                 configName: config.id,
                 configValue: config.value,
-                isAgenticMode: config.agentMode,
+                executionMode: config.executionMode.valueOf(),
             },
         });
 

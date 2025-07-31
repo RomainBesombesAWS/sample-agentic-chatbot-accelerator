@@ -254,3 +254,21 @@
     flex-grow: 2;
     inline-size: auto;
 }
+
+.selectableCard {
+    cursor: pointer;
+    border: 1px solid awsui.$color-border-divider-default;
+    background-color: awsui.$color-background-container-content;
+    border-radius: awsui.$border-radius-container;
+    padding: awsui.$space-scaled-m;
+    transition: all 0.2s ease;
+
+    &:hover {
+        border-color: awsui.$color-border-control-default;
+    }
+
+    &.selected {
+        border: 2px solid awsui.$color-border-item-selected;
+        background-color: awsui.$color-background-item-selected;
+    }
+}

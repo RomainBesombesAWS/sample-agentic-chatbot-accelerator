@@ -63,12 +63,12 @@ export const deleteConfiguration = /* GraphQL */ `mutation DeleteConfiguration($
 export const createConfiguration = /* GraphQL */ `mutation CreateConfiguration(
   $configName: String!
   $configValue: String!
-  $isAgenticMode: Boolean
+  $executionMode: String!
 ) {
   createConfiguration(
     configName: $configName
     configValue: $configValue
-    isAgenticMode: $isAgenticMode
+    executionMode: $executionMode
   ) {
     id
     status

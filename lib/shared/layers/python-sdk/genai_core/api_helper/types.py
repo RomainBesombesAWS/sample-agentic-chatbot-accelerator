@@ -153,3 +153,9 @@ class KnowledgeBaseProps(BaseModel):
     model: EmbeddingModel
     dataSources: Sequence[DataSource]
     description: Optional[str] = None
+
+
+class ExecutionMode(Enum):
+    BEDROCK_KB = "BEDROCK_KB"
+    BEDROCK_AGENT = "BEDROCK_AGENT"
+    STRANDS_AGENT = "STRANDS_AGENT"

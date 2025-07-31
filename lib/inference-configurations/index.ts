@@ -88,7 +88,7 @@ export class InferenceConfiguration extends Construct {
                 UserId: "shared",
                 ConfigName: `kb:${kb_key}`,
                 IsCustom: false,
-                AgentMode: false,
+                ExecutionMode: "BEDROCK_KB",
                 Value: JSON.stringify(updatedConfig),
             });
 
@@ -108,7 +108,7 @@ export class InferenceConfiguration extends Construct {
                     UserId: "shared",
                     ConfigName: `kb:${kb_key}-guardrail:${guardrail_key}`,
                     IsCustom: false,
-                    AgentMode: false,
+                    ExecutionMode: "BEDROCK_KB",
                     Value: JSON.stringify(configWithGuardrail),
                 });
             }
@@ -139,7 +139,7 @@ export class InferenceConfiguration extends Construct {
                 UserId: "shared",
                 ConfigName: `agent:${agent_key}`,
                 IsCustom: false,
-                AgentMode: true,
+                ExecutionMode: "BEDROCK_AGENT",
                 Value: JSON.stringify(updatedConfig),
             });
         }

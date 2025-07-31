@@ -25,7 +25,7 @@ export const listSessions = /* GraphQL */ `query ListSessions {
       id
       isCustom
       value
-      agentMode
+      executionMode
       __typename
     }
     __typename
@@ -52,7 +52,7 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
       id
       isCustom
       value
-      agentMode
+      executionMode
       __typename
     }
     __typename
@@ -82,7 +82,7 @@ export const listConfigurations = /* GraphQL */ `query ListConfigurations {
     id
     isCustom
     value
-    agentMode
+    executionMode
     __typename
   }
 }

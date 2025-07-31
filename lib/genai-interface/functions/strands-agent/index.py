@@ -61,7 +61,7 @@ SESSION_MANAGER_BUCKET = os.environ["SESSION_MANAGER_BUCKET"]
 
 class CallArguments(BaseModel):
     sessionId: str
-    messageId: str
+    messageId: Optional[str] = None
     text: Optional[str] = None
     inferenceConfig: Optional[str] = None
 
@@ -271,6 +271,11 @@ mutation Mutation($data: String!, $sessionId: String!, $userId: String!) {
 def save_conversation_exchange(
     ai_response: str, record: InputModel, rationale: str
 ) -> None:
+    if record.data.messageId is None:
+        raise AssertionError(
+            "Method called from inside handle_run --> messageId cannot be None"
+        )
+
     history_handler = ChatHistoryHandler(
         table_name=SESSION_TABLE,
         session_id=record.data.sessionId,

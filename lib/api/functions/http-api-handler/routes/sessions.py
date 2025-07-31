@@ -47,7 +47,7 @@ def get_session(user_id: str, id: str):
         return None
 
     history = []
-    for item in session.get("History"):
+    for item in session.get("History", []):
         if item.get("render", False) is False:
             continue
         data = item.get("data", {})
@@ -74,7 +74,7 @@ def get_session(user_id: str, id: str):
         "configuration": {
             "id": session.get("ConfigurationName", "???"),
             "value": session.get("ConfigurationValue"),
-            "agentMode": session.get("ConfigurationAgentMode", False),
+            "executionMode": session.get("ExecutionMode", False),
         },
     }
 

@@ -4,25 +4,26 @@ This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
-import { generateClient } from "aws-amplify/api";
-import { useContext, useState, useEffect } from "react";
-import { v4 as uuidv4 } from "uuid";
 import { Alert, SpaceBetween, StatusIndicator } from "@cloudscape-design/components";
+import { generateClient } from "aws-amplify/api";
+import { useContext, useEffect, useState } from "react";
+import { v4 as uuidv4 } from "uuid";
 
+import { useTranslation } from "react-i18next";
 import { AppContext } from "../../common/app-context";
 import { CHATBOT_NAME } from "../../common/constants";
-import {
-    InferenceConfiguration,
-    ChatBotHistoryItem,
-    ChatBotMessageType,
-    Feedback,
-    ChatbotMode,
-} from "./types";
+import { getSession } from "../../graphql/queries";
+import styles from "../../styles/chat.module.scss";
+import { ExecutionMode } from "../admin/configure/types";
 import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
-import styles from "../../styles/chat.module.scss";
-import { getSession } from "../../graphql/queries";
-import { useTranslation } from "react-i18next";
+import {
+    ChatBotHistoryItem,
+    ChatBotMessageType,
+    ChatbotMode,
+    Feedback,
+    InferenceConfiguration,
+} from "./types";
 
 /**
  * Chat Component
@@ -84,7 +85,7 @@ export default function Chat(props: { sessionId?: string }) {
                                     ? (JSON.parse(x!.feedback) as Feedback)
                                     : undefined,
                                 complete: true,
-                            }))
+                            })),
                     );
                     console.log("Configuration", result.data.getSession.configuration);
 
@@ -95,10 +96,14 @@ export default function Chat(props: { sessionId?: string }) {
                         value: result.data.getSession.configuration
                             ? result.data.getSession.configuration.value
                             : "",
-                        mode: result.data.getSession.configuration
-                            ? result.data.getSession.configuration.agentMode
-                                ? ChatbotMode.Agent
-                                : ChatbotMode.KnowledgeBase
+                        mode: result.data.getSession.configuration?.executionMode
+                            ? result.data.getSession.configuration.executionMode ===
+                              ExecutionMode.BEDROCK_AGENT
+                                ? ChatbotMode.BedrockAgent
+                                : result.data.getSession.configuration.executionMode ===
+                                    ExecutionMode.STRANDS_AGENT
+                                  ? ChatbotMode.StrandsAgent
+                                  : ChatbotMode.KnowledgeBase
                             : ChatbotMode.KnowledgeBase,
                     });
                     window.scrollTo({
