@@ -25,6 +25,7 @@ interface GenAIConstructProps {
     readonly shared: Shared;
     readonly config: SystemConfig;
     readonly sessionsTable: dynamodb.Table;
+    readonly agentTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly messagesTopic: sns.Topic;
     readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
@@ -170,6 +171,7 @@ export class GenAIInterface extends Construct {
             envs: {
                 ...props.shared.defaultEnvironmentVariables,
                 SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
+                AGENTS_TABLE_NAME: props.agentTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 MESSAGE_TOPIC_ARN: props.messagesTopic.topicArn,
                 ACCOUNT_ID: cdk.Stack.of(this).account,
@@ -190,6 +192,7 @@ export class GenAIInterface extends Construct {
             invokeStrandsAgent.addToRolePolicy(statement);
         });
         props.sessionsTable.grantReadWriteData(invokeStrandsAgent);
+        props.agentTable.grantReadWriteData(invokeStrandsAgent);
         props.messagesTopic.grantPublish(invokeStrandsAgent);
         props.api.grantMutation(invokeStrandsAgent);
         strandsSessionBucket.grantReadWrite(invokeStrandsAgent);

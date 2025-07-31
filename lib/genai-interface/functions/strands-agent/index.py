@@ -19,7 +19,7 @@ from aws_lambda_powertools.utilities.batch import (
     EventType,
     process_partial_response,
 )
-from aws_lambda_powertools.utilities.parser import BaseModel, event_parser, parse
+from aws_lambda_powertools.utilities.parser import BaseModel, parse
 from genai_core.api_helper.appsync import AppSyncClient
 from genai_core.api_helper.message_handler import send_to_client
 from genai_core.api_helper.types import ChatbotAction
@@ -116,7 +116,10 @@ def handle_run(record: InputModel) -> None:
     )
 
     agent = create_agent(
-        cfg=run_agent_cfg, session_manager=session_manager, logger=logger
+        user_id=record.userId,
+        cfg=run_agent_cfg,
+        session_manager=session_manager,
+        logger=logger,
     )
     agent_caller = StrandsAgentCaller(logger=logger, agent=agent)
 

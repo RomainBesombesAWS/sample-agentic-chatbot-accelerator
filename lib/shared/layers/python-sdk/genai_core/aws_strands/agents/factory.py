@@ -5,22 +5,37 @@
 # ------------------------------------------------------------------------ #
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
+import boto3
 from strands import Agent
 from strands.models import BedrockModel
 
+from ...api_helper.agents import get_strands_configuration_impl
 from ...bedrock.types import RetrievalConfiguration
 from ..tools.factory import create_retrieval_tool
-from ..types import AgentConfiguration, AgentTool, RunAgentConfiguration
+from ..types import RunAgentConfiguration
 
 if TYPE_CHECKING:
     from aws_lambda_powertools import Logger
     from strands.session.s3_session_manager import S3SessionManager
 
+# ------------------------- Environment Variables -------------------- #
+AGENT_TABLE_NAME = os.environ["AGENTS_TABLE_NAME"]
+# -------------------------------------------------------------------- #
+
+# --------------------------- AWS CLIENTS ---------------------------- #
+dynamodb = boto3.resource("dynamodb")
+TABLE = dynamodb.Table(AGENT_TABLE_NAME)  # type: ignore
+# -------------------------------------------------------------------- #
+
 
 def create_agent(
-    cfg: RunAgentConfiguration, session_manager: S3SessionManager, logger: Logger
+    user_id: str,
+    cfg: RunAgentConfiguration,
+    session_manager: S3SessionManager,
+    logger: Logger,
 ) -> Agent:
     logger.info(f"Orchestrator agent name: {cfg.agentName}")
     logger.info(f"Orchestrator agent version: {cfg.agentVersion}")
@@ -29,26 +44,32 @@ def create_agent(
     )
     logger.info(f"Conversation manager: {cfg.conversationManager.value}")
 
-    # TODO read from Agent table the agent parameters
-    stub_agent_configuration = AgentConfiguration(
-        instructions="You are a helpful agent that answer to user on AWS related questions.\n"
-        + "AWS resources are available in a knowledge base to which you have access through a tool.\n"
-        + "Answer only if you find relevant information in the knowledge base, and clarify to user your role if they are asking about something else.\n"
-        + "Wrap the final answer inside <final></final> XML tags",
-        tools=[AgentTool(name="retrieve_from_kb_FWGDYZS2F4", invokesSubAgent=False)],
-        toolParameters={
-            "retrieve_from_kb_FWGDYZS2F4": {
-                "kb_id": "FWGDYZS2F4",
-                "retrieval_cfg": {"vectorSearchConfiguration": {"numberOfResults": 5}},
-            }
-        },
+    # agent_configuration = AgentConfiguration(
+    #     instructions="You are a helpful agent that answer to user on AWS related questions.\n"
+    #     + "AWS resources are available in a knowledge base to which you have access through a tool.\n"
+    #     + "Answer only if you find relevant information in the knowledge base, and clarify to user your role if they are asking about something else.\n"
+    #     + "Wrap the final answer inside <final></final> XML tags",
+    #     tools=[AgentTool(name="retrieve_from_kb_FWGDYZS2F4", invokesSubAgent=False)],
+    #     toolParameters={
+    #         "retrieve_from_kb_FWGDYZS2F4": {
+    #             "kb_id": "FWGDYZS2F4",
+    #             "retrieval_cfg": {"vectorSearchConfiguration": {"numberOfResults": 5}},
+    #         }
+    #     },
+    # )
+    agent_configuration = get_strands_configuration_impl(
+        TABLE,
+        user_id=user_id,
+        agent_name=cfg.agentName,
+        agent_version=cfg.agentVersion,
+        logger=logger,
     )
 
     # TODO - move the following FOR to a dedicated function in the tool factory
     agent_tools = []
-    for tool_name in (elem.name for elem in stub_agent_configuration.tools):
+    for tool_name in (elem.name for elem in agent_configuration.tools):
         if tool_name.startswith("retrieve_from_kb"):
-            params = stub_agent_configuration.toolParameters[tool_name]
+            params = agent_configuration.toolParameters[tool_name]
 
             kb_id = params["kb_id"]
             retrieval_cfg = RetrievalConfiguration.model_validate(
@@ -73,7 +94,7 @@ def create_agent(
 
     agent = Agent(
         model=bedrock_model,
-        system_prompt=stub_agent_configuration.instructions,
+        system_prompt=agent_configuration.instructions,
         session_manager=session_manager,
         tools=agent_tools,
         callback_handler=None,

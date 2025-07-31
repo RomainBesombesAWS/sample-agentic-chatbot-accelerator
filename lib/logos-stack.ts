@@ -160,6 +160,7 @@ export class LogosStack extends cdk.Stack {
             shared: shared,
             config: props.config,
             sessionsTable: api.sessionsTable,
+            agentTable: api.agentsTable,
             byUserIdIndex: api.byUserIndex,
             messagesTopic: api.messagesTopic,
             knowledgeBases: Object.entries(knowledgeBases ?? {}).map(

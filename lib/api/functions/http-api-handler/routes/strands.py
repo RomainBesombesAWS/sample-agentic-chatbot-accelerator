@@ -12,14 +12,10 @@ import pydantic
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.graphql_appsync.router import Router
 from botocore.exceptions import ClientError
+from genai_core.api_helper.agents import get_strands_configuration_impl
 from genai_core.api_helper.auth import fetch_user_id
 from genai_core.api_helper.types import StatusResponse
-from genai_core.aws_strands.types import AgentConfiguration, AgentTool
-from genai_core.bedrock.types import (
-    AgentInferenceConfiguration,
-    KnowledgeBaseInferenceConfiguration,
-)
-from genai_core.exceptions import LogosException
+from genai_core.aws_strands.types import AgentConfiguration
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -27,13 +23,13 @@ router = Router()
 logger = Logger(service="graphQL-strandsCfgRoute")
 # -------------------------------------------------------------------- #
 
-# ------------------------- Environment Variables ------------------------ #
-CONFIGURATION_TABLE_NAME = os.environ["AGENTS_TABLE_NAME"]
+# ------------------------- Environment Variables -------------------- #
+AGENT_TABLE_NAME = os.environ["AGENTS_TABLE_NAME"]
 # -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #
 dynamodb = boto3.resource("dynamodb")
-TABLE = dynamodb.Table(CONFIGURATION_TABLE_NAME)  # type: ignore
+TABLE = dynamodb.Table(AGENT_TABLE_NAME)  # type: ignore
 # -------------------------------------------------------------------- #
 
 
@@ -118,34 +114,10 @@ def list_agent_versions(user_id: str, agentName: str) -> Sequence[int]:
 @tracer.capture_method
 @fetch_user_id(router)
 def get_strands_agent_config(user_id: str, agentName: str, agentVersion: int) -> str:
-    try:
-        # Get the configuration from the table based on agentName and agentVersion
-        response = TABLE.get_item(
-            Key={"AgentName": agentName, "AgentVersion": agentVersion}
-        )
-
-        # If no agentName and agentVersion combo --> raise error
-        if "Item" not in response:
-            raise LogosException("Agent configuration not found")
-
-        item = response["Item"]
-
-        # If agentName and agentVersion is there but isPrivate and userId do not match --> raise error
-        if item.get("IsPrivate", True) and item.get("CreatedBy") != user_id:
-            raise LogosException("Unauthorized access to private agent configuration")
-
-        # Return a JSON dump of the configuration
-        config = AgentConfiguration(
-            instructions=item["Instructions"],
-            tools=[AgentTool(**tool) for tool in item["Tools"]],
-            toolParameters=item["ToolsParams"],
-        )
-
-        return config.model_dump_json()
-
-    except Exception as e:
-        logger.error(f"Error retrieving agent config: {e}")
-        raise e
+    cfg = get_strands_configuration_impl(
+        TABLE, user_id, agentName, agentVersion, logger
+    )
+    return cfg.model_dump_json()
 
 
 # --- Mutations --- #
