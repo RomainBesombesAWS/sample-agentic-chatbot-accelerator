@@ -38,7 +38,7 @@ import { InferenceConfig } from "../admin/configure/types";
 
 import { useTranslation } from "react-i18next";
 import styles from "../../styles/chat.module.scss";
-import AgentConfigurationWizard from "../wizard/agent-wizard";
+import StrandsAgentRunnerWizard from "../wizard/strands-agent-runner-wizard";
 
 export interface ConfigurationsProps {
     readonly toolsOpen: boolean;
@@ -240,9 +240,9 @@ export default function Configurations(props: ConfigurationsProps) {
                             variant="primary"
                             disabled={!newConfigType}
                             onClick={() => {
-                                if (newConfigType === "kb") {
+                                if (newConfigType === "bedrock-kb") {
                                     setShowWizard(true);
-                                } else if (newConfigType === "agent") {
+                                } else if (newConfigType === "bedrock-agent") {
                                     setShowAgentWizard(true);
                                 } else {
                                     console.error("Invalid mode");
@@ -262,14 +262,14 @@ export default function Configurations(props: ConfigurationsProps) {
                 onChange={({ detail }) => setNewConfigType(detail.value)}
                 items={[
                     {
-                        label: "Knowledge Base",
-                        value: "kb",
+                        label: "Bedrock Knowledge Base",
+                        value: "bedrock-kb",
                         description:
                             "Create a configuration to chat with documents in a Knowledge Base.",
                     },
                     {
-                        label: "Agent",
-                        value: "agent",
+                        label: "Bedrock Agent (legacy)",
+                        value: "bedrock-agent",
                         description:
                             "Create a configuration to chat with an Amazon Bedrock Agent with access to your Knowledge Bases.",
                     },
@@ -302,7 +302,7 @@ export default function Configurations(props: ConfigurationsProps) {
                     ? `Do you want to delete ${selectedItems.length} configurations?`
                     : selectedItems.length === 1
                       ? `Do you want to delete the ${
-                            selectedItems[0].isCustom ? "Custom" : "Shared"
+                            selectedItems[0].isCustom ? "Private" : "Public"
                         } configuration ${selectedItems[0].id}?`
                       : "Delete the selected config?"}
             </Modal>
@@ -387,7 +387,11 @@ export default function Configurations(props: ConfigurationsProps) {
                                     iconAlt="Refresh list"
                                     iconName="refresh"
                                     variant="inline-link"
-                                    onClick={() => listConfigurations()}
+                                    onClick={async () => {
+                                        setIsLoading(true);
+                                        await listConfigurations();
+                                        setIsLoading(false);
+                                    }}
                                 >
                                     {t("CHATBOT.CONFIGURATION.REFRESH_BUTTON")}
                                 </Button>
@@ -455,7 +459,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                         selectedItems.length == 0 ||
                                         selectedItems.some((item) => !item.isCustom)
                                     }
-                                    disabledReason="Shared configurations cannot be deleted."
+                                    disabledReason="Public configurations cannot be deleted."
                                     iconAlt="Delete"
                                     iconName="remove"
                                     variant="inline-link"
@@ -479,7 +483,7 @@ export default function Configurations(props: ConfigurationsProps) {
                                     selectedType
                                         ? {
                                               label:
-                                                  selectedType === "custom" ? "Custom" : "Shared",
+                                                  selectedType === "custom" ? "Private" : "Public",
                                               value: selectedType,
                                           }
                                         : null
@@ -489,8 +493,8 @@ export default function Configurations(props: ConfigurationsProps) {
                                 }
                                 options={[
                                     { label: "All", value: "" },
-                                    { label: "Custom", value: "custom" },
-                                    { label: "Shared", value: "default" },
+                                    { label: "Private", value: "custom" },
+                                    { label: "Public", value: "default" },
                                 ]}
                                 selectedAriaLabel="Selected"
                                 expandToViewport={true}
@@ -505,8 +509,8 @@ export default function Configurations(props: ConfigurationsProps) {
                                         ? {
                                               label:
                                                   selectedMode === "agent-true"
-                                                      ? "Agent"
-                                                      : "Knowledge base",
+                                                      ? "Bedrock Agent"
+                                                      : "Bedrock Knowledge Base",
                                               value: selectedMode,
                                           }
                                         : null
@@ -516,8 +520,8 @@ export default function Configurations(props: ConfigurationsProps) {
                                 }
                                 options={[
                                     { label: "All", value: "" },
-                                    { label: "Agent", value: "agent-true" },
-                                    { label: "Knowledge base", value: "agent-false" },
+                                    { label: "Bedrock Agent", value: "agent-true" },
+                                    { label: "Bedrock Knowledge Base", value: "agent-false" },
                                 ]}
                                 selectedAriaLabel="Selected"
                                 expandToViewport={true}
@@ -538,14 +542,15 @@ export default function Configurations(props: ConfigurationsProps) {
                             id: "type",
                             header: "Type",
                             sortingField: "isCustom",
-                            cell: (e: Configuration) => (e.isCustom ? "Custom" : "Shared"),
+                            cell: (e: Configuration) => (e.isCustom ? "Private" : "Public"),
                             isRowHeader: true,
                         },
                         {
                             id: "mode",
                             header: "Mode",
                             sortingField: "agentMode",
-                            cell: (e: Configuration) => (e.agentMode ? "Agent" : "Knowledge base"),
+                            cell: (e: Configuration) =>
+                                e.agentMode ? "Bedrock Agent" : "Bedrock Knowledge Base",
                             isRowHeader: true,
                         },
                         {
@@ -648,13 +653,13 @@ export default function Configurations(props: ConfigurationsProps) {
                 />
             )}
             {showAgentWizard && (
-                <AgentConfigurationWizard
+                <StrandsAgentRunnerWizard // TODO - for test only! Revert this line
                     onSubmit={async (config) => {
                         try {
                             await apiClient.graphql({
                                 query: createConfigurationMut,
                                 variables: {
-                                    configName: config.name,
+                                    configName: config.agentName, // TODO - for test only! Revert this line
                                     configValue: JSON.stringify({ ...config, name: undefined }),
                                     isAgenticMode: true,
                                 },

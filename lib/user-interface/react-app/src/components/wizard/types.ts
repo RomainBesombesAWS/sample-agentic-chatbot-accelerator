@@ -27,7 +27,7 @@ export interface KnowledgeBaseConfigurationData {
     name: string;
 }
 
-export interface AgentConfigurationData {
+export interface BedrockAgentConfigurationData {
     agentId: string;
     agentAliasId: string;
     knowledgeBaseConfigurations: Array<{
@@ -76,4 +76,24 @@ export interface KnowledgeBaseCreationData {
             };
         };
     }>;
+}
+
+export interface RunStrandsAgentConfiguration {
+    name: string;
+    value: {
+        agentName: string;
+        agentVersion: number;
+        modelInferenceConfigurations: Record<
+            string,
+            {
+                modelId: string;
+                parameters: {
+                    temperature: number;
+                    maxTokens: number;
+                    topP: number;
+                };
+            }
+        >;
+        conversationManager: "null" | "sliding_window" | "summarizing";
+    };
 }

@@ -290,7 +290,7 @@ export default function KnowledgeBaseConfigurationWizard({
                                 max={1}
                                 step={0.05}
                                 tickMarks
-                                hideFillLine={false}
+                                hideFillLine={true}
                             />
                             <Box variant="small" color="text-body-secondary">
                                 Current value:{" "}

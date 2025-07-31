@@ -27,21 +27,21 @@ import {
 
 import { generateClient } from "aws-amplify/api";
 import { useEffect, useState } from "react";
-import { AgentConfigurationData } from "./types";
+import { BedrockAgentConfigurationData } from "./types";
 
 interface AgentConfigurationWizardProps {
-    onSubmit: (config: AgentConfigurationData) => void;
+    onSubmit: (config: BedrockAgentConfigurationData) => void;
     onCancel: () => void;
-    initialData?: Partial<AgentConfigurationData>;
+    initialData?: Partial<BedrockAgentConfigurationData>;
 }
 
-export default function AgentConfigurationWizard({
+export default function BedrockAgentConfigurationWizard({
     onSubmit,
     onCancel,
     initialData,
 }: AgentConfigurationWizardProps) {
     const [activeStepIndex, setActiveStepIndex] = useState(0);
-    const [config, setConfig] = useState<AgentConfigurationData>({
+    const [config, setConfig] = useState<BedrockAgentConfigurationData>({
         agentId: initialData?.agentId || "",
         agentAliasId: initialData?.agentAliasId || "",
         knowledgeBaseConfigurations: initialData?.knowledgeBaseConfigurations || [
