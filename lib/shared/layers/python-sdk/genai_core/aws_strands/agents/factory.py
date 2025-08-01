@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict
 
 import boto3
 from strands import Agent
@@ -15,10 +15,12 @@ from strands.agent.conversation_manager import (
     SlidingWindowConversationManager,
     SummarizingConversationManager,
 )
+from strands.experimental.hooks import AfterToolInvocationEvent
 from strands.models import BedrockModel
 
 from ...api_helper.agents import get_strands_configuration_impl
-from ...bedrock.types import RetrievalConfiguration
+from ...bedrock.callers import FormatCitations
+from ...bedrock.types import Citation, RetrievalConfiguration, RetrievedReference
 from ..tools.factory import create_retrieval_tool
 from ..tools.registry import AVAILABLE_TOOLS
 from ..types import EConversationManagerType, RunAgentConfiguration
@@ -53,6 +55,7 @@ def create_agent(
     cfg: RunAgentConfiguration,
     session_manager: S3SessionManager,
     logger: Logger,
+    metadata: Dict,
 ) -> Agent:
     """
     Creates and configures an Agent instance with the specified parameters.
@@ -103,7 +106,6 @@ def create_agent(
             agent_tools.append(tool)
 
             logger.info(f"Connected knowledge base {kb_id} to the agent")
-
         if tool_name in AVAILABLE_TOOLS:
             agent_tools.append(AVAILABLE_TOOLS[tool_name]["function"])
             logger.info(f"Added tool {tool_name} to the agent")
@@ -135,6 +137,32 @@ def create_agent(
         ),
         # trace_attributes=trace_attributes,
     )
+
+    # adding callback here
+    def my_callback(event: AfterToolInvocationEvent) -> None:
+        if event.selected_tool and event.selected_tool.tool_name.startswith(
+            "retrieve_from_kb"
+        ):
+            logger.debug(f"Event result: {event.result}")
+            sources = event.result.get("content", [{}])[0].get("json", {}).get("retrievalResults", [])  # type: ignore
+            if not sources:
+                logger.warning("No sources found")
+                return
+            logger.debug(f"First source: {sources[0]}")
+            citations = Citation(
+                retrievedReferences=[
+                    RetrievedReference.model_validate(s) for s in sources
+                ]
+            )
+            formatter = FormatCitations([citations])
+            refs = formatter.get_references()
+            logger.debug(f"References: {refs}")
+            if "references" in metadata:
+                metadata["references"].append(refs)
+            else:
+                metadata["references"] = refs
+
+    agent.hooks.add_callback(AfterToolInvocationEvent, my_callback)
 
     return agent
 

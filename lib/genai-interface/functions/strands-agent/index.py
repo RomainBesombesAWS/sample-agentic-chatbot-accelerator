@@ -105,7 +105,6 @@ def handle_run(record: InputModel) -> None:
         logger.error(err_msg)
         raise LogosException(err_msg)
 
-    # TODO create session manager bucket
     session_manager = S3SessionManager(
         session_id=record.data.sessionId,
         bucket=SESSION_MANAGER_BUCKET,
@@ -116,15 +115,16 @@ def handle_run(record: InputModel) -> None:
         record.data.inferenceConfig
     )
 
+    metadata = dict()
     agent = create_agent(
         user_id=record.userId,
         cfg=run_agent_cfg,
         session_manager=session_manager,
         logger=logger,
+        metadata=metadata,
     )
     agent_caller = StrandsAgentCaller(logger=logger, agent=agent)
 
-    # TODO call _handle_stream
     appsync_client = AppSyncClient(endpoint=GRAPHQL_ENDPOINT, logger=logger)
     generated_answer, rationale = asyncio.run(
         handle_stream(
@@ -138,10 +138,14 @@ def handle_run(record: InputModel) -> None:
 
     logger.info(f"Agent thinking process: [{rationale}]")
     logger.info(f"Final answer: [{generated_answer}]")
+    logger.info(f"Answer metadata: {metadata}")
 
     # Save to DynamoDB for conversation rendering in the UI
     save_conversation_exchange(
-        ai_response=generated_answer, record=record, rationale=rationale
+        ai_response=generated_answer,
+        record=record,
+        rationale=rationale,
+        references=metadata.get("references"),
     )
 
     response_data = {
@@ -151,6 +155,8 @@ def handle_run(record: InputModel) -> None:
         "type": "text",
         # TODO add metadata
     }
+    if metadata.get("references"):
+        response_data["references"] = json.dumps(metadata["references"])
     send_to_client(
         {
             "action": ChatbotAction.FINAL_RESPONSE.value,
@@ -253,7 +259,7 @@ mutation Mutation($data: String!, $sessionId: String!, $userId: String!) {
                     "data": json.dumps(data_to_send),
                 },
             )
-            logger.info(
+            logger.debug(
                 f"Sent token of type [{strand_token.flag}] with value [{new_token.value}] at position [{new_token.position}]"
             )
             if strand_token.flag == EStreamEvent.FINAL_RESPONSE_TOKEN:
@@ -270,7 +276,10 @@ mutation Mutation($data: String!, $sessionId: String!, $userId: String!) {
 
 @tracer.capture_method
 def save_conversation_exchange(
-    ai_response: str, record: InputModel, rationale: str
+    ai_response: str,
+    record: InputModel,
+    rationale: str,
+    references: Optional[List],
 ) -> None:
     if record.data.messageId is None:
         raise AssertionError(
@@ -301,7 +310,8 @@ def save_conversation_exchange(
     history_handler.add_message_to_chat(
         message=assistant_response,  # type: ignore
         render=True,
-        # TODO add metadata here
+        references=references,
+        # TODO refactor to metadata here
         # TODO add rationale here
     )
 
@@ -348,7 +358,7 @@ def record_handler(record: SQSRecord) -> None:
                         int(round(datetime.now(timezone.utc).timestamp()))
                     ),
                     "type": "text",
-                    "framework": EFramework.STRANDS,
+                    "framework": EFramework.STRANDS.value,
                     "data": {
                         "content": "Assertion error: unknown action.",
                         "sessionId": detail.data.sessionId,
@@ -368,7 +378,7 @@ def record_handler(record: SQSRecord) -> None:
                 "userId": detail.userId,
                 "timestamp": str(int(round(datetime.now(timezone.utc).timestamp()))),
                 "type": "text",
-                "framework": EFramework.STRANDS,
+                "framework": EFramework.STRANDS.value,
                 "data": {
                     # We do not send to the client the content of the error as it might contain infrastructure info
                     "content": err_msg,
@@ -385,7 +395,7 @@ def record_handler(record: SQSRecord) -> None:
                 "userId": detail.userId,
                 "timestamp": str(int(round(datetime.now(timezone.utc).timestamp()))),
                 "type": "text",
-                "framework": EFramework.STRANDS,
+                "framework": EFramework.STRANDS.value,
                 "data": {
                     # We do not send to the client the content of the error as it might contain infrastructure info
                     "content": "An unexpected error has occurred. Please submit an issue to the project maintainers with the Lambda function logs for assistance.",

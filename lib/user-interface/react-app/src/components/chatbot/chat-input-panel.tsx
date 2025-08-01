@@ -110,6 +110,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     const [ingestionStatus, setIngestionStatus] = useState<IngestionJobStatus>(
         IngestionJobStatus.Checking,
     );
+    const [configLoading, setConfigLoading] = useState(true);
 
     const messageHistoryRef = useRef<ChatBotHistoryItem[]>([]);
 
@@ -347,6 +348,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
     useEffect(() => {
         const loadOptions = async () => {
+            setConfigLoading(true);
             const configurations = await fetchConfigurations();
             console.log(configurations);
 
@@ -386,6 +388,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                     })),
                 },
             ]);
+            setConfigLoading(false);
         };
         loadOptions();
     }, []);
@@ -527,6 +530,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                         )
                                     }
                                     options={options}
+                                    statusType={configLoading ? "loading" : "finished"}
                                     loadingText="Loading configurations..."
                                     data-testid="configuration-select"
                                 />
