@@ -25,6 +25,7 @@ import { generateClient } from "aws-amplify/api";
 import { StrandsAgent } from "../../API";
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
+import { createStrandsAgentConfig as createStrandsAgentConfigMut } from "../../graphql/mutations";
 import {
     getStrandsAgentConfig as getStrandsAgentConfigQuery,
     listStrandAgentVersion as listStrandAgentVersionQuery,
@@ -53,6 +54,9 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
     const [agentConfig, setAgentConfig] = useState<string>("");
     const [isLoadingConfig, setIsLoadingConfig] = useState(false);
     const [showCreateWizard, setShowCreateWizard] = useState(false);
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [initialConfigForNewVersion, setInitialConfigForNewVersion] =
+        useState<AwsStrandsAgentConfiguration | null>(null);
 
     // functions
     const apiClient = generateClient();
@@ -129,12 +133,54 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
 
     const handleCreateAgent = async (config: AwsStrandsAgentConfiguration) => {
         try {
-            // TODO: Add your agent creation API call here
-            console.log("Creating agent with config:", config);
+            const { agentName, ...configValues } = config;
+            await apiClient.graphql({
+                query: createStrandsAgentConfigMut,
+                variables: {
+                    agentName: config.agentName,
+                    configValue: JSON.stringify(configValues),
+                },
+            });
+
             setShowCreateWizard(false);
+            setInitialConfigForNewVersion(null);
             await fetchAgents(); // Refresh the list
         } catch (error) {
             console.error("Failed to create agent:", error);
+            // You might want to show an error notification here
+        }
+    };
+
+    const handleDeleteAgent = () => {
+        setShowDeleteModal(true);
+    };
+
+    const handleCreateNewVersion = async () => {
+        if (selectedItems.length === 1) {
+            const agent = selectedItems[0];
+
+            try {
+                setIsLoadingConfig(true);
+                // Directly use the latest version
+                const result = await apiClient.graphql({
+                    query: getStrandsAgentConfigQuery,
+                    variables: {
+                        agentName: agent.agentName,
+                        agentVersion: agent.latestVersion,
+                    },
+                });
+
+                const parsedConfig = JSON.parse(result.data.getStrandsAgentConfig);
+                setInitialConfigForNewVersion({
+                    ...parsedConfig,
+                    agentName: agent.agentName,
+                });
+                setShowCreateWizard(true);
+            } catch (error) {
+                console.log(Utils.getErrorMessage(error));
+            } finally {
+                setIsLoadingConfig(false);
+            }
         }
     };
 
@@ -225,6 +271,22 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
         </Modal>
     );
 
+    // Todo - handle delete of the whole agent or specific version
+    const deleteModal = (
+        <Modal
+            visible={showDeleteModal}
+            onDismiss={() => setShowDeleteModal(false)}
+            header="Delete Disabled"
+            footer={
+                <Box float="right">
+                    <Button onClick={() => setShowDeleteModal(false)}>OK</Button>
+                </Box>
+            }
+        >
+            Delete is currently disabled.
+        </Modal>
+    );
+
     return (
         <>
             <Container header="Agent Manager">
@@ -281,6 +343,15 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
                                     </Button>
                                     <Button
                                         disabled={selectedItems.length !== 1}
+                                        iconName="copy"
+                                        variant="inline-link"
+                                        onClick={handleCreateNewVersion}
+                                    >
+                                        Create new agent version
+                                    </Button>
+
+                                    <Button
+                                        disabled={selectedItems.length !== 1}
                                         iconName="view-full"
                                         variant="inline-link"
                                         onClick={handleViewAgent}
@@ -291,6 +362,7 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
                                         disabled={selectedItems.length === 0}
                                         iconName="remove"
                                         variant="inline-link"
+                                        onClick={handleDeleteAgent}
                                     >
                                         Delete
                                     </Button>
@@ -339,10 +411,15 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
                 />
             </Container>
             {viewAgentModal}
+            {deleteModal}
             {showCreateWizard && (
                 <StrandsAgentCreatorWizard
                     onSubmit={handleCreateAgent}
-                    onCancel={() => setShowCreateWizard(false)}
+                    onCancel={() => {
+                        setShowCreateWizard(false);
+                        setInitialConfigForNewVersion(null);
+                    }}
+                    initialData={initialConfigForNewVersion || undefined}
                 />
             )}
         </>

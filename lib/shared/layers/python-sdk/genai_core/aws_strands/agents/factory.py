@@ -10,19 +10,36 @@ from typing import TYPE_CHECKING
 
 import boto3
 from strands import Agent
+from strands.agent.conversation_manager import (
+    NullConversationManager,
+    SlidingWindowConversationManager,
+    SummarizingConversationManager,
+)
 from strands.models import BedrockModel
 
 from ...api_helper.agents import get_strands_configuration_impl
 from ...bedrock.types import RetrievalConfiguration
 from ..tools.factory import create_retrieval_tool
-from ..types import RunAgentConfiguration
+from ..tools.registry import AVAILABLE_TOOLS
+from ..types import EConversationManagerType, RunAgentConfiguration
 
 if TYPE_CHECKING:
     from aws_lambda_powertools import Logger
+    from strands.agent.conversation_manager import ConversationManager
     from strands.session.s3_session_manager import S3SessionManager
 
 # ------------------------- Environment Variables -------------------- #
 AGENT_TABLE_NAME = os.environ["AGENTS_TABLE_NAME"]
+MODELS_THAT_SUPPORT_CACHING = (
+    "us.amazon.nova-micro-v1:0",
+    "us.amazon.nova-lite-v1:0",
+    "us.amazon.nova-pro-v1:0",
+    "us.anthropic.claude-sonnet-4-20250514-v1:0",
+    "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
+    "us.anthropic.claude-3-5-sonnet-20241022-v2:0",
+    "us.anthropic.anthropic.claude-3-5-haiku-20241022-v1:0",
+)
+
 # -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #
@@ -37,6 +54,25 @@ def create_agent(
     session_manager: S3SessionManager,
     logger: Logger,
 ) -> Agent:
+    """
+    Creates and configures an Agent instance with the specified parameters.
+
+    The function performs the following steps:
+    1. Logs agent configuration details
+    2. Retrieves agent configuration from DynamoDB
+    3. Sets up agent tools including knowledge base retrieval
+    4. Configures the Bedrock model with specified parameters
+    5. Creates and returns the Agent instance with all components
+
+    Args:
+        user_id (str): The unique identifier for the user
+        cfg (RunAgentConfiguration): Configuration object containing agent settings
+        session_manager (S3SessionManager): Manager for handling agent session state
+        logger (Logger): Logger instance for recording agent operations
+
+    Returns:
+        Agent: Configured Agent instance with specified model, tools and conversation manager
+    """
     logger.info(f"Orchestrator agent name: {cfg.agentName}")
     logger.info(f"Orchestrator agent version: {cfg.agentVersion}")
     logger.info(
@@ -44,19 +80,6 @@ def create_agent(
     )
     logger.info(f"Conversation manager: {cfg.conversationManager.value}")
 
-    # agent_configuration = AgentConfiguration(
-    #     instructions="You are a helpful agent that answer to user on AWS related questions.\n"
-    #     + "AWS resources are available in a knowledge base to which you have access through a tool.\n"
-    #     + "Answer only if you find relevant information in the knowledge base, and clarify to user your role if they are asking about something else.\n"
-    #     + "Wrap the final answer inside <final></final> XML tags",
-    #     tools=[AgentTool(name="retrieve_from_kb_FWGDYZS2F4", invokesSubAgent=False)],
-    #     toolParameters={
-    #         "retrieve_from_kb_FWGDYZS2F4": {
-    #             "kb_id": "FWGDYZS2F4",
-    #             "retrieval_cfg": {"vectorSearchConfiguration": {"numberOfResults": 5}},
-    #         }
-    #     },
-    # )
     agent_configuration = get_strands_configuration_impl(
         TABLE,
         user_id=user_id,
@@ -79,12 +102,21 @@ def create_agent(
 
             agent_tools.append(tool)
 
-        # TODO create other tools here
+            logger.info(f"Connected knowledge base {kb_id} to the agent")
+
+        if tool_name in AVAILABLE_TOOLS:
+            agent_tools.append(AVAILABLE_TOOLS[tool_name]["function"])
+            logger.info(f"Added tool {tool_name} to the agent")
+            # TODO define a "smart way" to dynamically initialize based on whether tool has parameters or not. Current implementation assumes that it is not the case.
 
     orchestrator_model_cfg = cfg.modelInferenceConfigurations["default"]
     model_args = {
         "model_id": orchestrator_model_cfg.modelId,
-        # "cache_prompt": "default" if orchestrator_model_id in MODEL_THAT_SUPPORT_CACHING else None,
+        "cache_prompt": (
+            "default"
+            if orchestrator_model_cfg.modelId in MODELS_THAT_SUPPORT_CACHING
+            else None
+        ),
         "max_tokens": orchestrator_model_cfg.parameters.maxTokens,
         "temperature": orchestrator_model_cfg.parameters.temperature,
         "top_p": orchestrator_model_cfg.parameters.topP,
@@ -98,9 +130,41 @@ def create_agent(
         session_manager=session_manager,
         tools=agent_tools,
         callback_handler=None,
+        conversation_manager=_create_conversation_manager(
+            cfg.conversationManager, logger
+        ),
         # trace_attributes=trace_attributes,
-        # conversation_manager=None
-        # ! we don't need messages because of session_manager - to be checked
     )
 
     return agent
+
+
+def _create_conversation_manager(
+    manager: EConversationManagerType, logger
+) -> ConversationManager:
+    """
+    Creates and returns a conversation manager instance based on the specified type.
+
+
+    Args:
+        manager (EConversationManagerType): The type of conversation manager to create
+        logger: Logger instance for logging warnings
+
+    Returns:
+        ConversationManager: An instance of the specified conversation manager type.
+        Defaults to SlidingWindowConversationManager if an unexpected type is provided.
+    """
+    # TODO - set conversation manager parameters
+    if manager == EConversationManagerType.SLIDING_WINDOW:
+        out = SlidingWindowConversationManager()
+    elif manager == EConversationManagerType.SUMMARIZING:
+        out = SummarizingConversationManager()
+    elif manager == EConversationManagerType.NULL:
+        out = NullConversationManager()
+    else:
+        logger.warning(
+            f"Unexpected conversation manager {manager}. Defaulting to SLIDING_WINDOW"
+        )
+        out = SlidingWindowConversationManager()
+
+    return out

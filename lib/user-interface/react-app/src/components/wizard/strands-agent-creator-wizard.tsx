@@ -41,6 +41,7 @@ export default function StrandsAgentCreatorWizard({
     const [activeStepIndex, setActiveStepIndex] = useState(0);
     const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
     const [config, setConfig] = useState<AwsStrandsAgentConfiguration>({
+        agentName: initialData?.agentName || "",
         instructions: initialData?.instructions || "",
         tools: initialData?.tools || [],
         toolParameters: initialData?.toolParameters || {},
@@ -85,7 +86,7 @@ export default function StrandsAgentCreatorWizard({
             tools: [...prev.tools, newTool],
             toolParameters: {
                 ...prev.toolParameters,
-                // [toolName]: {},
+                [toolName]: {},
             },
         }));
     };
@@ -164,6 +165,22 @@ export default function StrandsAgentCreatorWizard({
             content: (
                 <Container header={<Header variant="h2">Agent Instructions</Header>}>
                     <SpaceBetween direction="vertical" size="l">
+                        <FormField
+                            label="Agent Name"
+                            description="Enter a unique name for your agent"
+                            errorText={
+                                config.agentName.trim() === "" ? "Agent name is required" : ""
+                            }
+                        >
+                            <Input
+                                value={config.agentName}
+                                onChange={({ detail }) =>
+                                    setConfig((prev) => ({ ...prev, agentName: detail.value }))
+                                }
+                                placeholder="Enter agent name..."
+                                invalid={config.agentName.trim() === ""}
+                            />
+                        </FormField>
                         <FormField
                             label="Instructions"
                             description="Provide detailed instructions for your agent"

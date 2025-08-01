@@ -104,6 +104,7 @@ export interface AgentTool {
 }
 
 export interface AwsStrandsAgentConfiguration {
+    agentName: string;
     instructions: string;
     tools: AgentTool[];
     toolParameters: {
