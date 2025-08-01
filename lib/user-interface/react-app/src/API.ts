@@ -116,6 +116,13 @@ export type StrandsAgent = {
   latestVersion: number,
 };
 
+export type Tool = {
+  __typename: "Tool",
+  name: string,
+  description: string,
+  invokesSubAgent: boolean,
+};
+
 export type SendQueryMutationVariables = {
   data?: string | null,
 };
@@ -579,6 +586,18 @@ export type GetStrandsAgentConfigQueryVariables = {
 
 export type GetStrandsAgentConfigQuery = {
   getStrandsAgentConfig: string,
+};
+
+export type ListAvailableToolsQueryVariables = {
+};
+
+export type ListAvailableToolsQuery = {
+  listAvailableTools?:  Array< {
+    __typename: "Tool",
+    name: string,
+    description: string,
+    invokesSubAgent: boolean,
+  } > | null,
 };
 
 export type ReceiveMessagesSubscriptionVariables = {

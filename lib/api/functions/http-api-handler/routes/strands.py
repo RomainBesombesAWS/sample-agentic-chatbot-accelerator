@@ -15,6 +15,7 @@ from botocore.exceptions import ClientError
 from genai_core.api_helper.agents import get_strands_configuration_impl
 from genai_core.api_helper.auth import fetch_user_id
 from genai_core.api_helper.types import StatusResponse
+from genai_core.aws_strands.tools.registry import get_available_tools
 from genai_core.aws_strands.types import AgentConfiguration
 
 # ------------------------- Lambda Powertools ------------------------ #
@@ -118,6 +119,16 @@ def get_strands_agent_config(user_id: str, agentName: str, agentVersion: int) ->
         TABLE, user_id, agentName, agentVersion, logger
     )
     return cfg.model_dump_json()
+
+
+@router.resolver(field_name="listAvailableTools")
+@tracer.capture_method
+@fetch_user_id(router)
+def list_tools(user_id: str) -> Sequence[Mapping]:
+    logger.info(f"User ID {user_id} is querying available tools")
+    temp = get_available_tools()
+    logger.info(temp)
+    return temp
 
 
 # --- Mutations --- #

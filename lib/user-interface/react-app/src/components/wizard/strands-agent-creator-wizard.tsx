@@ -8,7 +8,6 @@ import {
     Alert,
     Box,
     Button,
-    Checkbox,
     Container,
     FormField,
     Header,
@@ -21,8 +20,11 @@ import {
 } from "@cloudscape-design/components";
 import { generateClient } from "aws-amplify/api";
 import { useEffect, useState } from "react";
-import { KnowledgeBase } from "../../API";
-import { listKnowledgeBases as listKnowledgeBasesQuery } from "../../graphql/queries";
+import { KnowledgeBase, Tool } from "../../API";
+import {
+    listAvailableTools as listAvailableToolsQuery,
+    listKnowledgeBases as listKnowledgeBasesQuery,
+} from "../../graphql/queries";
 import { AgentTool, AwsStrandsAgentConfiguration } from "./types";
 
 interface StrandsAgentCreatorWizardProps {
@@ -43,34 +45,47 @@ export default function StrandsAgentCreatorWizard({
         tools: initialData?.tools || [],
         toolParameters: initialData?.toolParameters || {},
     });
+    const [availableTools, setAvailableTools] = useState<Tool[]>([]);
 
     const apiClient = generateClient();
 
     useEffect(() => {
-        const fetchKnowledgeBases = async () => {
+        const fetchData = async () => {
             try {
-                const result = await apiClient.graphql({ query: listKnowledgeBasesQuery });
-                setKnowledgeBases(result.data!.listKnowledgeBases);
+                const [kbResult, toolsResult] = await Promise.all([
+                    apiClient.graphql({ query: listKnowledgeBasesQuery }),
+                    apiClient.graphql({ query: listAvailableToolsQuery }),
+                ]);
+
+                setKnowledgeBases(kbResult.data!.listKnowledgeBases);
+
+                if (toolsResult.data?.listAvailableTools) {
+                    setAvailableTools(toolsResult.data.listAvailableTools);
+                }
             } catch (error) {
-                console.error("Failed to fetch knowledge bases:", error);
+                console.error("Failed to fetch data:", error);
             }
         };
-        fetchKnowledgeBases();
+        fetchData();
     }, []);
 
-    const addTool = (toolName: string, invokeSubAgent: boolean = false) => {
+    const addTool = (toolName: string | undefined) => {
+        if (!toolName) return;
         if (toolName === "retrieve_from_kb") {
-            // Don't add retrieve_from_kb directly - it will be added when KB is selected
             return;
         }
 
-        const newTool: AgentTool = { name: toolName, invokeSubAgent };
+        const selectedTool = availableTools.find((t) => t.name === toolName);
+        const newTool: AgentTool = {
+            name: toolName,
+            invokeSubAgent: selectedTool?.invokesSubAgent || false,
+        };
         setConfig((prev) => ({
             ...prev,
             tools: [...prev.tools, newTool],
             toolParameters: {
                 ...prev.toolParameters,
-                [toolName]: {},
+                // [toolName]: {},
             },
         }));
     };
@@ -88,11 +103,11 @@ export default function StrandsAgentCreatorWizard({
         });
     };
 
-    const addKnowledgeBase = (kbId: string) => {
+    const addKnowledgeBase = (kbId: string | undefined) => {
+        if (!kbId) return;
         const toolName = `retrieve_from_kb_${kbId}`;
         const newTool: AgentTool = { name: toolName, invokeSubAgent: false };
 
-        // TODO add all the retrieval configuration parameters
         setConfig((prev) => ({
             ...prev,
             tools: [...prev.tools, newTool],
@@ -129,18 +144,18 @@ export default function StrandsAgentCreatorWizard({
         });
     };
 
-    // TODO replace with
-    const availableTools = [
-        { label: "Code Interpreter", value: "code_interpreter" },
-        { label: "Web Search", value: "web_search" },
-        { label: "Custom Tool", value: "custom_tool" },
-    ];
-
     const availableKnowledgeBases = knowledgeBases
         .filter((kb) => !config.tools.some((tool) => tool.name === `retrieve_from_kb_${kb.id}`))
         .map((kb: KnowledgeBase) => ({
             label: kb.description ? kb.description : kb.name,
             value: kb.id,
+        }));
+
+    const availableToolsOptions = availableTools
+        .filter((tool) => !config.tools.some((t) => t.name === tool.name))
+        .map((tool) => ({
+            label: `[${tool.name}] ${tool.description}`,
+            value: tool.name,
         }));
 
     const steps = [
@@ -175,73 +190,93 @@ export default function StrandsAgentCreatorWizard({
             content: (
                 <Container header={<Header variant="h2">Configure Tools</Header>}>
                     <SpaceBetween direction="vertical" size="l">
-                        <Container header={<Header variant="h3">Add Tools</Header>}>
-                            <SpaceBetween direction="vertical" size="m">
-                                <FormField label="Available Tools">
-                                    <Select
-                                        placeholder="Select a tool to add"
-                                        options={availableTools.filter(
-                                            (tool) =>
-                                                !config.tools.some((t) => t.name === tool.value),
-                                        )}
-                                        onChange={({ detail }) => {
-                                            if (detail.selectedOption) {
-                                                addTool(detail.selectedOption.value);
-                                            }
-                                        }}
-                                        selectedOption={null}
-                                    />
-                                </FormField>
-
-                                <FormField label="Knowledge Bases">
-                                    <Select
-                                        placeholder={
-                                            availableKnowledgeBases.length === 0
-                                                ? "No additional knowledge bases available"
-                                                : "Select a knowledge base to add"
-                                        }
-                                        options={availableKnowledgeBases}
-                                        disabled={availableKnowledgeBases.length === 0}
-                                        onChange={({ detail }) => {
-                                            if (detail.selectedOption) {
-                                                addKnowledgeBase(detail.selectedOption.value);
-                                            }
-                                        }}
-                                        selectedOption={null}
-                                    />
-                                </FormField>
-                            </SpaceBetween>
-                        </Container>
+                        <FormField label="Available Tools">
+                            <Select
+                                placeholder={
+                                    availableToolsOptions.length === 0
+                                        ? "No additional tools available"
+                                        : "Select a tool to add"
+                                }
+                                options={availableToolsOptions}
+                                disabled={availableToolsOptions.length === 0}
+                                onChange={({ detail }) => {
+                                    if (detail.selectedOption) {
+                                        addTool(detail.selectedOption.value);
+                                    }
+                                }}
+                                selectedOption={null}
+                            />
+                        </FormField>
 
                         <Container header={<Header variant="h3">Selected Tools</Header>}>
                             <SpaceBetween direction="vertical" size="m">
-                                {config.tools.length === 0 ? (
+                                {config.tools.filter(
+                                    (tool) => !tool.name.startsWith("retrieve_from_kb_"),
+                                ).length === 0 ? (
                                     <Alert type="info">No tools selected yet</Alert>
                                 ) : (
-                                    config.tools.map((tool, index) => (
-                                        <Container
-                                            key={index}
-                                            header={<Header variant="h4">{tool.name}</Header>}
-                                        >
-                                            <SpaceBetween direction="vertical" size="s">
-                                                {!tool.name.startsWith("retrieve_from_kb_") && (
-                                                    <Checkbox
-                                                        checked={tool.invokeSubAgent}
-                                                        onChange={({ detail }) => {
-                                                            const newTools = [...config.tools];
-                                                            newTools[index].invokeSubAgent =
-                                                                detail.checked;
-                                                            setConfig((prev) => ({
-                                                                ...prev,
-                                                                tools: newTools,
-                                                            }));
-                                                        }}
-                                                    >
-                                                        Invoke Sub Agent
-                                                    </Checkbox>
-                                                )}
+                                    config.tools
+                                        .filter(
+                                            (tool) => !tool.name.startsWith("retrieve_from_kb_"),
+                                        )
+                                        .map((tool, index) => (
+                                            <Container
+                                                key={index}
+                                                header={<Header variant="h3">{tool.name}</Header>}
+                                            >
+                                                <Button
+                                                    variant="link"
+                                                    onClick={() => removeTool(tool.name)}
+                                                >
+                                                    Remove Tool
+                                                </Button>
+                                            </Container>
+                                        ))
+                                )}
+                            </SpaceBetween>
+                        </Container>
+                    </SpaceBetween>
+                </Container>
+            ),
+        },
+        {
+            title: "Knowledge Bases",
+            content: (
+                <Container header={<Header variant="h2">Configure Knowledge Bases</Header>}>
+                    <SpaceBetween direction="vertical" size="l">
+                        <FormField label="Available Knowledge Bases">
+                            <Select
+                                placeholder={
+                                    availableKnowledgeBases.length === 0
+                                        ? "No additional knowledge bases available"
+                                        : "Select a knowledge base to add"
+                                }
+                                options={availableKnowledgeBases}
+                                disabled={availableKnowledgeBases.length === 0}
+                                onChange={({ detail }) => {
+                                    if (detail.selectedOption) {
+                                        addKnowledgeBase(detail.selectedOption.value);
+                                    }
+                                }}
+                                selectedOption={null}
+                            />
+                        </FormField>
 
-                                                {tool.name.startsWith("retrieve_from_kb_") && (
+                        <Container header={<Header variant="h3">Selected Knowledge Bases</Header>}>
+                            <SpaceBetween direction="vertical" size="m">
+                                {config.tools.filter((tool) =>
+                                    tool.name.startsWith("retrieve_from_kb_"),
+                                ).length === 0 ? (
+                                    <Alert type="info">No knowledge bases selected yet</Alert>
+                                ) : (
+                                    config.tools
+                                        .filter((tool) => tool.name.startsWith("retrieve_from_kb_"))
+                                        .map((tool, index) => (
+                                            <Container
+                                                key={index}
+                                                header={<Header variant="h3">{tool.name}</Header>}
+                                            >
+                                                <SpaceBetween direction="vertical" size="s">
                                                     <FormField label="Number of Results">
                                                         <Input
                                                             type="number"
@@ -260,17 +295,16 @@ export default function StrandsAgentCreatorWizard({
                                                             }
                                                         />
                                                     </FormField>
-                                                )}
 
-                                                <Button
-                                                    variant="link"
-                                                    onClick={() => removeTool(tool.name)}
-                                                >
-                                                    Remove Tool
-                                                </Button>
-                                            </SpaceBetween>
-                                        </Container>
-                                    ))
+                                                    <Button
+                                                        variant="link"
+                                                        onClick={() => removeTool(tool.name)}
+                                                    >
+                                                        Remove Knowledge Base
+                                                    </Button>
+                                                </SpaceBetween>
+                                            </Container>
+                                        ))
                                 )}
                             </SpaceBetween>
                         </Container>

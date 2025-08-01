@@ -248,3 +248,15 @@ export const getStrandsAgentConfig = /* GraphQL */ `query GetStrandsAgentConfig(
   APITypes.GetStrandsAgentConfigQueryVariables,
   APITypes.GetStrandsAgentConfigQuery
 >;
+export const listAvailableTools = /* GraphQL */ `query ListAvailableTools {
+  listAvailableTools {
+    name
+    description
+    invokesSubAgent
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListAvailableToolsQueryVariables,
+  APITypes.ListAvailableToolsQuery
+>;

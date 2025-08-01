@@ -66,7 +66,11 @@ export class HttpApiBackend extends Construct {
             ),
             handler: "index.handler",
             architecture: props.shared.lambdaArchitecture,
-            layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
+            layers: [
+                props.shared.powerToolsLayer,
+                props.shared.boto3Layer,
+                props.shared.strandsLayer, // TODO - check if you remove this with better backend design
+            ],
             logRetention: logs.RetentionDays.ONE_WEEK,
             memorySize: 512,
             environment: {
