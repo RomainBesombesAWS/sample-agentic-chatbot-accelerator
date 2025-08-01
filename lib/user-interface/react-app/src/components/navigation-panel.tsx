@@ -5,9 +5,9 @@ This is AWS Content subject to the terms of the Customer Agreement
 File:
     ...
 */
-import { SideNavigation, SideNavigationProps, Icon } from "@cloudscape-design/components";
-import useOnFollow from "../common/hooks/use-on-follow";
+import { Icon, SideNavigation, SideNavigationProps } from "@cloudscape-design/components";
 import { useNavigationPanelState } from "../common/hooks/use-navigation-panel-state";
+import useOnFollow from "../common/hooks/use-on-follow";
 // import { AppContext } from "../common/app-context";
 import { useState } from "react";
 import { CHATBOT_NAME } from "../common/constants";
@@ -20,11 +20,18 @@ export default function NavigationPanel() {
         const items: SideNavigationProps.Item[] = [
             { type: "link", text: "Playground", href: "/", info: <Icon name="gen-ai" /> },
             { type: "link", text: "Sessions", href: "/sessions", info: <Icon name="list-view" /> },
+            { type: "divider" },
             {
                 type: "link",
                 text: "Configurations",
                 href: "/configurations",
                 info: <Icon name="settings" />,
+            },
+            {
+                type: "link",
+                text: "Strands Agent Manager",
+                href: "/agents",
+                info: <Icon name="user-profile" />,
             },
             { type: "divider" },
             {

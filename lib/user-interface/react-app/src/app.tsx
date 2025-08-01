@@ -6,14 +6,15 @@ This is AWS Content subject to the terms of the Customer Agreement
 */
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import GlobalHeader from "./components/global-header";
-import "./styles/app.scss";
 import Playground from "./pages/chatbot/playground";
 import NotFound from "./pages/not-found";
+import "./styles/app.scss";
 
-import SessionPage from "./pages/chatbot/sessions";
-import ConfigurationPage from "./pages/chatbot/configurations";
 import DocumentManagerPage from "./pages/admin/documents";
 import KnowledgeBaseManagerPage from "./pages/admin/kb-manager";
+import AgentManagerPage from "./pages/admin/strands-agent-manager";
+import ConfigurationPage from "./pages/chatbot/configurations";
+import SessionPage from "./pages/chatbot/sessions";
 
 function App() {
     // const appContext = useContext(AppContext);
@@ -32,6 +33,7 @@ function App() {
                         <Route path="/configurations" element={<ConfigurationPage />} />
                         <Route path="/documents" element={<DocumentManagerPage />} />
                         <Route path="/knowledgebase" element={<KnowledgeBaseManagerPage />} />
+                        <Route path="/agents" element={<AgentManagerPage />} />
                         <Route path="*" element={<NotFound />} />
                     </Routes>
                 </div>
