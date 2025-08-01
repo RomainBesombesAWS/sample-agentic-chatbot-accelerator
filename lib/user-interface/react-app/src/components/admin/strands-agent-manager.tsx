@@ -31,6 +31,8 @@ import {
     listStrandsAgents as listStrandsAgentsQuery,
 } from "../../graphql/queries";
 import MarkdownContent from "../chatbot/side-view/markdown-content";
+import StrandsAgentCreatorWizard from "../wizard/strands-agent-creator-wizard";
+import { AwsStrandsAgentConfiguration } from "../wizard/types";
 
 export interface AgentManagerProps {
     readonly toolsOpen: boolean;
@@ -50,6 +52,7 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
     const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
     const [agentConfig, setAgentConfig] = useState<string>("");
     const [isLoadingConfig, setIsLoadingConfig] = useState(false);
+    const [showCreateWizard, setShowCreateWizard] = useState(false);
 
     // functions
     const apiClient = generateClient();
@@ -121,6 +124,17 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
         setSelectedVersion(versionNumber);
         if (selectedAgent) {
             await fetchAgentConfig(selectedAgent.agentName, versionNumber);
+        }
+    };
+
+    const handleCreateAgent = async (config: AwsStrandsAgentConfiguration) => {
+        try {
+            // TODO: Add your agent creation API call here
+            console.log("Creating agent with config:", config);
+            setShowCreateWizard(false);
+            await fetchAgents(); // Refresh the list
+        } catch (error) {
+            console.error("Failed to create agent:", error);
         }
     };
 
@@ -251,7 +265,11 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
                             variant="awsui-h1-sticky"
                             actions={
                                 <SpaceBetween direction="horizontal" size="l" alignItems="center">
-                                    <Button iconName="add-plus" variant="inline-link">
+                                    <Button
+                                        iconName="add-plus"
+                                        variant="inline-link"
+                                        onClick={() => setShowCreateWizard(true)}
+                                    >
                                         New Agent
                                     </Button>
                                     <Button
@@ -321,6 +339,12 @@ export default function StrandsAgentManager(props: AgentManagerProps) {
                 />
             </Container>
             {viewAgentModal}
+            {showCreateWizard && (
+                <StrandsAgentCreatorWizard
+                    onSubmit={handleCreateAgent}
+                    onCancel={() => setShowCreateWizard(false)}
+                />
+            )}
         </>
     );
 }

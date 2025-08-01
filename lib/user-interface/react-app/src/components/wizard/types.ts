@@ -97,3 +97,16 @@ export interface RunStrandsAgentConfiguration {
         conversationManager: "null" | "sliding_window" | "summarizing";
     };
 }
+
+export interface AgentTool {
+    name: string;
+    invokeSubAgent: boolean;
+}
+
+export interface AwsStrandsAgentConfiguration {
+    instructions: string;
+    tools: AgentTool[];
+    toolParameters: {
+        [toolName: string]: any;
+    };
+}
