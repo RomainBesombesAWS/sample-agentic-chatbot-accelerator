@@ -5,9 +5,10 @@
 # ---------------------------------------------------------------------------- #
 
 import json
+from typing import Mapping
 
 from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.event_handler.appsync import Router
+from aws_lambda_powertools.event_handler.graphql_appsync.router import Router
 from genai_core.api_helper import sessions as session_helper
 from genai_core.api_helper.auth import fetch_user_id
 
@@ -25,9 +26,7 @@ def get_sessions(user_id: str):
     return [
         {
             "id": session.get("SessionId"),
-            "title": session.get("History", [{}])[0]
-            .get("data", {})
-            .get("content", "<no title>"),
+            "title": _initialize_title(session),
             "startTime": f'{session.get("StartTime")}',
             "configuration": {
                 "id": session.get("ConfigurationName", "???"),
@@ -66,9 +65,7 @@ def get_session(user_id: str, id: str):
 
     return {
         "id": session.get("SessionId"),
-        "title": session.get("History", [{}])[0]
-        .get("data", {})
-        .get("content", "<no title>"),
+        "title": _initialize_title(session),
         "startTime": f'{session.get("StartTime")}',
         "history": history,
         "configuration": {
@@ -77,6 +74,18 @@ def get_session(user_id: str, id: str):
             "executionMode": session.get("ExecutionMode", "???"),
         },
     }
+
+
+def _initialize_title(session: Mapping) -> str:
+    title = session.get("Title")
+    if title:
+        return title
+    first_msg = (
+        session.get("History", [{}])[0]
+        .get("data", {})
+        .get("content", "EMPTY CONVERSATION")
+    )
+    return first_msg
 
 
 @router.resolver(field_name="deleteUserSessions")
