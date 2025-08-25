@@ -2,17 +2,17 @@
 /* eslint-disable */
 //  This file was automatically generated and should not be edited.
 
-export type DeleteSessionResult = {
-  __typename: "DeleteSessionResult",
-  id?: string | null,
-  deleted: boolean,
-};
-
 export type Channel = {
   __typename: "Channel",
   data?: string | null,
   sessionId?: string | null,
   userId?: string | null,
+};
+
+export type DeleteSessionResult = {
+  __typename: "DeleteSessionResult",
+  id?: string | null,
+  deleted: boolean,
 };
 
 export type DeleteConfigurationResult = {
@@ -131,6 +131,21 @@ export type SendQueryMutation = {
   sendQuery?: string | null,
 };
 
+export type PublishResponseMutationVariables = {
+  sessionId?: string | null,
+  userId?: string | null,
+  data?: string | null,
+};
+
+export type PublishResponseMutation = {
+  publishResponse?:  {
+    __typename: "Channel",
+    data?: string | null,
+    sessionId?: string | null,
+    userId?: string | null,
+  } | null,
+};
+
 export type DeleteUserSessionsMutationVariables = {
 };
 
@@ -154,19 +169,13 @@ export type DeleteSessionMutation = {
   } | null,
 };
 
-export type PublishResponseMutationVariables = {
-  sessionId?: string | null,
-  userId?: string | null,
-  data?: string | null,
+export type RenameSessionMutationVariables = {
+  id: string,
+  title: string,
 };
 
-export type PublishResponseMutation = {
-  publishResponse?:  {
-    __typename: "Channel",
-    data?: string | null,
-    sessionId?: string | null,
-    userId?: string | null,
-  } | null,
+export type RenameSessionMutation = {
+  renameSession?: boolean | null,
 };
 
 export type DeleteConfigurationMutationVariables = {

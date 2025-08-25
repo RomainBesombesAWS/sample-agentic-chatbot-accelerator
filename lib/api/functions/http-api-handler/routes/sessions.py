@@ -100,3 +100,10 @@ def delete_user_sessions(user_id: str):
 @fetch_user_id(router)
 def delete_session(user_id: str, id: str):
     return session_helper.delete_session(id, user_id)
+
+
+@router.resolver(field_name="renameSession")
+@tracer.capture_method
+@fetch_user_id(router)
+def rename_session(user_id: str, id: str, title: str) -> bool:
+    return session_helper.rename_session(user_id, id, title)

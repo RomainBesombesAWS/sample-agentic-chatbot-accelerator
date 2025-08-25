@@ -112,11 +112,13 @@ type Tool @aws_cognito_user_pools {
 }
 
 type Mutation {
+    # Messages
     sendQuery(data: String): String @aws_cognito_user_pools
+    publishResponse(sessionId: String, userId: String, data: String): Channel @aws_iam
+    # Sessions
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
     deleteSession(id: String!): DeleteSessionResult @aws_cognito_user_pools
-    publishResponse(sessionId: String, userId: String, data: String): Channel
-        @aws_iam
+    renameSession(id: String!, title: String!): Boolean @aws_cognito_user_pools
     # Configurations
     deleteConfiguration(configName: String!): DeleteConfigurationResult @aws_cognito_user_pools
     createConfiguration(configName: String!, configValue: String!, executionMode: String!): AdminOpsResult @aws_cognito_user_pools

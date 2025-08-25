@@ -15,6 +15,18 @@ export const sendQuery = /* GraphQL */ `mutation SendQuery($data: String) {
   APITypes.SendQueryMutationVariables,
   APITypes.SendQueryMutation
 >;
+export const publishResponse = /* GraphQL */ `mutation PublishResponse($sessionId: String, $userId: String, $data: String) {
+  publishResponse(sessionId: $sessionId, userId: $userId, data: $data) {
+    data
+    sessionId
+    userId
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.PublishResponseMutationVariables,
+  APITypes.PublishResponseMutation
+>;
 export const deleteUserSessions = /* GraphQL */ `mutation DeleteUserSessions {
   deleteUserSessions {
     id
@@ -37,17 +49,12 @@ export const deleteSession = /* GraphQL */ `mutation DeleteSession($id: String!)
   APITypes.DeleteSessionMutationVariables,
   APITypes.DeleteSessionMutation
 >;
-export const publishResponse = /* GraphQL */ `mutation PublishResponse($sessionId: String, $userId: String, $data: String) {
-  publishResponse(sessionId: $sessionId, userId: $userId, data: $data) {
-    data
-    sessionId
-    userId
-    __typename
-  }
+export const renameSession = /* GraphQL */ `mutation RenameSession($id: String!, $title: String!) {
+  renameSession(id: $id, title: $title)
 }
 ` as GeneratedMutation<
-  APITypes.PublishResponseMutationVariables,
-  APITypes.PublishResponseMutation
+  APITypes.RenameSessionMutationVariables,
+  APITypes.RenameSessionMutation
 >;
 export const deleteConfiguration = /* GraphQL */ `mutation DeleteConfiguration($configName: String!) {
   deleteConfiguration(configName: $configName) {

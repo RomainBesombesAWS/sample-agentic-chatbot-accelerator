@@ -151,3 +151,27 @@ def delete_user_sessions(user_id: str) -> List:
         ret_value.append({"id": session["SessionId"], "deleted": result["deleted"]})
 
     return ret_value
+
+
+def rename_session(user_id: str, session_id: str, title: str) -> bool:
+    """
+    Renames a session for a given user.
+
+    Args:
+        user_id (str): The unique identifier for the user
+        session_id: The identifier of the session to be renamed
+
+    Returns:
+        bool: True if the session was successfully renamed, False otherwise
+    """
+    try:
+        table.update_item(
+            Key={"SessionId": session_id, "UserId": user_id},
+            UpdateExpression="SET #name = :new_name",
+            ExpressionAttributeNames={"#name": "Title"},
+            ExpressionAttributeValues={":new_name": title},
+        )
+        return True
+    except ClientError as error:
+        logger.exception(error)
+        return False
