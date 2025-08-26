@@ -1,6 +1,6 @@
 # Logos
 
-The Logos Project is a web application deployment solution that utilizes Infrastructure as Code (CDK) to enable customers to create sophisticated Retrieval-Augmented Generation (RAG) applications. Built on Amazon Bedrock Knowledge Bases, this solution streamlines the development of AI-powered information retrieval systems. The solutions support both plain RAG solutions as well as Bedrock agents that rely on one or more Knowledge Bases.
+The Logos Project is a web application deployment solution that utilizes Infrastructure as Code (CDK) to enable engineers and scientists to rapidly build and deploy agentic chatbots. Built on AWS Strands Agents as the agentic framework and Amazon Bedrock Knowledge Bases as the retrieval augmented generation (RAG) engine, this solution provides pre-configured templates and automated deployment pipelines that streamline the development of agentic solutions.
 
 ## Documentation Setup
 
