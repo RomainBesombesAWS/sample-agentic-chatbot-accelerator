@@ -12,6 +12,7 @@ import {
     Button,
     CollectionPreferences,
     Header,
+    Input,
     Modal,
     Pagination,
     SpaceBetween,
@@ -30,6 +31,7 @@ import { Utils } from "../../common/utils";
 import {
     deleteSession as deleteSessionMut,
     deleteUserSessions as deleteUserSessionsMut,
+    renameSession as renameSessionMut,
 } from "../../graphql/mutations";
 import { listSessions as listSessionQuery } from "../../graphql/queries";
 import RouterButton from "../wrappers/router-button";
@@ -47,6 +49,10 @@ export default function Sessions(props: SessionsProps) {
     const [showModalDelete, setShowModalDelete] = useState(false);
     const [deleteAllSessions, setDeleteAllSessions] = useState(false);
     const [globalError, setGlobalError] = useState<string | undefined>(undefined);
+    // Rename session states
+    const [showRenameModal, setShowRenameModal] = useState(false);
+    const [renameSessionId, setRenameSessionId] = useState("");
+    const [renameValue, setRenameValue] = useState("");
 
     const { t } = useTranslation("LOGOS");
 
@@ -128,6 +134,51 @@ export default function Sessions(props: SessionsProps) {
         setDeleteAllSessions(false);
     };
 
+    // Rename session modal
+    const renameSessionModal = (
+        <Modal
+            onDismiss={() => setShowRenameModal(false)}
+            visible={showRenameModal}
+            footer={
+                <Box float="right">
+                    <SpaceBetween direction="horizontal" size="xs">
+                        <Button variant="link" onClick={() => setShowRenameModal(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={async () => {
+                                // console.log("Rename session", renameSessionId, "to:", renameValue);
+                                const apiClient = generateClient();
+                                try {
+                                    await apiClient.graphql({
+                                        query: renameSessionMut,
+                                        variables: { id: renameSessionId, title: renameValue },
+                                    });
+                                    setIsLoading(true);
+                                    await listSessions();
+                                    setIsLoading(false);
+                                } catch (error) {
+                                    console.error("Failed to change the session title");
+                                }
+                                setShowRenameModal(false);
+                            }}
+                        >
+                            Save
+                        </Button>
+                    </SpaceBetween>
+                </Box>
+            }
+            header="Enter new session title"
+        >
+            <Input
+                value={renameValue}
+                onChange={({ detail }) => setRenameValue(detail.value)}
+                placeholder="Enter new session title"
+            />
+        </Modal>
+    );
+
     return (
         <>
             <Modal
@@ -187,7 +238,6 @@ export default function Sessions(props: SessionsProps) {
                 variant="full-page"
                 items={items}
                 onSelectionChange={({ detail }) => {
-                    console.log(detail);
                     setSelectedItems(detail.selectedItems);
                 }}
                 selectedItems={selectedItems}
@@ -290,9 +340,25 @@ export default function Sessions(props: SessionsProps) {
                             header: "Title",
                             sortingField: "title",
                             width: 600,
-                            cell: (e) => <Link to={`/${e.id}`}>{e.title}</Link>,
+                            cell: (e) => (
+                                <SpaceBetween direction="horizontal" size="xs" alignItems="center">
+                                    <Link to={`/${e.id}`}>{e.title}</Link>
+                                    <Button
+                                        variant="icon"
+                                        iconName="edit"
+                                        onClick={() => {
+                                            setRenameSessionId(e.id);
+                                            if (e.title) {
+                                                setRenameValue(e.title);
+                                            }
+                                            setShowRenameModal(true);
+                                        }}
+                                    />
+                                </SpaceBetween>
+                            ),
                             isRowHeader: true,
                         },
+
                         {
                             id: "startTime",
                             header: "Time",
@@ -317,6 +383,7 @@ export default function Sessions(props: SessionsProps) {
                     ] as TableProps.ColumnDefinition<Session>[]
                 }
             />
+            {renameSessionModal}
         </>
     );
 }
