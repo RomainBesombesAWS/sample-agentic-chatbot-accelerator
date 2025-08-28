@@ -19,6 +19,7 @@ import { generatePrefix } from "../../shared/utils";
 export class ChatbotDynamoDBTables extends Construct {
     public readonly sessionsTable: dynamodb.Table;
     public readonly agentsTable: dynamodb.Table;
+    public readonly favoriteConfigurationTable: dynamodb.Table;
     public readonly byUserIdIndex: string = "byUserId";
 
     constructor(scope: Construct, id: string, config: SystemConfig) {
@@ -71,7 +72,23 @@ export class ChatbotDynamoDBTables extends Construct {
             },
         });
 
+        // Favorite configurations Table
+        const favoriteCfgTable = new dynamodb.Table(this, "FavoriteConfiguration", {
+            tableName: `${prefix}-favoriteConfigurationTable`,
+            partitionKey: {
+                name: "UserId",
+                type: dynamodb.AttributeType.STRING,
+            },
+            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+            encryption: dynamodb.TableEncryption.AWS_MANAGED,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            pointInTimeRecoverySpecification: {
+                pointInTimeRecoveryEnabled: true,
+            },
+        });
+
         this.sessionsTable = sessionsTable;
         this.agentsTable = agentTable;
+        this.favoriteConfigurationTable = favoriteCfgTable;
     }
 }

@@ -30,6 +30,7 @@ export interface HttpApiBackendProps {
     readonly userPool: cognito.UserPool;
     readonly sessionsTable: dynamodb.Table;
     readonly agentsTable: dynamodb.Table;
+    readonly favoriteCfgTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly api: appsync.GraphqlApi;
     readonly dataBucket: s3.Bucket;
@@ -215,6 +216,13 @@ export class HttpApiBackend extends Construct {
                 if (fieldName == "sendQuery" || fieldName == "publishResponse") {
                     continue;
                 }
+                // These resolvers are directly added to DynamoDB data source
+                if (
+                    fieldName == "updateFavoriteConfiguration" ||
+                    fieldName == "getFavoriteConfiguration"
+                ) {
+                    continue;
+                }
                 props.api.createResolver(`${fieldName}-resolver`, {
                     typeName: operationType,
                     fieldName: fieldName,
@@ -225,6 +233,24 @@ export class HttpApiBackend extends Construct {
 
         addResolvers("Query");
         addResolvers("Mutation");
+
+        // TODO - add the "favorite configuration" resolvers here
+        const dynamoDataSource = props.api.addDynamoDbDataSource(
+            "FavoriteCfgDataSource",
+            props.favoriteCfgTable,
+        );
+        dynamoDataSource.createResolver("UpdateFavoriteCfgResolver", {
+            typeName: "Mutation",
+            fieldName: "updateFavoriteConfiguration",
+            code: appsync.Code.fromAsset("./resolvers/favorite-configuration-resolvers/update.js"),
+            runtime: appsync.FunctionRuntime.JS_1_0_0,
+        });
+        dynamoDataSource.createResolver("GetFavoriteCfgResolver", {
+            typeName: "Query",
+            fieldName: "getFavoriteConfiguration",
+            code: appsync.Code.fromAsset("./resolvers/favorite-configuration-resolvers/get.js"),
+            runtime: appsync.FunctionRuntime.JS_1_0_0,
+        });
 
         this.appSyncLambdaResolver = lambdaResolver;
 
