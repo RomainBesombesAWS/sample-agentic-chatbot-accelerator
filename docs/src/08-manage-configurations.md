@@ -51,7 +51,6 @@ Here is an example of `config.json` file where we filter on the `services` metad
             "relevanceThreshold": 0.7
         }
     },
-
     "knowledgeBaseParameters": {
         "default": {
             "chunkingStrategy": {
@@ -66,17 +65,23 @@ Here is an example of `config.json` file where we filter on the `services` metad
                 "modelId": "amazon.titan-embed-text-v2:0",
                 "vectorDimension": 1024
             },
-            "dataProcessings": ["default"],
-            "description": "Knowledge Base for searching helpful information."
+            "dataProcessings": [
+                "default"
+            ],
+            "description": "Knowledge Base that contains resources on AWS services."
         }
     },
     "agentParameters": {
         "default": {
-            "actionGroups": ["DATETIME"],
-            "knowledgeBases": ["default"],
-            "orchestratingModelId": "anthropic.claude-3-haiku-20240307-v1:0",
+            "actionGroups": [
+                "DATETIME"
+            ],
+            "knowledgeBases": [
+                "default"
+            ],
+            "orchestratingModelId": "anthropic.claude-3-5-haiku-20241022-v1:0",
             "crossRegion": "us",
-            "instruction": "You are a helpful assistant that answers questions based on the provided Knowledge Bases and Action Group functions. Always use markdown when generating a response!"
+            "instruction": "You are AWSMentor, a friendly solution architect buddy! Your mission is to help users learn to build architectures on AWS through the knowledge base content.\n- Reference specific content from the knowledge base when relevant."
         }
     },
     "inferenceConfig": {
@@ -93,33 +98,34 @@ Here is an example of `config.json` file where we filter on the `services` metad
         },
         "retrievalConfiguration": {
             "vectorSearchConfiguration": {
-                "numberOfResults": 10,
-                "filter": {
-                    "listContains": {
-                        "key": "services",
-                        "value": "Amazon Bedrock"
-                    }
-                }
+                "numberOfResults": 10
             }
         },
         "name": "default"
     },
-
     "pollyDefaultParameters": {
         "voiceId": "Danielle",
         "languageCode": "en-US",
         "engine": "neural"
     },
-
     "transcribeDefaultParameters": {
         "languageCode": "en-US"
     },
-
     "predefinedQuestions": [
-        "What is Amazon Bedrock ?",
-        "When do you suggest me to choose Bedrock over SageMaker?",
-        "What is Amazon Nova ?"
-    ]
+        "What is Amazon Bedrock?",
+        "What is async inference in SageMaker?",
+    ],
+    "supportedModels": {
+        "Claude 3.5 Haiku": "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0",
+        "Claude 3.5 Sonnet": "[REGION-PREFIX].anthropic.claude-3-5-sonnet-20240620-v1:0",
+        "Claude 3.5 Sonnet v2": "[REGION-PREFIX].anthropic.claude-3-5-sonnet-20241022-v2:0",
+        "Claude 3.7 Sonnet": "[REGION-PREFIX].anthropic.claude-3-7-sonnet-20250219-v1:0",
+        "Claude 4.0 Sonnet": "[REGION-PREFIX].anthropic.claude-sonnet-4-20250514-v1:0",
+        "Nova Micro": "[REGION-PREFIX].amazon.nova-micro-v1:0",
+        "Nova Lite": "[REGION-PREFIX].amazon.nova-lite-v1:0",
+        "Nova Pro": "[REGION-PREFIX].amazon.nova-pro-v1:0",
+        "Nova Premier": "[REGION-PREFIX].amazon.nova-premier-v1:0"
+    }
 }
 ```
 

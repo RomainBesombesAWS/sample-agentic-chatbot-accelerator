@@ -5,19 +5,19 @@
 # ----------------------------------------------------------------------
 from typing import Any, Dict, List
 
-from .definitions import get_current_time
+from .definitions import get_current_time  # , weather_forecast
 
 AVAILABLE_TOOLS: Dict[str, Dict[str, Any]] = {
     "get_current_time": {
         "description": get_current_time.tool_spec.get("description", "???"),
         "function": get_current_time,
         "invokes_sub_agent": False,
-    }
-    # "summarize_logs": {
-    #     "name": "summarize_logs",
-    #     "description": "Summarizes logs by analyzing log data through Step Functions execution",
-    #     "function": summarize_logs,
-    # }
+    },
+    # "weather_forecast": {
+    #     "description": weather_forecast.tool_spec.get("description", "???"),
+    #     "function": weather_forecast,
+    #     "invokes_sub_agent": False,
+    # },
 }
 
 
