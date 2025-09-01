@@ -234,7 +234,6 @@ export class HttpApiBackend extends Construct {
         addResolvers("Query");
         addResolvers("Mutation");
 
-        // TODO - add the "favorite configuration" resolvers here
         const dynamoDataSource = props.api.addDynamoDbDataSource(
             "FavoriteCfgDataSource",
             props.favoriteCfgTable,
@@ -242,13 +241,20 @@ export class HttpApiBackend extends Construct {
         dynamoDataSource.createResolver("UpdateFavoriteCfgResolver", {
             typeName: "Mutation",
             fieldName: "updateFavoriteConfiguration",
-            code: appsync.Code.fromAsset("./resolvers/favorite-configuration-resolvers/update.js"),
+            code: appsync.Code.fromAsset(
+                path.join(
+                    __dirname,
+                    "functions/resolvers/favorite-configuration-resolvers/update.js",
+                ),
+            ),
             runtime: appsync.FunctionRuntime.JS_1_0_0,
         });
         dynamoDataSource.createResolver("GetFavoriteCfgResolver", {
             typeName: "Query",
             fieldName: "getFavoriteConfiguration",
-            code: appsync.Code.fromAsset("./resolvers/favorite-configuration-resolvers/get.js"),
+            code: appsync.Code.fromAsset(
+                path.join(__dirname, "functions/resolvers/favorite-configuration-resolvers/get.js"),
+            ),
             runtime: appsync.FunctionRuntime.JS_1_0_0,
         });
 
