@@ -15,6 +15,7 @@ import { Utils } from "../../common/utils";
 import { sendQuery } from "../../graphql/mutations";
 import {
     checkOnSyncInProgress as checkOnSyncInProgressQuery,
+    getFavoriteConfiguration as getFavoriteConfigurationQuery,
     listConfigurations,
 } from "../../graphql/queries";
 import { receiveMessages } from "../../graphql/subscriptions";
@@ -244,6 +245,43 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             window.removeEventListener("scroll", onWindowScroll);
         };
     }, []);
+
+    useEffect(() => {
+        if (
+            props.configuration ||
+            props.messageHistory.length > 0 ||
+            configLoading ||
+            options.length === 0
+        )
+            return;
+
+        const initializeFavoriteConfig = async () => {
+            try {
+                const result = await client.graphql({
+                    query: getFavoriteConfigurationQuery,
+                });
+
+                if (result.data?.getFavoriteConfiguration) {
+                    const favoriteConfigId = result.data.getFavoriteConfiguration;
+
+                    // Find the favorite configuration in the loaded options
+                    for (const group of options) {
+                        const favoriteConfig = group.options.find(
+                            (config) => config.label === favoriteConfigId,
+                        );
+                        if (favoriteConfig) {
+                            props.setConfiguration(favoriteConfig);
+                            break;
+                        }
+                    }
+                }
+            } catch (error) {
+                console.log("Error fetching favorite configuration:", error);
+            }
+        };
+
+        initializeFavoriteConfig();
+    }, [props.configuration, props.messageHistory.length, configLoading, options]);
 
     /* manages scrolling behavior in a chat interface */
     useLayoutEffect(() => {
@@ -520,8 +558,16 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                             <FormField label={undefined}>
                                 <Select
                                     data-locator="select-configuration"
-                                    disabled={props.running || props.messageHistory.length > 0}
-                                    placeholder="Select an inference configuration"
+                                    disabled={
+                                        props.running ||
+                                        props.messageHistory.length > 0 ||
+                                        configLoading
+                                    }
+                                    placeholder={
+                                        configLoading
+                                            ? "Loading configurations..."
+                                            : "Select an inference configuration"
+                                    }
                                     filteringType="auto"
                                     selectedOption={props.configuration}
                                     onChange={({ detail }) =>
