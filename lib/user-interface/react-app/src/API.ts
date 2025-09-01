@@ -216,6 +216,14 @@ export type ShareConfigurationMutation = {
   } | null,
 };
 
+export type UpdateFavoriteConfigurationMutationVariables = {
+  configName: string,
+};
+
+export type UpdateFavoriteConfigurationMutation = {
+  updateFavoriteConfiguration?: string | null,
+};
+
 export type PublishFeedbackMutationVariables = {
   feedback: string,
   messageId: string,
@@ -417,6 +425,13 @@ export type ListConfigurationsQuery = {
     value: string,
     executionMode?: string | null,
   } >,
+};
+
+export type GetFavoriteConfigurationQueryVariables = {
+};
+
+export type GetFavoriteConfigurationQuery = {
+  getFavoriteConfiguration?: string | null,
 };
 
 export type ListKnowledgeBasesQueryVariables = {

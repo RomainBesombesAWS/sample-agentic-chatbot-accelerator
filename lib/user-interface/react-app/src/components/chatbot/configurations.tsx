@@ -30,6 +30,7 @@ import {
     createConfiguration as createConfigurationMut,
     deleteConfiguration as deleteConfigurationMut,
     shareConfiguration as shareConfigurationMut,
+    updateFavoriteConfiguration as updateFavoriteConfigurationMut,
 } from "../../graphql/mutations";
 
 import { InferenceConfigurationManager } from "../admin/configure/inference-config";
@@ -189,6 +190,26 @@ export default function Configurations(props: ConfigurationsProps) {
             console.error("Error while sharing configuration:", error);
         }
     };
+
+    const handleSetFavorite = async () => {
+        if (selectedItems.length !== 1) return;
+
+        try {
+            await apiClient.graphql({
+                query: updateFavoriteConfigurationMut,
+                variables: { configName: selectedItems[0].id },
+            });
+
+            setIsLoading(true);
+            await listConfigurations();
+            setIsLoading(false);
+            setSelectedItems([]);
+        } catch (error) {
+            console.error("Error setting favorite configuration:", error);
+        }
+    };
+
+    // --- Modals --- //
 
     const shareModal = (
         <Modal
@@ -467,6 +488,16 @@ export default function Configurations(props: ConfigurationsProps) {
                                 >
                                     {"Share"}
                                 </Button>
+                                <Button
+                                    iconAlt="Set as favorite"
+                                    iconName="star"
+                                    variant="inline-link"
+                                    disabled={selectedItems.length !== 1}
+                                    onClick={handleSetFavorite}
+                                >
+                                    {"Set as favorite"}
+                                </Button>
+
                                 <Button
                                     disabled={
                                         selectedItems.length == 0 ||

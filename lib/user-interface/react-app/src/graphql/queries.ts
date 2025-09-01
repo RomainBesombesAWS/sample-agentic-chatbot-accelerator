@@ -90,6 +90,13 @@ export const listConfigurations = /* GraphQL */ `query ListConfigurations {
   APITypes.ListConfigurationsQueryVariables,
   APITypes.ListConfigurationsQuery
 >;
+export const getFavoriteConfiguration = /* GraphQL */ `query GetFavoriteConfiguration {
+  getFavoriteConfiguration
+}
+` as GeneratedQuery<
+  APITypes.GetFavoriteConfigurationQueryVariables,
+  APITypes.GetFavoriteConfigurationQuery
+>;
 export const listKnowledgeBases = /* GraphQL */ `query ListKnowledgeBases {
   listKnowledgeBases {
     name

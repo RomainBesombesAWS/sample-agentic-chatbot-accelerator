@@ -91,6 +91,9 @@ def list_configurations(user_id: str):
             logger.exception(error)
     logger.info(configurations)
 
+    # TODO - get the favorite configuration name
+    # TODO - modify the list comprehension to include a flag on favorite configuration
+
     return [
         {
             "id": cfg.get("ConfigName"),
@@ -136,6 +139,8 @@ def delete_configuration(user_id: str, configName: str) -> Mapping:
             logger.exception(error)
 
         return {"id": configName, "deleted": False}
+
+    # TODO - check if the deleted cfg is the favorite one as well, if it is --> delete
 
     return {"id": configName, "deleted": True}
 
