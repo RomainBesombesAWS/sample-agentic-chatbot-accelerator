@@ -80,6 +80,7 @@ export class HttpApiBackend extends Construct {
                 AGENTS_TABLE_NAME: props.agentsTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 CONFIGURATION_TABLE_NAME: props.configTable.tableName,
+                FAVORITE_CONFIGURATION_TABLE_NAME: props.favoriteCfgTable.tableName,
                 ENV_PREFIX: props.config.prefix,
                 DOCUMENT_TABLE_NAME: props.documentTable.tableName,
                 KB_INVENTORY_TABLE_NAME: props.kbInventoryTable.tableName,
@@ -165,6 +166,7 @@ export class HttpApiBackend extends Construct {
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.agentsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
+        props.favoriteCfgTable.grantReadWriteData(lambdaResolver);
         props.predefinedQuestionsTable.grantReadData(lambdaResolver);
         props.documentTable.grantReadWriteData(lambdaResolver);
         props.kbInventoryTable.grantReadWriteData(lambdaResolver);

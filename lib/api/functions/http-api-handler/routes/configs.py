@@ -28,6 +28,9 @@ logger = Logger(service="graphQL-configurationsRoute")
 
 # ------------------------- Environment Variables ------------------------ #
 CONFIGURATION_TABLE_NAME = os.environ.get("CONFIGURATION_TABLE_NAME", "Table???")
+FAVORITE_CONFIGURATION_TABLE_NAME = os.environ.get(
+    "FAVORITE_CONFIGURATION_TABLE_NAME", "FavoriteTable???"
+)
 SESSIONS_BY_USER_ID_INDEX_NAME = os.environ.get(
     "SESSIONS_BY_USER_ID_INDEX_NAME", "????"
 )
@@ -37,6 +40,7 @@ SHARED_USER_ID = os.environ.get("SHARED_USER_ID", "shared")
 # --------------------------- AWS CLIENTS ---------------------------- #
 dynamodb = boto3.resource("dynamodb")
 TABLE = dynamodb.Table(CONFIGURATION_TABLE_NAME)  # type: ignore
+FAVORITE_TABLE = dynamodb.Table(FAVORITE_CONFIGURATION_TABLE_NAME)  # type: ignore
 # -------------------------------------------------------------------- #
 
 
@@ -93,6 +97,15 @@ def list_configurations(user_id: str):
 
     # TODO - get the favorite configuration name
     # TODO - modify the list comprehension to include a flag on favorite configuration
+    favorite_config_name = None
+    try:
+        favorite_response = FAVORITE_TABLE.get_item(Key={"UserId": user_id})
+        if "Item" in favorite_response:
+            favorite_config_name = favorite_response["Item"].get("FavoriteCfg")
+    except ClientError as error:
+        logger.warning(
+            f"Could not retrieve favorite configuration for user {user_id}: {error}"
+        )
 
     return [
         {
@@ -102,6 +115,7 @@ def list_configurations(user_id: str):
             "executionMode": cfg.get(
                 "ExecutionMode", ExecutionMode.BEDROCK_KB.value
             ),  # TODO check if it really makes sense to default to BEDROCK_KB
+            "isFavorite": cfg.get("ConfigName") == favorite_config_name,
         }
         for cfg in configurations
     ]
@@ -140,7 +154,20 @@ def delete_configuration(user_id: str, configName: str) -> Mapping:
 
         return {"id": configName, "deleted": False}
 
-    # TODO - check if the deleted cfg is the favorite one as well, if it is --> delete
+    try:
+        favorite_response = FAVORITE_TABLE.get_item(Key={"UserId": user_id})
+        if (
+            "Item" in favorite_response
+            and favorite_response["Item"].get("FavoriteCfg") == configName
+        ):
+            FAVORITE_TABLE.delete_item(Key={"UserId": user_id})
+            logger.info(
+                f"The configuration to be deleted is the user {user_id}'s favorite. Removed it from the FavoriteConfiguration table too."
+            )
+    except ClientError as error:
+        logger.warning(
+            f"Could not check/delete favorite configuration for user {user_id}: {error}"
+        )
 
     return {"id": configName, "deleted": True}
 

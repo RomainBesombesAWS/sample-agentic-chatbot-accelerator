@@ -17,6 +17,7 @@ type Configuration @aws_cognito_user_pools {
     isCustom: Boolean
     value: String!
     executionMode: String
+    isFavorite: Boolean
 }
 
 type Session @aws_cognito_user_pools {
