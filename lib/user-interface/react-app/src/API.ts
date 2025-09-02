@@ -67,6 +67,7 @@ export type Configuration = {
   isCustom?: boolean | null,
   value: string,
   executionMode?: string | null,
+  isFavorite?: boolean | null,
 };
 
 export type KnowledgeBase = {
@@ -372,6 +373,7 @@ export type ListSessionsQuery = {
       isCustom?: boolean | null,
       value: string,
       executionMode?: string | null,
+      isFavorite?: boolean | null,
     } | null,
   } >,
 };
@@ -400,6 +402,7 @@ export type GetSessionQuery = {
       isCustom?: boolean | null,
       value: string,
       executionMode?: string | null,
+      isFavorite?: boolean | null,
     } | null,
   } | null,
 };
@@ -424,6 +427,7 @@ export type ListConfigurationsQuery = {
     isCustom?: boolean | null,
     value: string,
     executionMode?: string | null,
+    isFavorite?: boolean | null,
   } >,
 };
 

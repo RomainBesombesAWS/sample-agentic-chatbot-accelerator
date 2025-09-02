@@ -295,7 +295,7 @@ export default function Configurations(props: ConfigurationsProps) {
                     onClick={() => setNewConfigType("bedrock-agent")}
                     className={`${styles.selectableCard} ${newConfigType === "bedrock-agent" ? styles.selected : ""}`}
                 >
-                    <Box variant="h3">Bedrock Agent (Legacy)</Box>
+                    <Box variant="h3">Bedrock Agent</Box>
                     <Box variant="p" color="text-body-secondary">
                         Create a configuration to chat with an Amazon Bedrock Agent with access to
                         your Knowledge Bases.
@@ -582,7 +582,9 @@ export default function Configurations(props: ConfigurationsProps) {
                             id: "name",
                             header: "Name",
                             sortingField: "id",
-                            cell: (e: Configuration) => e.id,
+                            cell: (e: Configuration) => {
+                                return e.isFavorite ? `${e.id} ⭐` : e.id;
+                            },
                             isRowHeader: true,
                         },
                         {

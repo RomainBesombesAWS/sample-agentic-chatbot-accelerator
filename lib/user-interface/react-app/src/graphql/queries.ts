@@ -26,6 +26,7 @@ export const listSessions = /* GraphQL */ `query ListSessions {
       isCustom
       value
       executionMode
+      isFavorite
       __typename
     }
     __typename
@@ -53,6 +54,7 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
       isCustom
       value
       executionMode
+      isFavorite
       __typename
     }
     __typename
@@ -83,6 +85,7 @@ export const listConfigurations = /* GraphQL */ `query ListConfigurations {
     isCustom
     value
     executionMode
+    isFavorite
     __typename
   }
 }

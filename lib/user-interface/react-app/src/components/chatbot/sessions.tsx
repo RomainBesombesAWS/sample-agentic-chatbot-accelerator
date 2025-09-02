@@ -342,7 +342,11 @@ export default function Sessions(props: SessionsProps) {
                             width: 600,
                             cell: (e) => (
                                 <SpaceBetween direction="horizontal" size="xs" alignItems="center">
-                                    <Link to={`/${e.id}`}>{e.title}</Link>
+                                    <Link to={`/${e.id}`}>
+                                        {e.title && e.title?.length > 100
+                                            ? `${e.title.substring(0, 100)}...`
+                                            : e.title}
+                                    </Link>
                                     <Button
                                         variant="icon"
                                         iconName="edit"
