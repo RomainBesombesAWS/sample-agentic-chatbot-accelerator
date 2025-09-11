@@ -468,6 +468,7 @@ export default function KnowledgeBaseCreationWizard({
         if (stepIndex === 1) {
             return config.dataSources.every((ds) => ds.id.trim() !== "" && !ds.id.includes(" "));
         }
+        return true;
     };
 
     return (
