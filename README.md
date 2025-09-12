@@ -53,6 +53,7 @@ The following commands are essential for development and deployment:
   - `npx cdk deploy` Deploy stack to your default AWS account/region
   - `npx cdk diff` View differences between deployed and local stack
   - `npx cdk synth` Generate CloudFormation template from CDK code
+  - `make deploy-finch PROFILE=<YOUR AWS PROFILE>` if you want to use Finch instead of Docker
 
 For detailed deployment instructions, refer to the [deployment guide](docs/src/annex/a-how-to-deploy.md) in our project documentation.
 

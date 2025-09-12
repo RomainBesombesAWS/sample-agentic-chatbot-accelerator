@@ -1,4 +1,4 @@
-FROM alpine:3.20.2
+FROM alpine:3.22.1
 RUN apk add zip
 RUN adduser --system --no-create-home appuser
 
