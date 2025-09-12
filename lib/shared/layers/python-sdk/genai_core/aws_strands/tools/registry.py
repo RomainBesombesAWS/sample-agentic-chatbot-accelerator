@@ -3,25 +3,25 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ----------------------------------------------------------------------
-from typing import Any, Dict, List
+from typing import Any
 
-from .definitions import get_current_time  # , weather_forecast
+from .constants import TOOL_DESCRIPTIONS
+from .factory import ToolFactory
 
-AVAILABLE_TOOLS: Dict[str, Dict[str, Any]] = {
+AVAILABLE_TOOLS: dict[str, dict[str, Any]] = {
     "get_current_time": {
-        "description": get_current_time.tool_spec.get("description", "???"),
-        "function": get_current_time,
+        "description": TOOL_DESCRIPTIONS["get_current_time"],
+        "factory": ToolFactory.create_get_current_time,
         "invokes_sub_agent": False,
     },
-    # "weather_forecast": {
-    #     "description": weather_forecast.tool_spec.get("description", "???"),
-    #     "function": weather_forecast,
-    #     "invokes_sub_agent": False,
-    # },
+    "retrieve_from_kb": {
+        "factory": ToolFactory.create_retrieval_tool,
+        "include_in_list": False,  # exclude because connectors to KBs are managed in a dedicated manner
+    },
 }
 
 
-def get_available_tools() -> List[Dict[str, Any]]:
+def get_available_tools() -> list[dict[str, Any]]:
     """
     Returns a list of available tools with their names and descriptions.
 
@@ -36,4 +36,5 @@ def get_available_tools() -> List[Dict[str, Any]]:
             "invokesSubAgent": AVAILABLE_TOOLS[tool].get("invokes_sub_agent", False),
         }
         for tool in AVAILABLE_TOOLS
+        if AVAILABLE_TOOLS[tool].get("include_in_list", True)
     ]

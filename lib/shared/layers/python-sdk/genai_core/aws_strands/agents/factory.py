@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Dict
+from typing import TYPE_CHECKING, Callable
 
 import boto3
 from strands import Agent
@@ -21,7 +21,6 @@ from strands.models import BedrockModel
 from ...api_helper.agents import get_strands_configuration_impl
 from ...bedrock.callers import FormatCitations
 from ...bedrock.types import Citation, RetrievalConfiguration, RetrievedReference
-from ..tools.factory import create_retrieval_tool
 from ..tools.registry import AVAILABLE_TOOLS
 from ..types import EConversationManagerType, RunAgentConfiguration
 
@@ -29,6 +28,8 @@ if TYPE_CHECKING:
     from aws_lambda_powertools import Logger
     from strands.agent.conversation_manager import ConversationManager
     from strands.session.s3_session_manager import S3SessionManager
+
+    from ..types import AgentConfiguration
 
 # ------------------------- Environment Variables -------------------- #
 AGENT_TABLE_NAME = os.environ["AGENTS_TABLE_NAME"]
@@ -55,7 +56,7 @@ def create_agent(
     cfg: RunAgentConfiguration,
     session_manager: S3SessionManager,
     logger: Logger,
-    metadata: Dict,
+    metadata: dict,
 ) -> Agent:
     """
     Creates and configures an Agent instance with the specified parameters.
@@ -110,24 +111,6 @@ def create_agent(
     )
 
     # TODO - move the following FOR to a dedicated function in the tool factory
-    agent_tools = []
-    for tool_name in (elem.name for elem in agent_configuration.tools):
-        if tool_name.startswith("retrieve_from_kb"):
-            params = agent_configuration.toolParameters[tool_name]
-
-            kb_id = params["kb_id"]
-            retrieval_cfg = RetrievalConfiguration.model_validate(
-                params["retrieval_cfg"]
-            )
-            tool = create_retrieval_tool(kb_id=kb_id, cfg=retrieval_cfg)
-
-            agent_tools.append(tool)
-
-            logger.info(f"Connected knowledge base {kb_id} to the agent")
-        if tool_name in AVAILABLE_TOOLS:
-            agent_tools.append(AVAILABLE_TOOLS[tool_name]["function"])
-            logger.info(f"Added tool {tool_name} to the agent")
-            # TODO define a "smart way" to dynamically initialize based on whether tool has parameters or not. Current implementation assumes that it is not the case.
 
     orchestrator_model_cfg = cfg.modelInferenceConfigurations["default"]
     model_args = {
@@ -148,7 +131,7 @@ def create_agent(
         model=bedrock_model,
         system_prompt=agent_configuration.instructions,
         session_manager=session_manager,
-        tools=agent_tools,
+        tools=_initialize_tools(agent_configuration, logger),
         callback_handler=None,
         conversation_manager=_create_conversation_manager(
             cfg.conversationManager, logger
@@ -214,3 +197,34 @@ def _create_conversation_manager(
         out = SlidingWindowConversationManager()
 
     return out
+
+
+def _initialize_tools(
+    agent_configuration: AgentConfiguration, logger: Logger
+) -> list[Callable]:
+    agent_tools = []
+    for tool_name in (elem.name for elem in agent_configuration.tools):
+        params = agent_configuration.toolParameters[tool_name]
+        if tool_name.startswith("retrieve_from_kb"):
+            kb_id = params["kb_id"]
+            retrieval_cfg = RetrievalConfiguration.model_validate(
+                params["retrieval_cfg"]
+            )
+            tool_factory = AVAILABLE_TOOLS["retrieve_from_kb"]["factory"]
+            tool = tool_factory(kb_id=kb_id, cfg=retrieval_cfg)
+
+            agent_tools.append(tool)
+
+            logger.info(f"Connected knowledge base {kb_id} to the agent")
+        if tool_name in AVAILABLE_TOOLS:
+            record = AVAILABLE_TOOLS[tool_name]
+            tool_factory = record["factory"]
+            logger.info(
+                f"Initializing the tool named [{tool_name}]",
+                extra={"parameters": agent_configuration.toolParameters.get(tool_name)},
+            )
+
+            agent_tools.append(tool_factory(**params))
+            logger.info(f"Added tool {tool_name} to the agent")
+
+    return agent_tools
