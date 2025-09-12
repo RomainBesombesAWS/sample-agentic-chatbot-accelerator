@@ -19,10 +19,11 @@ from strands.experimental.hooks import AfterToolInvocationEvent
 from strands.models import BedrockModel
 
 from ...api_helper.agents import get_strands_configuration_impl
-from ...bedrock.callers import FormatCitations
-from ...bedrock.types import Citation, RetrievalConfiguration, RetrievedReference
+from ...bedrock.types import RetrievalConfiguration
+from ..tools.constants import RETRIEVE_FROM_KB_PREFIX
 from ..tools.registry import AVAILABLE_TOOLS
 from ..types import EConversationManagerType, RunAgentConfiguration
+from .callbacks import AgentCallbacks
 
 if TYPE_CHECKING:
     from aws_lambda_powertools import Logger
@@ -110,8 +111,6 @@ def create_agent(
         },
     )
 
-    # TODO - move the following FOR to a dedicated function in the tool factory
-
     orchestrator_model_cfg = cfg.modelInferenceConfigurations["default"]
     model_args = {
         "model_id": orchestrator_model_cfg.modelId,
@@ -136,34 +135,19 @@ def create_agent(
         conversation_manager=_create_conversation_manager(
             cfg.conversationManager, logger
         ),
-        # trace_attributes=trace_attributes,
+        # TODO - activate tracing --> trace_attributes=trace_attributes,
     )
 
-    # adding callback here
-    def my_callback(event: AfterToolInvocationEvent) -> None:
-        if event.selected_tool and event.selected_tool.tool_name.startswith(
-            "retrieve_from_kb"
-        ):
-            logger.debug(f"Event result: {event.result}")
-            sources = event.result.get("content", [{}])[0].get("json", {}).get("retrievalResults", [])  # type: ignore
-            if not sources:
-                logger.warning("No sources found")
-                return
-            logger.debug(f"First source: {sources[0]}")
-            citations = Citation(
-                retrievedReferences=[
-                    RetrievedReference.model_validate(s) for s in sources
-                ]
-            )
-            formatter = FormatCitations([citations])
-            refs = formatter.get_references()
-            logger.debug(f"References: {refs}")
-            if "references" in metadata:
-                metadata["references"].append(refs)
-            else:
-                metadata["references"] = refs
-
-    agent.hooks.add_callback(AfterToolInvocationEvent, my_callback)
+    callbacks = AgentCallbacks(metadata)
+    if any(
+        [t.name.startswith(RETRIEVE_FROM_KB_PREFIX) for t in agent_configuration.tools]
+    ):
+        logger.info(
+            "Adding callback to register into metadata the sources retrieved from the Knowledge Base"
+        )
+        agent.hooks.add_callback(
+            AfterToolInvocationEvent, callbacks.retrieve_from_kb_callback
+        )
 
     return agent
 
@@ -205,12 +189,12 @@ def _initialize_tools(
     agent_tools = []
     for tool_name in (elem.name for elem in agent_configuration.tools):
         params = agent_configuration.toolParameters[tool_name]
-        if tool_name.startswith("retrieve_from_kb"):
+        if tool_name.startswith(RETRIEVE_FROM_KB_PREFIX):
             kb_id = params["kb_id"]
             retrieval_cfg = RetrievalConfiguration.model_validate(
                 params["retrieval_cfg"]
             )
-            tool_factory = AVAILABLE_TOOLS["retrieve_from_kb"]["factory"]
+            tool_factory = AVAILABLE_TOOLS[RETRIEVE_FROM_KB_PREFIX]["factory"]
             tool = tool_factory(kb_id=kb_id, cfg=retrieval_cfg)
 
             agent_tools.append(tool)

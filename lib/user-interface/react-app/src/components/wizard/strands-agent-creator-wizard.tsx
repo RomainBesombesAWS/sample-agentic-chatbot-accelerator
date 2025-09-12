@@ -72,6 +72,7 @@ export default function StrandsAgentCreatorWizard({
 
     const addTool = (toolName: string | undefined) => {
         if (!toolName) return;
+        // TODO - ! the following must match content of RETRIEVE_FROM_KB_PREFIX
         if (toolName === "retrieve_from_kb") {
             return;
         }

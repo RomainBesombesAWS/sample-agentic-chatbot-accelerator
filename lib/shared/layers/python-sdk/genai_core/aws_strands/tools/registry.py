@@ -5,7 +5,7 @@
 # ----------------------------------------------------------------------
 from typing import Any
 
-from .constants import TOOL_DESCRIPTIONS
+from .constants import RETRIEVE_FROM_KB_PREFIX, TOOL_DESCRIPTIONS
 from .factory import ToolFactory
 
 AVAILABLE_TOOLS: dict[str, dict[str, Any]] = {
@@ -14,7 +14,7 @@ AVAILABLE_TOOLS: dict[str, dict[str, Any]] = {
         "factory": ToolFactory.create_get_current_time,
         "invokes_sub_agent": False,
     },
-    "retrieve_from_kb": {
+    RETRIEVE_FROM_KB_PREFIX: {
         "factory": ToolFactory.create_retrieval_tool,
         "include_in_list": False,  # exclude because connectors to KBs are managed in a dedicated manner
     },
