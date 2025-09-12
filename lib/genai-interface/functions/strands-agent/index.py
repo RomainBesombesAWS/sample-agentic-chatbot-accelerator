@@ -92,8 +92,16 @@ def handle_heartbeat(record: InputModel) -> None:
 
 @tracer.capture_method
 def handle_run(record: InputModel) -> None:
-    logger.info(f"User [{record.userId}] adding message to [{record.data.sessionId}]")
-    logger.info(f"Input prompt: [{record.data.text}]")
+    logger.info(
+        "User added a message to a chatbot session",
+        extra={
+            "event": {
+                "user": record.userId,
+                "session": record.data.sessionId,
+                "prompt": record.data.text,
+            }
+        },
+    )
 
     if record.data.text is None:
         err_msg = "Run request must contain a prompt"
@@ -111,6 +119,13 @@ def handle_run(record: InputModel) -> None:
         prefix=f"user-{record.userId}",
     )
 
+    logger.info(
+        "Loading inference configuration",
+        extra={
+            "configName": record.data.inferenceConfigName,
+            "configValue": json.loads(record.data.inferenceConfig),
+        },
+    )
     run_agent_cfg = RunAgentConfiguration.model_validate_json(
         record.data.inferenceConfig
     )
@@ -135,10 +150,16 @@ def handle_run(record: InputModel) -> None:
             appsync_client,
         )
     )
-
-    logger.info(f"Agent thinking process: [{rationale}]")
-    logger.info(f"Final answer: [{generated_answer}]")
-    logger.info(f"Answer metadata: {metadata}")
+    logger.info(
+        "Agent done running",
+        extra={
+            "agentResults": {
+                "finalAnswer": generated_answer,
+                "thinkingProcess": rationale,
+                "metadata": metadata,
+            }
+        },
+    )
 
     # Save to DynamoDB for conversation rendering in the UI
     save_conversation_exchange(
@@ -153,8 +174,9 @@ def handle_run(record: InputModel) -> None:
         "sessionId": record.data.sessionId,
         "messageId": record.data.messageId,
         "type": "text",
-        # TODO add metadata
     }
+    # TODO add all the metadata not just the references from KB
+    # ? see https://app.asana.com/1/8442528107068/project/1209123769819597/task/1210947208623401
     if metadata.get("references"):
         response_data["references"] = json.dumps(metadata["references"])
     send_to_client(
@@ -177,25 +199,25 @@ async def handle_stream(
     session_id: str,
     appsync_client: AppSyncClient,
 ) -> Tuple[str, str]:
-    """Handles streaming responses from the Bedrock knowledge base.
+    """Handles streaming responses from Strands Agent.
 
-    This function processes the streaming response from Bedrock by:
-    1. Collecting tokens into a list and tracking their positions
-    2. Creating new tokens with position and value information
-    3. Publishing tokens to AppSync for real-time client updates
-    4. Combining tokens into the final response text
-    5. Extracting plot IDs from <plot_id></plot_id> tags
+    Processes streaming responses from Bedrock by collecting tokens, tracking positions,
+    publishing real-time updates to clients via AppSync, and assembling the final response.
 
     Args:
-        caller (BaseCaller): The caller object for making Bedrock requests
-        query (str): The query text to send to Bedrock
-        user_id (str): ID of the user making the request
-        session_id (str): ID of the current chat session
-        appsync_client (AppSyncClient): Client for publishing updates to AppSync
+        caller (StrandsAgentCaller): Agent caller instance for making Bedrock requests
+        query (str): User query text to send to Bedrock
+        user_id (str): Unique identifier for the requesting user
+        session_id (str): Unique identifier for the current chat session
+        appsync_client (AppSyncClient): Client for publishing real-time updates to AppSync
 
     Returns:
-        Tuple[str, str]: The complete response text, thinking tokens
+        tuple[str, str]: Tuple containing:
+            - Complete response text from the agent
+            - Thinking process tokens concatenated into a string
 
+    Raises:
+        AssertionError: If an unknown stream event flag is encountered
     """
     thinking_token_pos = 0
     thinking_tokens: List[Token] = []
@@ -260,7 +282,14 @@ mutation Mutation($data: String!, $sessionId: String!, $userId: String!) {
                 },
             )
             logger.debug(
-                f"Sent token of type [{strand_token.flag}] with value [{new_token.value}] at position [{new_token.position}]"
+                "Sent new token to the client",
+                extra={
+                    "payload": {
+                        "type": strand_token.flag,
+                        "value": new_token.value,
+                        "position": new_token.position,
+                    }
+                },
             )
             if strand_token.flag == EStreamEvent.FINAL_RESPONSE_TOKEN:
                 final_token_pos += 1
@@ -337,12 +366,13 @@ def record_handler(record: SQSRecord) -> None:
     """
     payload: str = record.body
     message = json.loads(payload)
-    logger.info("Message in payload successfully parsed.")
+    logger.debug("Message in payload successfully parsed.", extra={"message": message})
     logger.debug(message)
     logger.debug(json.loads(message["Message"]))
     detail: InputModel = parse(json.loads(message["Message"]), InputModel)
-    logger.info("Message's details successfully parsed.")
-    logger.debug(detail)
+    logger.info(
+        "Message's details successfully parsed.", extra={"messageContent": detail}
+    )
 
     try:
         if detail.action == ChatbotAction.RUN:
@@ -415,12 +445,3 @@ def handler(event, context: LambdaContext):
         processor=processor,
         context=context,
     )
-
-
-# @event_parser(model=InputModel)
-# @logger.inject_lambda_context(log_event=True)
-# @tracer.capture_lambda_handler
-# def handler(event: InputModel, _):
-#     handle_run(event)
-
-#     return {"statusCode": 200, "body": {"stub": "This is just to test the app."}}

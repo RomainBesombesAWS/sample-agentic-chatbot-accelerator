@@ -76,12 +76,20 @@ def create_agent(
     Returns:
         Agent: Configured Agent instance with specified model, tools and conversation manager
     """
-    logger.info(f"Orchestrator agent name: {cfg.agentName}")
-    logger.info(f"Orchestrator agent version: {cfg.agentVersion}")
     logger.info(
-        f"Number of orchestration model configurations: {len(cfg.modelInferenceConfigurations)}"
+        "Creating an agent",
+        extra={
+            "agentProps": {
+                "name": cfg.agentName,
+                "version": cfg.agentVersion,
+                "conversationManager": cfg.conversationManager.value,
+                # TODO - refactor to have a single one --> if we want to adapt for sub-agent use tools' parameter
+                "orchestratingModelCfg": cfg.modelInferenceConfigurations.get(
+                    "default"
+                ),
+            }
+        },
     )
-    logger.info(f"Conversation manager: {cfg.conversationManager.value}")
 
     agent_configuration = get_strands_configuration_impl(
         TABLE,
@@ -89,6 +97,16 @@ def create_agent(
         agent_name=cfg.agentName,
         agent_version=cfg.agentVersion,
         logger=logger,
+    )
+    logger.info(
+        "Loaded agent's configuration",
+        extra={
+            "agentCfg": {
+                "instructions": agent_configuration.instructions,
+                "tools": agent_configuration.tools,
+                "toolParameters": agent_configuration.toolParameters,
+            }
+        },
     )
 
     # TODO - move the following FOR to a dedicated function in the tool factory
