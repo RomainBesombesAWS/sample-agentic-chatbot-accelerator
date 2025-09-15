@@ -15,7 +15,7 @@ from strands.agent.conversation_manager import (
 from strands.models import BedrockModel
 
 from ..bedrock.types import RetrievalConfiguration
-from .tools.constants import RETRIEVE_FROM_KB_PREFIX
+from .tools.constants import INVOKE_SUBAGENT_PREFIX, RETRIEVE_FROM_KB_PREFIX
 from .types import EConversationManagerType, ModelConfiguration
 
 if TYPE_CHECKING:
@@ -106,8 +106,12 @@ def initialize_tools(
             agent_tools.append(tool)
 
             logger.info(f"Connected knowledge base {kb_id} to the agent")
-        if tool_name in AVAILABLE_TOOLS:
-            record = AVAILABLE_TOOLS[tool_name]
+        if tool_name in AVAILABLE_TOOLS or tool_name.startswith(INVOKE_SUBAGENT_PREFIX):
+            record = (
+                AVAILABLE_TOOLS[tool_name]
+                if tool_name in AVAILABLE_TOOLS
+                else AVAILABLE_TOOLS[INVOKE_SUBAGENT_PREFIX]
+            )
             tool_factory = record["factory"]
             logger.info(
                 f"Initializing the tool named [{tool_name}]",
@@ -116,8 +120,10 @@ def initialize_tools(
             if record.get("invokes_sub_agent", False):
                 logger.info("The tool invokes a sub-agent")
                 params["user_id"] = user_id
-                params["model"] = orchestrator
+                params["orchestrator_model"] = orchestrator
 
+            if "invokesSubAgent" in params:
+                del params["invokesSubAgent"]
             agent_tools.append(tool_factory(**params))
             logger.info(f"Added tool {tool_name} to the agent")
 

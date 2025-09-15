@@ -161,10 +161,21 @@ class InvokeSubAgentTool(AbstractToolObject):
         )
 
     def _tool_implementation(self, query: str) -> str:
+        """Invokes a sub-agent to process the given query.
+
+        Args:
+            query (str): The query text to be processed by the sub-agent.
+
+        Returns:
+            str: The response from the sub-agent, or an error message if the sub-agent fails.
+
+        Raises:
+            Exception: If the sub-agent encounters an error during processing.
+        """
         try:
             sub_agent_response = str(self._agent(query))
             self._logger.info(
-                f"The tool {self._tool.tool_name} generate a final response",
+                f"The tool {self._tool.tool_name} generated a final response",
                 extra={"agentResponse": sub_agent_response},
             )
         except Exception as err:

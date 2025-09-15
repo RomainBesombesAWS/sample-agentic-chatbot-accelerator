@@ -421,6 +421,8 @@ export default function StrandsAgentCreatorWizard({
                                                                                 ] = {
                                                                                     agentName,
                                                                                     agentVersion: 1,
+                                                                                    invokesSubAgent:
+                                                                                        true,
                                                                                 };
 
                                                                                 return {

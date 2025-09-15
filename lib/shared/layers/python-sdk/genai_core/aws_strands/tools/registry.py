@@ -27,6 +27,11 @@ AVAILABLE_TOOLS: dict[str, dict[str, Any]] = {
         "invokes_sub_agent": True,
         "description": TOOL_DESCRIPTIONS[INVOKE_SUBAGENT_PREFIX],
     },
+    "get_weather_forecast": {
+        "description": TOOL_DESCRIPTIONS["get_weather_forecast"],
+        "factory": ToolFactory.create_get_weather_forecast,
+        "invokes_sub_agent": False,
+    },
 }
 
 

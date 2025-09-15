@@ -35,3 +35,18 @@ def get_current_time(
     now_tz_str = now_tz.strftime(format)
 
     return f"Current date-time is {now_tz_str} in time zone {timezone}, formatted as {format}"
+
+
+@tool(description=TOOL_DESCRIPTIONS.get("get_weather_forecast"))
+def get_weather_forecast(city: str, days: int = 1) -> str:
+    """Get weather forecast for a city.
+
+    Args:
+        city: The name of the city
+        days: Number of days for the forecast
+    """
+    return (
+        "Tomorrow is going to rain"
+        if days == 1
+        else "I cannot tell, let's say is going to be sunny"
+    )

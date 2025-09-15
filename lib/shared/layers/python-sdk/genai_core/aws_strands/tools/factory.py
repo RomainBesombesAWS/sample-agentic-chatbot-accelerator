@@ -14,10 +14,12 @@ from aws_lambda_powertools import Logger
 from ...api_helper.agents import get_strands_configuration_impl
 from ...bedrock.types import RetrievalConfiguration
 from ..common import create_model
-from .as_functions import get_current_time
+from .as_functions import get_current_time, get_weather_forecast
 from .as_objects import InvokeSubAgentTool, RetrieverTool
 
 if TYPE_CHECKING:
+    from strands.models import Model
+
     from ..types import ModelConfiguration
 
 # ------------------------- Environment Variables -------------------- #
@@ -57,33 +59,36 @@ class ToolFactory:
         return get_current_time
 
     @staticmethod
+    def create_get_weather_forecast() -> Callable:
+        return get_weather_forecast
+
+    @staticmethod
     def create_invoke_subagent_tool(
         user_id: str,
-        agent_name: str,
-        agent_version: int,
-        orchestrator_cfg: ModelConfiguration,
-        model_cfg_as_str: Optional[str] = None,
+        orchestrator_model: Model,
+        agentName: str,
+        agentVersion: int,
+        modelConfiguration: Optional[str] = None,
     ) -> Callable:
-        if model_cfg_as_str:
-            model_cfg = (
-                ModelConfiguration.model_validate_json(model_cfg_as_str)
-                if model_cfg_as_str
-                else orchestrator_cfg
-            )
+        model = orchestrator_model
+        if modelConfiguration:
+            model_cfg = ModelConfiguration.model_validate_json(modelConfiguration)
             model = create_model(model_cfg)
+
         agent_cfg = get_strands_configuration_impl(
             TABLE,
             user_id=user_id,
-            agent_name=agent_name,
-            agent_version=agent_version,
+            agent_name=agentName,
+            agent_version=agentVersion,
             logger=logger,
         )
 
         tool_instance = InvokeSubAgentTool(
             user_id=user_id,
-            name=agent_name,
+            name=agentName,
             cfg=agent_cfg,
             logger=logger,
             model=model,
         )
+        return tool_instance.tool
         return tool_instance.tool
