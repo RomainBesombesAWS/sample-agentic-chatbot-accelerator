@@ -9,11 +9,16 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 from botocore.client import BaseClient
-from strands import tool
+from strands import Agent, tool
 
 from ...bedrock.types import RetrievalConfiguration
+from ..common import initialize_tools
+from ..tools.constants import INVOKE_SUBAGENT_PREFIX, RETRIEVE_FROM_KB_PREFIX
+from ..types import AgentConfiguration
 
 if TYPE_CHECKING:
+    from aws_lambda_powertools import Logger
+    from strands.models import Model
     from strands.tools.decorator import DecoratedFunctionTool
 
 
@@ -99,7 +104,7 @@ class RetrieverTool(AbstractToolObject):
 
         super().__init__(
             description=f"Retrieves relevant information from a knowledge with the following description: {kb_description}",
-            name=f"retrieve_from_kb_{kb_name}",
+            name=f"{RETRIEVE_FROM_KB_PREFIX}_{kb_name}",
         )
 
     def _tool_implementation(self, query: str) -> dict:
@@ -121,3 +126,51 @@ class RetrieverTool(AbstractToolObject):
 
         data = {"retrievalResults": response.get("retrievalResults")}
         return {"status": "success", "content": [{"json": data}]}
+
+
+# ------------------------------------------------------------------------ #
+# ------------------------------------------------------------------------ #
+class InvokeSubAgentTool(AbstractToolObject):
+    def __init__(
+        self,
+        user_id: str,
+        name: str,
+        cfg: AgentConfiguration,
+        model: Model,
+        logger: Logger,
+    ) -> None:
+        self._logger = logger
+        self._agent = Agent(
+            model=model,
+            system_prompt=cfg.instructions,
+            tools=initialize_tools(
+                user_id=user_id,
+                agent_configuration=cfg,
+                logger=self._logger,
+                orchestrator=model,
+            ),
+            callback_handler=None,
+            # TODO - check if creating conversation manager is really needed
+            # TODO - activate tracing --> trace_attributes=trace_attributes,
+        )
+
+        self._role = "fetching weather forecast"  # TODO have it as part of the AgentConfiguration
+        super().__init__(
+            description=f"Invoke a sub-agent responsible for {self._role}",
+            name=f"{INVOKE_SUBAGENT_PREFIX}_{name}",
+        )
+
+    def _tool_implementation(self, query: str) -> str:
+        try:
+            sub_agent_response = str(self._agent(query))
+            self._logger.info(
+                f"The tool {self._tool.tool_name} generate a final response",
+                extra={"agentResponse": sub_agent_response},
+            )
+        except Exception as err:
+            self._logger.error("The subagent failed", extra={"errMessage": str(err)})
+            sub_agent_response = (
+                f"Error in the sub-agent responsible for {self._role}: {str(err)}"
+            )
+
+        return sub_agent_response

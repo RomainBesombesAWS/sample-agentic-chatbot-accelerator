@@ -6,44 +6,25 @@
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 import boto3
 from strands import Agent
-from strands.agent.conversation_manager import (
-    NullConversationManager,
-    SlidingWindowConversationManager,
-    SummarizingConversationManager,
-)
 from strands.experimental.hooks import AfterToolInvocationEvent
-from strands.models import BedrockModel
 
 from ...api_helper.agents import get_strands_configuration_impl
-from ...bedrock.types import RetrievalConfiguration
+from ..common import create_conversation_manager, create_model, initialize_tools
 from ..tools.constants import RETRIEVE_FROM_KB_PREFIX
-from ..tools.registry import AVAILABLE_TOOLS
-from ..types import EConversationManagerType, RunAgentConfiguration
+from ..types import RunAgentConfiguration
 from .callbacks import AgentCallbacks
 
 if TYPE_CHECKING:
     from aws_lambda_powertools import Logger
-    from strands.agent.conversation_manager import ConversationManager
     from strands.session.s3_session_manager import S3SessionManager
 
-    from ..types import AgentConfiguration
 
 # ------------------------- Environment Variables -------------------- #
 AGENT_TABLE_NAME = os.environ["AGENTS_TABLE_NAME"]
-MODELS_THAT_SUPPORT_CACHING = (
-    "us.amazon.nova-micro-v1:0",
-    "us.amazon.nova-lite-v1:0",
-    "us.amazon.nova-pro-v1:0",
-    "us.anthropic.claude-sonnet-4-20250514-v1:0",
-    "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
-    "us.anthropic.claude-3-5-sonnet-20241022-v2:0",
-    "us.anthropic.anthropic.claude-3-5-haiku-20241022-v1:0",
-)
-
 # -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #
@@ -112,27 +93,20 @@ def create_agent(
     )
 
     orchestrator_model_cfg = cfg.modelInferenceConfigurations["default"]
-    model_args = {
-        "model_id": orchestrator_model_cfg.modelId,
-        "cache_prompt": (
-            "default"
-            if orchestrator_model_cfg.modelId in MODELS_THAT_SUPPORT_CACHING
-            else None
-        ),
-        "max_tokens": orchestrator_model_cfg.parameters.maxTokens,
-        "temperature": orchestrator_model_cfg.parameters.temperature,
-        "top_p": orchestrator_model_cfg.parameters.topP,
-        "stop_sequences": orchestrator_model_cfg.parameters.stopSequences,
-    }
-    bedrock_model = BedrockModel(**model_args)
+    bedrock_model = create_model(orchestrator_model_cfg)
 
     agent = Agent(
         model=bedrock_model,
         system_prompt=agent_configuration.instructions,
         session_manager=session_manager,
-        tools=_initialize_tools(agent_configuration, logger),
+        tools=initialize_tools(
+            user_id=user_id,
+            agent_configuration=agent_configuration,
+            logger=logger,
+            orchestrator=bedrock_model,
+        ),
         callback_handler=None,
-        conversation_manager=_create_conversation_manager(
+        conversation_manager=create_conversation_manager(
             cfg.conversationManager, logger
         ),
         # TODO - activate tracing --> trace_attributes=trace_attributes,
@@ -150,65 +124,3 @@ def create_agent(
         )
 
     return agent
-
-
-def _create_conversation_manager(
-    manager: EConversationManagerType, logger
-) -> ConversationManager:
-    """
-    Creates and returns a conversation manager instance based on the specified type.
-
-
-    Args:
-        manager (EConversationManagerType): The type of conversation manager to create
-        logger: Logger instance for logging warnings
-
-    Returns:
-        ConversationManager: An instance of the specified conversation manager type.
-        Defaults to SlidingWindowConversationManager if an unexpected type is provided.
-    """
-    # TODO - set conversation manager parameters
-    if manager == EConversationManagerType.SLIDING_WINDOW:
-        out = SlidingWindowConversationManager()
-    elif manager == EConversationManagerType.SUMMARIZING:
-        out = SummarizingConversationManager()
-    elif manager == EConversationManagerType.NULL:
-        out = NullConversationManager()
-    else:
-        logger.warning(
-            f"Unexpected conversation manager {manager}. Defaulting to SLIDING_WINDOW"
-        )
-        out = SlidingWindowConversationManager()
-
-    return out
-
-
-def _initialize_tools(
-    agent_configuration: AgentConfiguration, logger: Logger
-) -> list[Callable]:
-    agent_tools = []
-    for tool_name in (elem.name for elem in agent_configuration.tools):
-        params = agent_configuration.toolParameters[tool_name]
-        if tool_name.startswith(RETRIEVE_FROM_KB_PREFIX):
-            kb_id = params["kb_id"]
-            retrieval_cfg = RetrievalConfiguration.model_validate(
-                params["retrieval_cfg"]
-            )
-            tool_factory = AVAILABLE_TOOLS[RETRIEVE_FROM_KB_PREFIX]["factory"]
-            tool = tool_factory(kb_id=kb_id, cfg=retrieval_cfg)
-
-            agent_tools.append(tool)
-
-            logger.info(f"Connected knowledge base {kb_id} to the agent")
-        if tool_name in AVAILABLE_TOOLS:
-            record = AVAILABLE_TOOLS[tool_name]
-            tool_factory = record["factory"]
-            logger.info(
-                f"Initializing the tool named [{tool_name}]",
-                extra={"parameters": agent_configuration.toolParameters.get(tool_name)},
-            )
-
-            agent_tools.append(tool_factory(**params))
-            logger.info(f"Added tool {tool_name} to the agent")
-
-    return agent_tools

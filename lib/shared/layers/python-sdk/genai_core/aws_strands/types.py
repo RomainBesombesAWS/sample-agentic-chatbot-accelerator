@@ -48,9 +48,10 @@ class AgentTool(BaseModel):
 
 
 class AgentConfiguration(BaseModel):
+    # TODO add role: str & use it to format the content of "instructions"
     instructions: str
     tools: Sequence[AgentTool]
-    toolParameters: Mapping[str, Mapping]
+    toolParameters: dict[str, dict]
 
     @model_validator(mode="after")
     def validate_tool_parameters(self):

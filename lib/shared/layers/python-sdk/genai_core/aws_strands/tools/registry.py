@@ -5,7 +5,11 @@
 # ----------------------------------------------------------------------
 from typing import Any
 
-from .constants import RETRIEVE_FROM_KB_PREFIX, TOOL_DESCRIPTIONS
+from .constants import (
+    INVOKE_SUBAGENT_PREFIX,
+    RETRIEVE_FROM_KB_PREFIX,
+    TOOL_DESCRIPTIONS,
+)
 from .factory import ToolFactory
 
 AVAILABLE_TOOLS: dict[str, dict[str, Any]] = {
@@ -17,6 +21,11 @@ AVAILABLE_TOOLS: dict[str, dict[str, Any]] = {
     RETRIEVE_FROM_KB_PREFIX: {
         "factory": ToolFactory.create_retrieval_tool,
         "include_in_list": False,  # exclude because connectors to KBs are managed in a dedicated manner
+    },
+    INVOKE_SUBAGENT_PREFIX: {
+        "factory": ToolFactory.create_invoke_subagent_tool,
+        "invokes_sub_agent": True,
+        "description": TOOL_DESCRIPTIONS[INVOKE_SUBAGENT_PREFIX],
     },
 }
 
