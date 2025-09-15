@@ -20,10 +20,12 @@ import {
 } from "@cloudscape-design/components";
 import { generateClient } from "aws-amplify/api";
 import { useEffect, useState } from "react";
-import { KnowledgeBase, Tool } from "../../API";
+import { KnowledgeBase, StrandsAgent, Tool } from "../../API";
 import {
     listAvailableTools as listAvailableToolsQuery,
     listKnowledgeBases as listKnowledgeBasesQuery,
+    listStrandAgentVersion as listStrandAgentVersionQuery,
+    listStrandsAgents as listStrandsAgentsQuery,
 } from "../../graphql/queries";
 import { AgentTool, AwsStrandsAgentConfiguration } from "./types";
 
@@ -47,21 +49,28 @@ export default function StrandsAgentCreatorWizard({
         toolParameters: initialData?.toolParameters || {},
     });
     const [availableTools, setAvailableTools] = useState<Tool[]>([]);
+    const [availableAgents, setAvailableAgents] = useState<StrandsAgent[]>([]);
+    const [agentVersions, setAgentVersions] = useState<Record<string, number[]>>({});
 
     const apiClient = generateClient();
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [kbResult, toolsResult] = await Promise.all([
+                const [kbResult, toolsResult, agentsResult] = await Promise.all([
                     apiClient.graphql({ query: listKnowledgeBasesQuery }),
                     apiClient.graphql({ query: listAvailableToolsQuery }),
+                    apiClient.graphql({ query: listStrandsAgentsQuery }),
                 ]);
 
                 setKnowledgeBases(kbResult.data!.listKnowledgeBases);
 
                 if (toolsResult.data?.listAvailableTools) {
                     setAvailableTools(toolsResult.data.listAvailableTools);
+                }
+
+                if (agentsResult.data?.listStrandsAgents) {
+                    setAvailableAgents(agentsResult.data.listStrandsAgents);
                 }
             } catch (error) {
                 console.error("Failed to fetch data:", error);
@@ -78,16 +87,24 @@ export default function StrandsAgentCreatorWizard({
         }
 
         const selectedTool = availableTools.find((t) => t.name === toolName);
+        const isInvokeSubAgent = selectedTool?.invokesSubAgent || false;
+
+        // Use original name for the tool, but we'll rename it when agent is selected
         const newTool: AgentTool = {
             name: toolName,
-            invokeSubAgent: selectedTool?.invokesSubAgent || false,
+            invokeSubAgent: isInvokeSubAgent,
         };
+
+        const initialParams = selectedTool?.invokesSubAgent
+            ? { agentName: "", agentVersion: 1 }
+            : {};
+
         setConfig((prev) => ({
             ...prev,
             tools: [...prev.tools, newTool],
             toolParameters: {
                 ...prev.toolParameters,
-                [toolName]: {},
+                [toolName]: initialParams,
             },
         }));
     };
@@ -144,6 +161,26 @@ export default function StrandsAgentCreatorWizard({
                 toolParameters: newToolParameters,
             };
         });
+    };
+
+    const fetchAgentVersions = async (agentName: string) => {
+        if (agentVersions[agentName]) return;
+
+        try {
+            const result = await apiClient.graphql({
+                query: listStrandAgentVersionQuery,
+                variables: { agentName },
+            });
+
+            if (result.data?.listStrandAgentVersion) {
+                setAgentVersions((prev) => ({
+                    ...prev,
+                    [agentName]: result.data!.listStrandAgentVersion,
+                }));
+            }
+        } catch (error) {
+            console.error("Failed to fetch agent versions:", error);
+        }
     };
 
     const availableKnowledgeBases = knowledgeBases
@@ -240,14 +277,240 @@ export default function StrandsAgentCreatorWizard({
                                         .map((tool, index) => (
                                             <Container
                                                 key={index}
-                                                header={<Header variant="h3">{tool.name}</Header>}
+                                                header={
+                                                    <Header
+                                                        variant="h3"
+                                                        actions={
+                                                            <Button
+                                                                variant="icon"
+                                                                iconName="close"
+                                                                onClick={() =>
+                                                                    removeTool(tool.name)
+                                                                }
+                                                            />
+                                                        }
+                                                    >
+                                                        {tool.name}
+                                                    </Header>
+                                                }
                                             >
-                                                <Button
-                                                    variant="link"
-                                                    onClick={() => removeTool(tool.name)}
-                                                >
-                                                    Remove Tool
-                                                </Button>
+                                                <SpaceBetween direction="vertical" size="s">
+                                                    {tool.invokeSubAgent && (
+                                                        <>
+                                                            <FormField
+                                                                label="Agent Name"
+                                                                description="Select the sub-agent to invoke"
+                                                                errorText={
+                                                                    tool.invokeSubAgent &&
+                                                                    !config.toolParameters[
+                                                                        tool.name
+                                                                    ]?.agentName
+                                                                        ? "Agent name is required"
+                                                                        : ""
+                                                                }
+                                                            >
+                                                                <Select
+                                                                    placeholder={
+                                                                        availableAgents
+                                                                            .filter(
+                                                                                (agent) =>
+                                                                                    agent.agentName !==
+                                                                                    config.agentName,
+                                                                            )
+                                                                            .filter(
+                                                                                (agent) =>
+                                                                                    !Object.values(
+                                                                                        config.toolParameters,
+                                                                                    ).some(
+                                                                                        (params) =>
+                                                                                            params.agentName ===
+                                                                                            agent.agentName,
+                                                                                    ),
+                                                                            ).length === 0
+                                                                            ? "No agents available to be attached, please create a new one or remove this tool"
+                                                                            : "Select an agent..."
+                                                                    }
+                                                                    disabled={
+                                                                        availableAgents
+                                                                            .filter(
+                                                                                (agent) =>
+                                                                                    agent.agentName !==
+                                                                                    config.agentName,
+                                                                            )
+                                                                            .filter(
+                                                                                (agent) =>
+                                                                                    !Object.values(
+                                                                                        config.toolParameters,
+                                                                                    ).some(
+                                                                                        (params) =>
+                                                                                            params.agentName ===
+                                                                                            agent.agentName,
+                                                                                    ),
+                                                                            ).length === 0
+                                                                    }
+                                                                    options={availableAgents
+                                                                        .filter(
+                                                                            (agent) =>
+                                                                                agent.agentName !==
+                                                                                config.agentName,
+                                                                        )
+                                                                        .filter(
+                                                                            (agent) =>
+                                                                                !Object.values(
+                                                                                    config.toolParameters,
+                                                                                ).some(
+                                                                                    (params) =>
+                                                                                        params.agentName ===
+                                                                                        agent.agentName,
+                                                                                ),
+                                                                        )
+                                                                        .map((agent) => ({
+                                                                            label: agent.agentName,
+                                                                            value: agent.agentName,
+                                                                        }))}
+                                                                    selectedOption={
+                                                                        config.toolParameters[
+                                                                            tool.name
+                                                                        ]?.agentName
+                                                                            ? {
+                                                                                  label: config
+                                                                                      .toolParameters[
+                                                                                      tool.name
+                                                                                  ].agentName,
+                                                                                  value: config
+                                                                                      .toolParameters[
+                                                                                      tool.name
+                                                                                  ].agentName,
+                                                                              }
+                                                                            : null
+                                                                    }
+                                                                    onChange={({ detail }) => {
+                                                                        if (
+                                                                            detail.selectedOption
+                                                                                ?.value
+                                                                        ) {
+                                                                            const agentName =
+                                                                                detail
+                                                                                    .selectedOption
+                                                                                    .value;
+                                                                            const newToolName = `invoke_subagent_${agentName}`;
+
+                                                                            // Remove old tool and add new one with updated name
+                                                                            setConfig((prev) => {
+                                                                                const newTools =
+                                                                                    prev.tools.map(
+                                                                                        (t) =>
+                                                                                            t.name ===
+                                                                                            tool.name
+                                                                                                ? {
+                                                                                                      ...t,
+                                                                                                      name: newToolName,
+                                                                                                  }
+                                                                                                : t,
+                                                                                    );
+
+                                                                                const newToolParameters =
+                                                                                    {
+                                                                                        ...prev.toolParameters,
+                                                                                    };
+                                                                                delete newToolParameters[
+                                                                                    tool.name
+                                                                                ];
+                                                                                newToolParameters[
+                                                                                    newToolName
+                                                                                ] = {
+                                                                                    agentName,
+                                                                                    agentVersion: 1,
+                                                                                };
+
+                                                                                return {
+                                                                                    ...prev,
+                                                                                    tools: newTools,
+                                                                                    toolParameters:
+                                                                                        newToolParameters,
+                                                                                };
+                                                                            });
+
+                                                                            fetchAgentVersions(
+                                                                                agentName,
+                                                                            );
+                                                                        }
+                                                                    }}
+                                                                />
+                                                            </FormField>
+                                                            {config.toolParameters[tool.name]
+                                                                ?.agentName && (
+                                                                <FormField
+                                                                    label="Agent Version"
+                                                                    description="Select the version of the sub-agent"
+                                                                >
+                                                                    <Select
+                                                                        placeholder="Select a version..."
+                                                                        disabled={
+                                                                            !config.toolParameters[
+                                                                                tool.name
+                                                                            ]?.agentName
+                                                                        }
+                                                                        options={
+                                                                            config.toolParameters[
+                                                                                tool.name
+                                                                            ]?.agentName &&
+                                                                            agentVersions[
+                                                                                config
+                                                                                    .toolParameters[
+                                                                                    tool.name
+                                                                                ].agentName
+                                                                            ]
+                                                                                ? agentVersions[
+                                                                                      config
+                                                                                          .toolParameters[
+                                                                                          tool.name
+                                                                                      ].agentName
+                                                                                  ].map(
+                                                                                      (
+                                                                                          version,
+                                                                                      ) => ({
+                                                                                          label: version.toString(),
+                                                                                          value: version.toString(),
+                                                                                      }),
+                                                                                  )
+                                                                                : []
+                                                                        }
+                                                                        selectedOption={
+                                                                            config.toolParameters[
+                                                                                tool.name
+                                                                            ]?.agentVersion
+                                                                                ? {
+                                                                                      label: config.toolParameters[
+                                                                                          tool.name
+                                                                                      ].agentVersion.toString(),
+                                                                                      value: config.toolParameters[
+                                                                                          tool.name
+                                                                                      ].agentVersion.toString(),
+                                                                                  }
+                                                                                : null
+                                                                        }
+                                                                        onChange={({ detail }) => {
+                                                                            if (
+                                                                                detail
+                                                                                    .selectedOption
+                                                                                    ?.value
+                                                                            ) {
+                                                                                updateToolParameter(
+                                                                                    tool.name,
+                                                                                    "agentVersion",
+                                                                                    detail
+                                                                                        .selectedOption
+                                                                                        .value,
+                                                                                );
+                                                                            }
+                                                                        }}
+                                                                    />
+                                                                </FormField>
+                                                            )}
+                                                        </>
+                                                    )}
+                                                </SpaceBetween>
                                             </Container>
                                         ))
                                 )}
@@ -352,6 +615,12 @@ export default function StrandsAgentCreatorWizard({
     const isStepValid = (stepIndex: number) => {
         if (stepIndex === 0) {
             return config.instructions.trim() !== "";
+        }
+        if (stepIndex === 1) {
+            // Check if all invoke_sub_agent tools have an agent selected
+            return !config.tools.some(
+                (tool) => tool.invokeSubAgent && !config.toolParameters[tool.name]?.agentName,
+            );
         }
         return true;
     };
