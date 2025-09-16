@@ -131,6 +131,24 @@ class RetrieverTool(AbstractToolObject):
 # ------------------------------------------------------------------------ #
 # ------------------------------------------------------------------------ #
 class InvokeSubAgentTool(AbstractToolObject):
+    """A tool for invoking sub-agents to process specialized tasks.
+
+    This class provides functionality to create and invoke sub-agents that can handle specific
+    types of queries based on their configured roles and tools.
+
+    Args:
+        user_id (str): The ID of the user making the request
+        name (str): The name identifier for this sub-agent tool
+        cfg (AgentConfiguration): Configuration parameters for the sub-agent
+        agent_role (str): The role/purpose of this sub-agent
+        model (Model): The model to be used by the sub-agent
+        logger (Logger): Logger instance for tracking sub-agent activity
+
+    Attributes:
+        _logger (Logger): Logger instance for the sub-agent
+        _agent (Agent): The configured sub-agent instance
+    """
+
     def __init__(
         self,
         user_id: str,
@@ -151,7 +169,6 @@ class InvokeSubAgentTool(AbstractToolObject):
                 orchestrator=model,
             ),
             callback_handler=None,
-            # TODO - check if creating conversation manager is really needed
             # TODO - activate tracing --> trace_attributes=trace_attributes,
         )
 

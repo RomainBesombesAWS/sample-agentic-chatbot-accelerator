@@ -29,11 +29,28 @@ class EConversationManagerType(Enum):
 
 
 class ModelConfiguration(BaseModel):
+    """Configuration class for model inference settings.
+
+    Attributes:
+        modelId (str): Identifier for the model to be used
+        parameters (InferenceConfig): Configuration parameters for model inference
+    """
+
     modelId: str
     parameters: InferenceConfig
 
 
 class RunAgentConfiguration(BaseModel):
+    """Configuration class for running an agent.
+
+    Attributes:
+        agentName (str): Name of the agent to run
+        agentVersion (int): Version number of the agent
+        modelInferenceConfigurations (Mapping[str, ModelConfiguration]): Map of model configurations
+        conversationManager (EConversationManagerType): Type of conversation manager to use,
+            defaults to SLIDING_WINDOW
+    """
+
     agentName: str
     agentVersion: int
     modelInferenceConfigurations: Mapping[str, ModelConfiguration]
@@ -43,18 +60,46 @@ class RunAgentConfiguration(BaseModel):
 
 
 class AgentTool(BaseModel):
+    """Configuration class for an agent tool.
+
+    Attributes:
+        name (str): Name of the tool
+        invokesSubAgent (bool): Whether this tool invokes a sub-agent, defaults to False
+    """
+
     name: str
     invokesSubAgent: bool = False
 
 
 class AgentConfiguration(BaseModel):
-    # TODO add role: str & use it to format the content of "instructions"
+    """Configuration class for an agent defining its instructions, tools and tool parameters.
+
+
+    Attributes:
+        instructions (str): Instructions/prompt for the agent
+        tools (Sequence[AgentTool]): List of tools available to the agent
+        toolParameters (dict[str, dict]): Parameters for each tool, keyed by tool name
+    """
+
     instructions: str
     tools: Sequence[AgentTool]
     toolParameters: dict[str, dict]
 
     @model_validator(mode="after")
     def validate_tool_parameters(self):
+        """Validates that tool parameters match the defined tools.
+
+        Checks that:
+        - All tool parameter keys correspond to defined tools
+        - Sub-agent tools have required agentName and agentVersion parameters
+
+        Returns:
+            AgentConfiguration: The validated configuration object
+
+        Raises:
+            ValueError: If validation fails due to missing or invalid parameters
+        """
+        # TODO - check if this stills makes sense after refactoring
         tool_names = {tool.name for tool in self.tools}
         invalid_keys = set(self.toolParameters.keys()) - tool_names
         if invalid_keys:

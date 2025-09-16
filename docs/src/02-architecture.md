@@ -77,97 +77,40 @@ Processed documents are stored in the _dataSourcePrefix_ (see `configs.ts`, e.g.
 
 The Logos platform integrates [AWS Strands](https://github.com/awslabs/strands) as its primary agentic framework, providing sophisticated conversational AI capabilities with tool integration and streaming responses. AWS Strands is an open-source framework that enables the creation of intelligent agents capable of reasoning, tool usage, and maintaining conversation context.
 
-### Agent Architecture
+The agent system is built around several key components that work together to provide a seamless conversational experience. The [create_agent](../../lib/shared/layers/python-sdk/genai_core/aws_strands/agents/factory.py) factory function serves as the central orchestrator for agent initialization, performing configuration loading, tool initialization, and model setup in a coordinated workflow.
 
-The agent system is built around several key components that work together to provide a seamless conversational experience. The [create_agent](lib/shared/layers/python-sdk/genai_core/aws_strands/agents/factory.py) factory function serves as the central orchestrator for agent initialization. It performs the following operations:
+Configuration loading retrieves agent configurations from DynamoDB using the agent name and version as composite keys. Each configuration includes system instructions that define the agent's instruction, tool definitions specifying available capabilities, tool parameters for configuring specific tool instances, and access control settings distinguishing between private and public agents.
 
-1. **Configuration Loading**: Retrieves agent configurations from DynamoDB using the agent name and version as composite keys. Each configuration includes:
-   - System instructions that define the agent's behavior and personality
-   - Tool definitions specifying available capabilities
-   - Tool parameters for configuring specific tool instances
-   - Access control settings (private vs. public agents)
+Tool initialization dynamically instantiates tools based on the agent configuration. Knowledge Base Tools create dedicated retrieval capabilities for each connected Amazon Bedrock Knowledge Base, allowing agents to access domain-specific information. Registry Tools initialize standard utilities from the [AVAILABLE_TOOLS](../../lib/shared/layers/python-sdk/genai_core/aws_strands/tools/registry.py) registry, such as date and time functions. The system also supports an "Agents as Tools" pattern, enabling tools that invoke other agents to implement orchestrator design patterns.
 
-2. **Tool Initialization**: Dynamically instantiates tools based on the agent configuration:
-   - **Knowledge Base Tools**: Creates dedicated retrieval tools for each connected Amazon Bedrock Knowledge Base, allowing agents to access domain-specific information
-   - **Registry Tools**: Initializes standard tools from the [AVAILABLE_TOOLS](lib/shared/layers/python-sdk/genai_core/aws_strands/tools/registry.py) registry, such as date/time utilities
-   - **Custom Tools**: Supports extensible tool definitions for specialized use cases
+Model configuration sets up the Amazon Bedrock model with specified parameters including model selection (supporting Nova, Claude, and other Bedrock models), inference parameters such as temperature, top-p, max tokens, and stop sequences, plus prompt caching for supported models to improve performance.
 
-3. **Model Configuration**: Sets up the Amazon Bedrock model with specified parameters including:
-   - Model selection (supporting Nova, Claude, and other Bedrock models)
-   - Inference parameters (temperature, top-p, max tokens, stop sequences)
-   - Prompt caching for supported models to improve performance
+The platform supports multiple conversation management strategies to handle chat history and context effectively. The sliding window approach maintains a configurable window of recent messages for context while managing memory usage. The summarizing strategy automatically condenses older conversation history to preserve context while reducing token consumption. The null strategy treats each interaction independently without maintaining conversation state.
 
-
-The platform supports multiple conversation management strategies to handle chat history and context:
-
-- **Sliding Window**: Maintains a configurable window of recent messages for context while managing memory usage
-- **Summarizing**: Automatically summarizes older conversation history to preserve context while reducing token consumption
-- **Null**: Treats each interaction independently without maintaining conversation state
-
-
-Agent sessions are persisted using Amazon S3, enabling:
-
-- Conversation continuity across multiple interactions
-- Scalable session storage without operational overhead
-- Automatic session cleanup and management
+Agent sessions are persisted using Amazon S3, enabling conversation continuity across multiple interactions, scalable session storage without operational overhead, and automatic session cleanup and management.
 
 ### Streaming Response Handling
 
-The [StrandsAgentCaller](lib/shared/layers/python-sdk/genai_core/aws_strands/agents/runner.py) manages real-time streaming of agent responses through a sophisticated token processing system:
+The [StrandsAgentCaller](../../lib/shared/layers/python-sdk/genai_core/aws_strands/agents/runner.py) manages real-time streaming of agent responses through a sophisticated token processing system that categorizes response tokens into three types: thinking tokens that represent the agent's internal reasoning process, providing transparency into decision-making; final response tokens that contain the actual response content intended for the user; and stream complete signals that mark the end of the response stream.
 
-The streaming system categorizes response tokens into three types:
+Responses are delivered to the frontend through AWS AppSync's real-time capabilities using WebSocket connections for low-latency streaming, GraphQL mutations (`publishResponse`) to broadcast tokens to connected clients, and automatic reconnection with error handling to ensure reliable delivery.
 
-- **Thinking Tokens**: Represent the agent's internal reasoning process, providing transparency into decision-making
-- **Final Response Tokens**: Contain the actual response content intended for the user
-- **Stream Complete**: Signals the end of the response stream
+### AI Tools
 
+The agent tool system provides extensible capabilities through a registry-based architecture encompassing three essential types of tools.
 
-Responses are delivered to the frontend through AWS AppSync's real-time capabilities:
+- [RetrieverTool](../../lib/shared/layers/python-sdk/genai_core/aws_strands/tools/as_objects.py#72) enables agents to query Amazon Bedrock Knowledge Bases, with tool names dynamically defined based on knowledge base metadata to support multiple knowledge base connections per agent.
+- [InvokeSubAgentTool](../../lib/shared/layers/python-sdk/genai_core/aws_strands/tools/as_objects.py#133) enables agents to invoke specialized sub-agents as tools, taking a JSON string input containing the payload to pass to the sub-agent, with payload specifications defined by end users through the role form in the Logos application.
+- [Tools as functions](../../lib/shared/layers/python-sdk/genai_core/aws_strands/tools/as_functions.py) contain a set of tools that require no configuration beyond LLM input argument parsing. This section is project-specific and designed for extension. Logos includes pre-built examples such as a Date/Time Tool that provides current date and time information with timezone support, and a Weather stub Tool that returns consistent forecasts for testing parameter parsing in multi-agent scenarios.
 
-- WebSocket connections enable low-latency streaming
-- GraphQL mutations (`publishResponse`) broadcast tokens to connected clients
-- Automatic reconnection and error handling ensure reliable delivery
+It's important to note that [tools as objects](../../lib/shared/layers/python-sdk/genai_core/aws_strands/tools/as_objects.py) are parameterized tools requiring runtime configuration beyond the LLM's parsing capabilities. For example, the knowledge base ID serves as such a configuration element in the retriever tool.
 
-### Tool System
-
-The agent tool system provides extensible capabilities through a registry-based architecture.
-
-The [RetrieverTool](lib/shared/layers/python-sdk/genai_core/aws_strands/tools/definitions.py) enables agents to query Amazon Bedrock Knowledge Bases:
-
-- Dynamic tool naming based on knowledge base metadata
-- Configurable retrieval parameters (search strategy, result count, confidence thresholds)
-- Automatic citation extraction and reference formatting
-- Support for multiple knowledge bases per agent
-
-
-The platform includes the following pre-built tools:
-
-- **Date/Time Tool**: Provides current date and time information with timezone support
-
-
-The [tool registry](lib/shared/layers/python-sdk/genai_core/aws_strands/tools/registry.py) maintains a catalog of available tools with metadata including:
-
-- Tool descriptions for agent understanding
-- Function references for execution
-- Sub-agent invocation flags for hierarchical agent architectures
+The [tool registry](lib/shared/layers/python-sdk/genai_core/aws_strands/tools/registry.py) maintains a catalog of available tools with metadata including tool descriptions for documentation, factory functions that create tools upon invocation, and sub-agent invocation flags for hierarchical agent architectures.
 
 ### Integration with Logos Platform
 
-The AWS Strands integration seamlessly connects with other Logos components:
-
-- **Authentication**: Leverages Amazon Cognito for user identity and access control
-- **Real-time Updates**: Uses AWS AppSync for streaming responses and notifications
-- **Document Processing**: Integrates with the document pipeline for knowledge base updates
-- **Configuration Management**: Stores agent configurations in Amazon DynamoDB for scalability and performance
+The AWS Strands integration seamlessly connects with other Logos components through authentication via Amazon Cognito for user identity and access control, real-time updates using AWS AppSync for streaming responses and notifications, document processing integration with the document pipeline for knowledge base updates, and configuration management that stores agent configurations in Amazon DynamoDB for scalability and performance.
 
 ### Future Enhancements
 
-The following enhancements are planned for the AWS Strands integration:
-
-- **Advanced Tool Configuration**
-  - *Parameterized Tools*: Implementation of tools that require runtime configuration, such as text-to-Athena query tools where data source locations are specified as parameters
-  - *Dynamic Tool Loading*: Allow users to register MCP server from the application for dynamic tool loading
-
-- **Hierarchical Agent Architecture**
-  - *Sub-Agent Support*: Recursive agent initialization to enable agents that can invoke other specialized agents as tools
-  - *Agent Orchestration*: Support all the multi-agent orchestration approaches (Graph, Workflow, Swarm)
+Planned enhancements for the AWS Strands integration include advanced tool configuration with dynamic tool loading that will allow users to register MCP servers from the application, and multi-agent orchestration approaches including Graph, Workflow, and Swarm patterns.

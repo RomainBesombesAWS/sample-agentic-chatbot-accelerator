@@ -43,21 +43,16 @@ def create_agent(
     logger: Logger,
     metadata: dict,
 ) -> Agent:
-    """
-    Creates and configures an Agent instance with the specified parameters.
+    """Creates and configures a Strands Agent
 
-    The function performs the following steps:
-    1. Logs agent configuration details
-    2. Retrieves agent configuration from DynamoDB
-    3. Sets up agent tools including knowledge base retrieval
-    4. Configures the Bedrock model with specified parameters
-    5. Creates and returns the Agent instance with all components
+    Support single agent and multi-agent with agents as tools
 
     Args:
         user_id (str): The unique identifier for the user
         cfg (RunAgentConfiguration): Configuration object containing agent settings
         session_manager (S3SessionManager): Manager for handling agent session state
         logger (Logger): Logger instance for recording agent operations
+        metadata (dict): Dictionary containing metadata about the agent execution
 
     Returns:
         Agent: Configured Agent instance with specified model, tools and conversation manager

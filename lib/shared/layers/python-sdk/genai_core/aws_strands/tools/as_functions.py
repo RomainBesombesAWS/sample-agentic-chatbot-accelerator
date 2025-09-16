@@ -41,6 +41,8 @@ def get_current_time(
 def get_weather_forecast(city: str, days: int = 1) -> str:
     """Get weather forecast for a city.
 
+    Dummy agent for demo purposes only
+
     Args:
         city: The name of the city
         days: Number of days for the forecast

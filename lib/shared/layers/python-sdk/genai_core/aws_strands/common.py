@@ -32,7 +32,6 @@ MODELS_THAT_SUPPORT_CACHING = (
     "us.amazon.nova-pro-v1:0",
     "us.anthropic.claude-sonnet-4-20250514-v1:0",
     "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
-    "us.anthropic.claude-3-5-sonnet-20241022-v2:0",
     "us.anthropic.anthropic.claude-3-5-haiku-20241022-v1:0",
 )
 # -------------------------------------------------------------------- #
@@ -121,6 +120,7 @@ def initialize_tools(
                 logger.info("The tool invokes a sub-agent")
                 params["user_id"] = user_id
                 params["orchestrator_model"] = orchestrator
+                # TODO - add possibility to specify a different inference configuration than the one used by the orchestrator
 
             if "invokesSubAgent" in params:
                 del params["invokesSubAgent"]
@@ -131,6 +131,16 @@ def initialize_tools(
 
 
 def create_model(cfg: ModelConfiguration) -> BedrockModel:
+    """Creates a BedrockModel instance with the specified configuration.
+
+    Args:
+        cfg (ModelConfiguration): Configuration object containing model parameters including
+            modelId, maxTokens, temperature, topP and stopSequences.
+
+    Returns:
+        BedrockModel: Initialized BedrockModel instance with the provided configuration.
+            Will enable prompt caching if the model ID is in MODELS_THAT_SUPPORT_CACHING.
+    """
     model_args = {
         "model_id": cfg.modelId,
         "cache_prompt": (
