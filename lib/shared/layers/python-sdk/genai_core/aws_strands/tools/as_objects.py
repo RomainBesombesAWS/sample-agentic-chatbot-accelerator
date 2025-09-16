@@ -136,6 +136,7 @@ class InvokeSubAgentTool(AbstractToolObject):
         user_id: str,
         name: str,
         cfg: AgentConfiguration,
+        agent_role: str,
         model: Model,
         logger: Logger,
     ) -> None:
@@ -154,7 +155,7 @@ class InvokeSubAgentTool(AbstractToolObject):
             # TODO - activate tracing --> trace_attributes=trace_attributes,
         )
 
-        self._role = "fetching weather forecast"  # TODO have it as part of the AgentConfiguration
+        self._role = agent_role
         super().__init__(
             description=f"Invoke a sub-agent responsible for {self._role}",
             name=f"{INVOKE_SUBAGENT_PREFIX}_{name}",

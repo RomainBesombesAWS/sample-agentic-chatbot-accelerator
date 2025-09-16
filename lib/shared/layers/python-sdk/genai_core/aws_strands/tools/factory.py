@@ -68,6 +68,7 @@ class ToolFactory:
         orchestrator_model: Model,
         agentName: str,
         agentVersion: int,
+        role: str,
         modelConfiguration: Optional[str] = None,
     ) -> Callable:
         model = orchestrator_model
@@ -89,6 +90,6 @@ class ToolFactory:
             cfg=agent_cfg,
             logger=logger,
             model=model,
+            agent_role=role,
         )
-        return tool_instance.tool
         return tool_instance.tool
