@@ -1,9 +1,9 @@
 init-python-env:
 	uv venv
 install-main:
-	uv sync --no-group dev --no-group local
+	uv sync --no-group dev
 install-all:
-	uv sync --group local
+	uv sync
 build-doc:
 	mkdocs build
 serve-doc:
