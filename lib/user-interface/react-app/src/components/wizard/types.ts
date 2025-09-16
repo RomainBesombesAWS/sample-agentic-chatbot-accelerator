@@ -100,7 +100,7 @@ export interface RunStrandsAgentConfiguration {
 
 export interface AgentTool {
     name: string;
-    invokeSubAgent: boolean;
+    invokesSubAgent: boolean;
 }
 
 export interface AwsStrandsAgentConfiguration {

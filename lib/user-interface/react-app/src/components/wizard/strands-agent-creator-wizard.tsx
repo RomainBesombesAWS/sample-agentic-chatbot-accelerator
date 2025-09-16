@@ -42,12 +42,21 @@ export default function StrandsAgentCreatorWizard({
 }: StrandsAgentCreatorWizardProps) {
     const [activeStepIndex, setActiveStepIndex] = useState(0);
     const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
-    const [config, setConfig] = useState<AwsStrandsAgentConfiguration>({
-        agentName: initialData?.agentName || "",
-        instructions: initialData?.instructions || "",
-        tools: initialData?.tools || [],
-        toolParameters: initialData?.toolParameters || {},
+    const [config, setConfig] = useState<AwsStrandsAgentConfiguration>(() => {
+        const tools = initialData?.tools || [];
+        const processedTools = tools.map((tool) => ({
+            ...tool,
+            invokesSubAgent: tool.name.startsWith("invoke_subagent_") || tool.invokesSubAgent,
+        }));
+
+        return {
+            agentName: initialData?.agentName || "",
+            instructions: initialData?.instructions || "",
+            tools: processedTools,
+            toolParameters: initialData?.toolParameters || {},
+        };
     });
+
     const [availableTools, setAvailableTools] = useState<Tool[]>([]);
     const [availableAgents, setAvailableAgents] = useState<StrandsAgent[]>([]);
     const [agentVersions, setAgentVersions] = useState<Record<string, number[]>>({});
@@ -87,16 +96,16 @@ export default function StrandsAgentCreatorWizard({
         }
 
         const selectedTool = availableTools.find((t) => t.name === toolName);
-        const isInvokeSubAgent = selectedTool?.invokesSubAgent || false;
+        const isInvokesSubAgent = selectedTool?.invokesSubAgent || false;
 
         // Use original name for the tool, but we'll rename it when agent is selected
         const newTool: AgentTool = {
             name: toolName,
-            invokeSubAgent: isInvokeSubAgent,
+            invokesSubAgent: isInvokesSubAgent,
         };
 
         const initialParams = selectedTool?.invokesSubAgent
-            ? { agentName: "", agentVersion: 1 }
+            ? { agentName: "", agentVersion: 1, role: "" }
             : {};
 
         setConfig((prev) => ({
@@ -125,7 +134,7 @@ export default function StrandsAgentCreatorWizard({
     const addKnowledgeBase = (kbId: string | undefined) => {
         if (!kbId) return;
         const toolName = `retrieve_from_kb_${kbId}`;
-        const newTool: AgentTool = { name: toolName, invokeSubAgent: false };
+        const newTool: AgentTool = { name: toolName, invokesSubAgent: false };
 
         setConfig((prev) => ({
             ...prev,
@@ -173,10 +182,30 @@ export default function StrandsAgentCreatorWizard({
             });
 
             if (result.data?.listStrandAgentVersion) {
+                const versions = result.data.listStrandAgentVersion;
+                const latestVersion = Math.max(...versions);
+
                 setAgentVersions((prev) => ({
                     ...prev,
-                    [agentName]: result.data!.listStrandAgentVersion,
+                    [agentName]: versions,
                 }));
+
+                // Update tool parameters to use latest version
+                setConfig((prev) => {
+                    const newToolParameters = { ...prev.toolParameters };
+                    Object.keys(newToolParameters).forEach((toolName) => {
+                        if (newToolParameters[toolName]?.agentName === agentName) {
+                            newToolParameters[toolName] = {
+                                ...newToolParameters[toolName],
+                                agentVersion: latestVersion,
+                            };
+                        }
+                    });
+                    return {
+                        ...prev,
+                        toolParameters: newToolParameters,
+                    };
+                });
             }
         } catch (error) {
             console.error("Failed to fetch agent versions:", error);
@@ -295,13 +324,13 @@ export default function StrandsAgentCreatorWizard({
                                                 }
                                             >
                                                 <SpaceBetween direction="vertical" size="s">
-                                                    {tool.invokeSubAgent && (
+                                                    {tool.invokesSubAgent && (
                                                         <>
                                                             <FormField
                                                                 label="Agent Name"
                                                                 description="Select the sub-agent to invoke"
                                                                 errorText={
-                                                                    tool.invokeSubAgent &&
+                                                                    tool.invokesSubAgent &&
                                                                     !config.toolParameters[
                                                                         tool.name
                                                                     ]?.agentName
@@ -510,6 +539,35 @@ export default function StrandsAgentCreatorWizard({
                                                                     />
                                                                 </FormField>
                                                             )}
+                                                            {config.toolParameters[tool.name]
+                                                                ?.agentName &&
+                                                                config.toolParameters[tool.name]
+                                                                    ?.agentVersion && (
+                                                                    <FormField
+                                                                        label="Role"
+                                                                        description="Describe the role of this sub-agent for the orchestrator"
+                                                                    >
+                                                                        <Textarea
+                                                                            value={
+                                                                                config
+                                                                                    .toolParameters[
+                                                                                    tool.name
+                                                                                ]?.role || ""
+                                                                            }
+                                                                            onChange={({
+                                                                                detail,
+                                                                            }) =>
+                                                                                updateToolParameter(
+                                                                                    tool.name,
+                                                                                    "role",
+                                                                                    detail.value,
+                                                                                )
+                                                                            }
+                                                                            placeholder="Enter the role of this sub-agent..."
+                                                                            rows={8}
+                                                                        />
+                                                                    </FormField>
+                                                                )}
                                                         </>
                                                     )}
                                                 </SpaceBetween>
@@ -621,7 +679,7 @@ export default function StrandsAgentCreatorWizard({
         if (stepIndex === 1) {
             // Check if all invoke_sub_agent tools have an agent selected
             return !config.tools.some(
-                (tool) => tool.invokeSubAgent && !config.toolParameters[tool.name]?.agentName,
+                (tool) => tool.invokesSubAgent && !config.toolParameters[tool.name]?.agentName,
             );
         }
         return true;
