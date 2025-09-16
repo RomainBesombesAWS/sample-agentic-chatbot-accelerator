@@ -23,6 +23,18 @@ def get_strands_configuration_impl(
 ) -> AgentConfiguration:
     try:
         # Get the configuration from the table based on agentName and agentVersion
+        if isinstance(agent_version, str):
+            agent_version = int(agent_version)
+
+        logger.info(
+            "Querying from DynamoDB table that contains strands agents",
+            extra={
+                "payload": {
+                    "agentName": agent_name,
+                    "agentVersion": agent_version,
+                }
+            },
+        )
         response = table.get_item(
             Key={"AgentName": agent_name, "AgentVersion": agent_version}
         )
@@ -42,6 +54,10 @@ def get_strands_configuration_impl(
             instructions=item["Instructions"],
             tools=[AgentTool(**tool) for tool in item["Tools"]],
             toolParameters=item["ToolsParams"],
+        )
+        logger.info(
+            "Correctly loaded configuration from the DynamoDB table",
+            extra={"result": config.model_dump()},
         )
 
     except Exception as e:
