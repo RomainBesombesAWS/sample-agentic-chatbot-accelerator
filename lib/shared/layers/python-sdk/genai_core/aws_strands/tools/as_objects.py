@@ -155,9 +155,8 @@ class InvokeSubAgentTool(AbstractToolObject):
             # TODO - activate tracing --> trace_attributes=trace_attributes,
         )
 
-        self._role = agent_role
         super().__init__(
-            description=f"Invoke a sub-agent responsible for {self._role}",
+            description=agent_role,
             name=f"{INVOKE_SUBAGENT_PREFIX}_{name}",
         )
 
@@ -165,7 +164,7 @@ class InvokeSubAgentTool(AbstractToolObject):
         """Invokes a sub-agent to process the given query.
 
         Args:
-            query (str): The query text to be processed by the sub-agent.
+            query (str): Stringified JSON that contains the payload specified in the tool description.
 
         Returns:
             str: The response from the sub-agent, or an error message if the sub-agent fails.

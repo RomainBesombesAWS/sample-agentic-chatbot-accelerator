@@ -10,7 +10,10 @@ from typing import TYPE_CHECKING
 
 import boto3
 from strands import Agent
-from strands.experimental.hooks import AfterToolInvocationEvent
+from strands.experimental.hooks import (
+    AfterToolInvocationEvent,
+    BeforeToolInvocationEvent,
+)
 
 from ...api_helper.agents import get_strands_configuration_impl
 from ..common import create_conversation_manager, create_model, initialize_tools
@@ -112,7 +115,9 @@ def create_agent(
         # TODO - activate tracing --> trace_attributes=trace_attributes,
     )
 
-    callbacks = AgentCallbacks(metadata)
+    callbacks = AgentCallbacks(metadata, logger)
+
+    agent.hooks.add_callback(BeforeToolInvocationEvent, callbacks.log_tool_entries)
     if any(
         [t.name.startswith(RETRIEVE_FROM_KB_PREFIX) for t in agent_configuration.tools]
     ):
