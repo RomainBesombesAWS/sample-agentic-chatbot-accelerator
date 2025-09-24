@@ -99,6 +99,7 @@ def create_agent(
         session_manager=session_manager,
         tools=initialize_tools(
             user_id=user_id,
+            session_id=session_manager.session_id,
             agent_configuration=agent_configuration,
             logger=logger,
             orchestrator=bedrock_model,

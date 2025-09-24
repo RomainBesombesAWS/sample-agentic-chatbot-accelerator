@@ -69,6 +69,7 @@ def create_conversation_manager(
 
 def initialize_tools(
     user_id: str,
+    session_id: str,
     agent_configuration: AgentConfiguration,
     orchestrator: Model,
     logger: Logger,
@@ -119,6 +120,7 @@ def initialize_tools(
             if record.get("invokes_sub_agent", False):
                 logger.info("The tool invokes a sub-agent")
                 params["user_id"] = user_id
+                params["session_id"] = session_id
                 params["orchestrator_model"] = orchestrator
                 # TODO - add possibility to specify a different inference configuration than the one used by the orchestrator
 

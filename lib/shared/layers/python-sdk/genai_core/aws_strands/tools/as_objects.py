@@ -5,11 +5,13 @@
 # ------------------------------------------------------------------------ #
 from __future__ import annotations
 
+import os
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 from botocore.client import BaseClient
 from strands import Agent, tool
+from strands.session.s3_session_manager import S3SessionManager
 
 from ...bedrock.types import RetrievalConfiguration
 from ..common import initialize_tools
@@ -152,6 +154,7 @@ class InvokeSubAgentTool(AbstractToolObject):
     def __init__(
         self,
         user_id: str,
+        session_id: str,
         name: str,
         cfg: AgentConfiguration,
         agent_role: str,
@@ -159,16 +162,26 @@ class InvokeSubAgentTool(AbstractToolObject):
         logger: Logger,
     ) -> None:
         self._logger = logger
+
+        session_manager = S3SessionManager(
+            session_id=f"{session_id}-subagent-{name}",
+            bucket=os.environ["SESSION_MANAGER_BUCKET"],
+            prefix=f"user-{user_id}",
+        )
+
         self._agent = Agent(
+            name=name,
             model=model,
             system_prompt=cfg.instructions,
             tools=initialize_tools(
                 user_id=user_id,
+                session_id=session_id,
                 agent_configuration=cfg,
                 logger=self._logger,
                 orchestrator=model,
             ),
             callback_handler=None,
+            session_manager=session_manager,
             # TODO - activate tracing --> trace_attributes=trace_attributes,
         )
 
@@ -197,8 +210,6 @@ class InvokeSubAgentTool(AbstractToolObject):
             )
         except Exception as err:
             self._logger.error("The subagent failed", extra={"errMessage": str(err)})
-            sub_agent_response = (
-                f"Error in the sub-agent responsible for {self._role}: {str(err)}"
-            )
+            sub_agent_response = f"Error in the sub-agent responsible for {self.get_tool_description()}: {str(err)}"
 
         return sub_agent_response

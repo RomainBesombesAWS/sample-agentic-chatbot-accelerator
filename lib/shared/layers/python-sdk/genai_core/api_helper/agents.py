@@ -21,6 +21,22 @@ def get_strands_configuration_impl(
     agent_version: int,
     logger: Logger,
 ) -> AgentConfiguration:
+    """Retrieves agent configuration from DynamoDB table based on agent name and version.
+
+    Args:
+        table (Any): DynamoDB table object containing agent configurations
+        user_id (str): ID of the user requesting the configuration
+        agent_name (str): Name of the agent to retrieve configuration for
+        agent_version (int): Version number of the agent configuration
+        logger (Logger): Logger object for logging operations
+
+    Returns:
+        AgentConfiguration: Configuration object containing agent instructions, tools and parameters
+
+    Raises:
+        CustomException: If agent configuration is not found or if user is unauthorized access to private configuration
+        Exception: For any other errors during retrieval
+    """
     try:
         # Get the configuration from the table based on agentName and agentVersion
         if isinstance(agent_version, str):

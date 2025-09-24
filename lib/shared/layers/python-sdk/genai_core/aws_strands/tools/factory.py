@@ -89,6 +89,7 @@ class ToolFactory:
     @staticmethod
     def create_invoke_subagent_tool(
         user_id: str,
+        session_id: str,
         orchestrator_model: Model,
         agentName: str,
         agentVersion: int,
@@ -123,6 +124,7 @@ class ToolFactory:
 
         tool_instance = InvokeSubAgentTool(
             user_id=user_id,
+            session_id=session_id,
             name=agentName,
             cfg=agent_cfg,
             logger=logger,
