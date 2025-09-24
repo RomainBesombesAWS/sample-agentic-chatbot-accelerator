@@ -35,5 +35,5 @@ multi_line_output = 3
 line_length = 88  # To match black's default line length
 
 [tool.ruff]
-lint.extend-select = ["E", "F"]  # Example: select error and flake8 rules
-lint.extend-ignore = ["E111", "E114", "E117", "E201", "E202", "E203", "E221", "E222", "E225", "E231", "E241", "E251", "E271", "E272", "E275", "E501", "I"]
+select = ["E", "F"]  # Example: select error and flake8 rules
+ignore = ["E501"]
