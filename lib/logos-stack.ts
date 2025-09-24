@@ -4,6 +4,7 @@ import * as sns from "aws-cdk-lib/aws-sns";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
+import { LogosAgentCoreContainer } from "./agent-core-temp";
 import { ChatbotApi } from "./api";
 import { Authentication } from "./authentication";
 import { Cleanup } from "./cleanup";
@@ -182,6 +183,8 @@ export class LogosStack extends cdk.Stack {
             kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
             knowledgeBases: knowledgeBases,
         });
+        // temp below
+        new LogosAgentCoreContainer(this, "AgentCoreInfra", {});
 
         // Suppressing CDK-NAG errors:
         NagSuppressions.addResourceSuppressionsByPath(
