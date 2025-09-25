@@ -517,7 +517,11 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 spellcheck={true}
                 maxRows={6}
                 minRows={1}
-                onAction={() => handleSendMessage(state.value.trim())}
+                onAction={() => {
+                    if (state.value.trim() !== "") {
+                        handleSendMessage(state.value.trim());
+                    }
+                }}
                 value={state.value}
                 actionButtonIconName="send"
                 placeholder={"Ask a question"}
@@ -531,6 +535,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                         ? "Send message button - suppressed"
                         : "Send message"
                 }
+                disableActionButton={state.value.trim() === ""}
                 disabled={
                     props.running ||
                     props.configuration === null ||
