@@ -184,7 +184,7 @@ export class LogosStack extends cdk.Stack {
             knowledgeBases: knowledgeBases,
         });
         // temp below
-        new LogosAgentCoreContainer(this, "AgentCoreInfra", {});
+        new LogosAgentCoreContainer(this, "AgentCoreInfra", { shared });
 
         // Suppressing CDK-NAG errors:
         NagSuppressions.addResourceSuppressionsByPath(
