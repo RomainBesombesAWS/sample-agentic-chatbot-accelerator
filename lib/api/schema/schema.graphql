@@ -101,6 +101,13 @@ type Tool @aws_cognito_user_pools {
     invokesSubAgent: Boolean!
 }
 
+type AgentCoreRuntimeResult @aws_cognito_user_pools {
+    status: ResponseStatus!
+    agentRuntimeArn: String
+    agentRuntimeId: String
+    agentRuntimeVersion: String
+}
+
 type Mutation {
     # Messages
     sendQuery(data: String): String @aws_cognito_user_pools
@@ -128,6 +135,8 @@ type Mutation {
     batchUpdateMetadata(metadataFile: String!): AdminOpsResult @aws_cognito_user_pools
     # Strands
     createStrandsAgentConfig(agentName: String!, configValue: String!): AdminOpsResult @aws_cognito_user_pools
+    # AgentCore
+    createAgentCoreRuntime(agentName: String!, configValue: String!): AgentCoreRuntimeResult @aws_cognito_user_pools
 }
 
 type Subscription {

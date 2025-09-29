@@ -19,6 +19,7 @@ import * as sqs from "aws-cdk-lib/aws-sqs";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 
+import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
 import { generatePrefix } from "../shared/utils";
@@ -40,6 +41,8 @@ export interface ChatbotApiProps {
     readonly dataPrivateBucket: s3.Bucket;
     readonly dataPrivateBucketAccessRole: iam.Role;
     readonly queueStartPipeline: cdk.aws_sqs.Queue;
+    readonly agentCoreContainer: DockerImageAsset;
+    readonly agentCoreExecutionRole: iam.Role;
 }
 
 /**

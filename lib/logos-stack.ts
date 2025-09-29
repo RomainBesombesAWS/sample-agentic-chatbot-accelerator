@@ -107,6 +107,9 @@ export class LogosStack extends cdk.Stack {
 
         const auth = new Authentication(this, "Authentication", props.config);
 
+        // temp below
+        const agentCoreInfra = new LogosAgentCoreContainer(this, "AgentCoreInfra", { shared });
+
         const api = new ChatbotApi(this, "ChatbotApi", {
             shared,
             config: props.config,
@@ -121,6 +124,8 @@ export class LogosStack extends cdk.Stack {
             dataPrivateBucket: dataPrivateBucket.dataPrivateBucket,
             dataPrivateBucketAccessRole: dataPrivateBucket.dataPrivateBucketAccessRole,
             queueStartPipeline: DataProcessing._queueStartPipeline,
+            agentCoreContainer: agentCoreInfra.imageAsset,
+            agentCoreExecutionRole: agentCoreInfra.executionRole,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {

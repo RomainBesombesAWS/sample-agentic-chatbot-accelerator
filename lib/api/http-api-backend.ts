@@ -20,6 +20,7 @@ import { readFileSync } from "fs";
 import { parse } from "graphql";
 import * as path from "path";
 
+import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
 import { generatePrefix } from "../shared/utils";
@@ -43,6 +44,8 @@ export interface HttpApiBackendProps {
     readonly vectorCollection: VectorCollection;
     readonly kbRole: iam.IRole;
     readonly queueStartPipeline: cdk.aws_sqs.Queue;
+    readonly agentCoreContainer: DockerImageAsset;
+    readonly agentCoreExecutionRole: iam.Role;
 }
 
 /**
@@ -225,6 +228,10 @@ export class HttpApiBackend extends Construct {
                 ) {
                     continue;
                 }
+                // These resolvers are handled by dedicated Lambda
+                if (fieldName == "createAgentCoreRuntime") {
+                    continue;
+                }
                 props.api.createResolver(`${fieldName}-resolver`, {
                     typeName: operationType,
                     fieldName: fieldName,
@@ -260,31 +267,91 @@ export class HttpApiBackend extends Construct {
             runtime: appsync.FunctionRuntime.JS_1_0_0,
         });
 
+        // Create Lambda resolver for creation of AgentCore Runtime
+        const agentCoreRuntimeCreationResolver = new lambda.Function(
+            this,
+            "AgentCoreRuntimeCreationResolver",
+            {
+                functionName: `${prefix}-createAgentCoreRuntimeResolver`,
+                code: props.shared.sharedCode.bundleWithLambdaAsset(
+                    path.join(__dirname, "./functions/create-agentcore-runtime-handler"),
+                ),
+                handler: "index.handler",
+                architecture: props.shared.lambdaArchitecture,
+                layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
+                logRetention: logs.RetentionDays.ONE_WEEK,
+                memorySize: 128,
+                environment: {
+                    ...props.shared.defaultEnvironmentVariables,
+                    CONTAINER_URI: props.agentCoreContainer.imageUri,
+                    AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
+                },
+                runtime: props.shared.pythonRuntime,
+                timeout: cdk.Duration.minutes(1),
+                tracing: lambda.Tracing.ACTIVE,
+            },
+        );
+        // TODO - restrict permissions
+        agentCoreRuntimeCreationResolver.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: [
+                    "*",
+                    // "bedrock-agentcore:*",
+                    // "bedrock-agentcore:CreateAgentRuntime",
+                    // "bedrock-agentcore:CreateAgentRuntimeEndpoint",
+                    // "bedrock-agentcore:ListAgentRuntimes",
+                ],
+                resources: [
+                    "*",
+                    // `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,
+                ],
+            }),
+        );
+        const functionAgentCoreDataSource = props.api.addLambdaDataSource(
+            "CreateAgentCoreRuntimeDataSource",
+            agentCoreRuntimeCreationResolver,
+            {
+                name: `${prefix}-createAgentCoreRuntimeDataSource`,
+            },
+        );
+        props.api.createResolver("createAgentCoreRuntime-resolver", {
+            typeName: "Mutation",
+            fieldName: "createAgentCoreRuntime",
+            dataSource: functionAgentCoreDataSource,
+        });
+
         this.appSyncLambdaResolver = lambdaResolver;
 
-        NagSuppressions.addResourceSuppressions(
-            functionDataSource,
-            [
-                {
-                    id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-            ],
-            true,
-        );
-        NagSuppressions.addResourceSuppressions(
+        // NagSuppressions.addResourceSuppressions(
+        //     functionDataSource,
+        //     [
+        //         {
+        //             id: "AwsSolutions-IAM5",
+        //             reason: "IAM role implicitly created by CDK.",
+        //         },
+        //     ],
+        //     true,
+        // );
+        [
             lambdaResolver,
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-                {
-                    id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-            ],
-            true,
-        );
+            agentCoreRuntimeCreationResolver,
+            functionAgentCoreDataSource,
+            functionDataSource,
+        ].forEach((element) => {
+            NagSuppressions.addResourceSuppressions(
+                element,
+                [
+                    {
+                        id: "AwsSolutions-IAM4",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                    {
+                        id: "AwsSolutions-IAM5",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                ],
+                true,
+            );
+        });
     }
 }
