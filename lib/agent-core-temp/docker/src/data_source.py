@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import boto3
 from botocore.exceptions import ClientError
 
-from .types import ModelConfiguration
+from .types import AgentConfiguration
 from .utils import deserialize
 
 if TYPE_CHECKING:
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 TABLE = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION")).Table(os.environ["tableName"])  # type: ignore
 
 
-def parse_configuration(logger: Logger) -> ModelConfiguration:
+def parse_configuration(logger: Logger) -> AgentConfiguration:
     agent_name = os.environ["agentName"]
     created_at = int(os.environ["createdAt"])
     logger.info(
@@ -54,7 +54,7 @@ def parse_configuration(logger: Logger) -> ModelConfiguration:
         )
         raise ValueError(err_message)
 
-    parsed_cfg = deserialize(configuration_str, ModelConfiguration)
+    parsed_cfg = deserialize(configuration_str, AgentConfiguration)
 
     logger.info(
         "Successfully parsed the configuration",

@@ -6,7 +6,7 @@
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 
 class EStreamEvent(Enum):
@@ -21,6 +21,20 @@ class EStreamEvent(Enum):
     STREAM_COMPLETE = "STREAM_COMPLETE"
     THINKING_TOKEN = "THINKING_TOKEN"
     FINAL_RESPONSE_TOKEN = "FINAL_RESPONSE_TOKEN"
+
+
+class EConversationManagerType(str, Enum):
+    """Defines the possible conversation manager types for handling chat history.
+
+    Attributes:
+        NULL: No conversation management - each message is handled independently
+        SLIDING_WINDOW: Maintains a sliding window of recent messages for context
+        SUMMARIZING: Summarizes older messages to maintain context while managing memory
+    """
+
+    NULL = "null"
+    SLIDING_WINDOW = "sliding_window"
+    SUMMARIZING = "summarizing"
 
 
 class StrandToken(BaseModel):
@@ -63,9 +77,37 @@ class ModelConfiguration(BaseModel):
 
     modelId: str
     parameters: InferenceConfig
-    modelId: str
-    parameters: InferenceConfig
-    parameters: InferenceConfig
+
+
+class AgentConfiguration(BaseModel):
+    modelInferenceParameters: ModelConfiguration
+    instructions: str
+    tools: list[str]
+    toolParameters: dict[str, dict]
+    conversationManager: EConversationManagerType = (
+        EConversationManagerType.SLIDING_WINDOW
+    )
+
+    @model_validator(mode="after")
+    def validate_tool_parameters(self):
+        """Validates that tool parameters match the defined tools.
+
+        Checks that:
+        - All tool parameter keys correspond to defined tools
+        - Sub-agent tools have required agentName and agentVersion parameters
+
+        Returns:
+            AgentConfiguration: The validated configuration object
+
+        Raises:
+            ValueError: If validation fails due to missing or invalid parameters
+        """
+        tool_names = {tool_name for tool_name in self.tools}
+        invalid_keys = set(self.toolParameters.keys()) - tool_names
+        if invalid_keys:
+            raise ValueError(f"toolParameters keys {invalid_keys} not found in tools")
+
+        return self
 
 
 class Token(BaseModel):
@@ -90,3 +132,269 @@ class ChatbotAction(Enum):
     ON_THINKING_TOKEN = "on_thinking_token"
     ON_NEW_LLM_TOKEN = "on_new_llm_token"
     FINAL_RESPONSE = "final_response"
+
+
+class ESearchType(Enum):
+    """Defines the search types available for knowledge base retrieval.
+
+    Attributes:
+        HYBRID: Combined semantic and keyword-based search approach
+        SEMANTIC: Pure semantic search using embeddings and vector similarity
+    """
+
+    HYBRID = "HYBRID"
+    SEMANTIC = "SEMANTIC"
+
+
+class MetadataAttribute(BaseModel):
+    """Defines metadata attributes for knowledge base entries.
+
+    This class represents the structure of metadata attributes that can be associated with
+    knowledge base entries, specifying their description, key name, and data type.
+
+    Attributes:
+        description (str): A description of what this metadata attribute represents
+        key (str): The key name used to identify this metadata attribute
+        type (str): The data type of this metadata attribute. Should be one of the types
+            defined in MetadataAttributeTypes enum.
+
+    Examples:
+        >>> attr = MetadataAttribute(
+        ...     description="Document author name",
+        ...     key="author",
+        ...     type="STRING"
+        ... )
+    """
+
+    description: str
+    key: str
+    type: str
+
+
+class ImplicitFilterConfiguration(BaseModel):
+    """Configuration for implicit filtering of knowledge base results.
+
+    This class defines the configuration for implicit filtering of knowledge base query results
+    based on metadata attributes and a model used for filtering.
+
+    Attributes:
+        metadataAttributes (List[MetadataAttribute]): List of metadata attributes to use for filtering.
+            See MetadataAttribute class for details on attribute structure.
+        modelArn (str): The Amazon Resource Name (ARN) of the model to use for implicit filtering.
+
+    Examples:
+        >>> config = ImplicitFilterConfiguration(
+        ...     metadataAttributes=[MetadataAttribute(description="doc type", key="type", type="STRING")],
+        ...     modelArn="arn:aws:bedrock:us-west-2:123456789012:model/my-filter-model"
+        ... )
+    """
+
+    metadataAttributes: list[MetadataAttribute]
+    modelArn: str
+
+
+class RerankingFieldName(BaseModel):
+    """Represents a field name used in reranking configuration.
+
+    Attributes:
+        fieldName (str): The name of the field to be included/excluded in reranking
+    """
+
+    fieldName: str
+
+
+class RerankingSelectiveModeConfiguration(BaseModel):
+    """Configuration for selective mode reranking field inclusion/exclusion.
+
+    This class defines which specific fields should be included or excluded when
+    reranking is performed in selective mode.
+
+    Attributes:
+        fieldsToExclude (List[RerankingFieldName]): List of field names to exclude from reranking
+        fieldsToInclude (List[RerankingFieldName]): List of field names to include in reranking
+
+    Examples:
+        >>> config = RerankingSelectiveModeConfiguration(
+        ...     fieldsToExclude=[{"fieldName": "timestamp"}],
+        ...     fieldsToInclude=[{"fieldName": "title"}, {"fieldName": "content"}]
+        ... )
+    """
+
+    fieldsToExclude: list[RerankingFieldName]
+    fieldsToInclude: list[RerankingFieldName]
+
+
+class ERerankingMetadataSelectionMode(Enum):
+    """Defines the selection modes for reranking metadata fields.
+
+    This enum specifies which metadata fields should be taken into account during the reranking process.
+
+    Attributes:
+        SELECTIVE: Only include/exclude specific metadata fields defined in the configuration
+        ALL: Include all available metadata fields in reranking
+    """
+
+    SELECTIVE = "SELECTIVE"
+    ALL = "ALL"
+
+
+class RerankingMetadataConfiguration(BaseModel):
+    """Configuration for metadata handling during reranking.
+
+    This class defines how metadata fields should be handled during the reranking process,
+    including which selection mode to use and specific field configurations.
+
+    Attributes:
+        selectionMode (ERerankingMetadataSelectionMode): The mode for selecting which metadata
+            fields to include in reranking. See ERerankingMetadataSelectionMode enum for options.
+        selectiveModeConfiguration (Optional[RerankingSelectiveModeConfiguration]): Configuration for
+            selective mode, specifying which fields to include/exclude. Only used when
+            selectionMode is SELECTIVE. Optional field.
+
+    Examples:
+        >>> config = RerankingMetadataConfiguration(
+        ...     selectionMode=ERerankingMetadataSelectionMode.SELECTIVE,
+        ...     selectiveModeConfiguration=RerankingSelectiveModeConfiguration(
+        ...         fieldsToInclude=[RerankingFieldName(fieldName="title")],
+        ...         fieldsToExclude=[RerankingFieldName(fieldName="timestamp")]
+        ...     )
+        ... )
+    """
+
+    selectionMode: ERerankingMetadataSelectionMode
+    selectiveModeConfiguration: Optional[RerankingSelectiveModeConfiguration] = None
+
+
+class RerankingModelConfiguration(BaseModel):
+    """Configuration for reranking model used to reorder knowledge base results.
+
+    This class defines the configuration for a reranking model that can be used to
+    reorder and optimize the relevance of knowledge base query results.
+
+    Attributes:
+        modelArn (str): The Amazon Resource Name (ARN) of the reranking model to use.
+            This should be a valid ARN pointing to a model that supports reranking.
+
+    Examples:
+        >>> config = RerankingModelConfiguration(
+        ...     modelArn="arn:aws:bedrock:us-west-2:123456789012:model/my-reranking-model"
+        ... )
+
+    Notes:
+        - Ignoring `additionalModelRequestFields` because we don't plan, unless proven useful, to use custom model parameters specific to the language model being used.
+    """
+
+    modelArn: str
+
+
+class BedrockRerankingConfiguration(BaseModel):
+    """Configuration for Bedrock reranking functionality.
+
+    This class defines the configuration parameters for reranking results using Bedrock,
+    including metadata handling, model configuration, and number of results to rerank.
+
+    Attributes:
+        modelConfiguration (RerankingModelConfiguration): Configuration for the reranking model to be used.
+            See RerankingModelConfiguration for details.
+        metadataConfiguration (Optional[RerankingMetadataConfiguration]): Optional configuration for how metadata
+            should be handled during reranking. See RerankingMetadataConfiguration for details.
+        numberOfRerankedResults (Optional[int]): Number of results to rerank. If not specified, all retrieved results will be reranked.
+
+    Examples:
+        >>> config = BedrockRerankingConfiguration(
+        ...     modelConfiguration=RerankingModelConfiguration(
+        ...         modelArn="arn:aws:bedrock:us-west-2:123456789012:model/my-reranking-model"
+        ...     ),
+        ...     metadataConfiguration=RerankingMetadataConfiguration(
+        ...         selectionMode=ERerankingMetadataSelectionMode.SELECTIVE
+        ...     ),
+        ...     numberOfRerankedResults=10
+        ... )
+    """
+
+    modelConfiguration: RerankingModelConfiguration
+    metadataConfiguration: Optional[RerankingMetadataConfiguration] = None
+    numberOfRerankedResults: Optional[int] = None
+
+
+class RerankingConfiguration(BaseModel):
+    """Configuration for reranking functionality in knowledge base queries.
+
+    This class defines the configuration for reranking search results, including the
+    Bedrock reranking configuration and reranking type.
+
+    Attributes:
+        bedrockRerankingConfiguration (BedrockRerankingConfiguration): Configuration for
+            Bedrock reranking functionality. See BedrockRerankingConfiguration for details.
+        type (str): The type of reranking to use. Defaults to "BEDROCK_RERANKING_MODEL".
+
+    Examples:
+        >>> config = RerankingConfiguration(
+        ...     bedrockRerankingConfiguration=bedrock_config,
+        ...     type="BEDROCK_RERANKING_MODEL"
+        ... )
+    """
+
+    bedrockRerankingConfiguration: BedrockRerankingConfiguration
+    type: str = "BEDROCK_RERANKING_MODEL"
+
+
+class KnowledgeBaseRetrievalConfiguration(BaseModel):
+    """Configuration for retrieving results from a knowledge base.
+
+    This class defines parameters for controlling how results are retrieved from the knowledge base,
+    including number of results, filtering, search type and reranking options.
+
+    Attributes:
+        numberOfResults (int): The number of results to retrieve from the knowledge base
+        filter (Optional[Dict]): Optional dictionary specifying filter criteria on the metadata for the search.
+            See https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html
+            and boto3 documentation https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/bedrock-agent-runtime/client/retrieve_and_generate.html
+        overrideSearchType (Optional[SearchType]): Optional override for the search type (SEMANTIC or HYBRID).
+            If not specified, uses the knowledge base default search type.
+        implicitFilterConfiguration (Optional[ImplicitFilterConfiguration]): Optional configuration for
+            implicit filtering of results based on metadata. See ImplicitFilterConfiguration for details.
+        rerankingConfiguration (Optional[RerankingConfiguration]): Optional configuration for reranking
+            the retrieved results. See RerankingConfiguration for details.
+
+    Examples:
+        >>> config = KnowledgeBaseRetrievalConfiguration(
+        ...     numberOfResults=10,
+        ...     overrideSearchType=SearchType.SEMANTIC,
+        ...     filter={
+        ...         "andAll": [
+        ...             { "equals": { "key": "genre", "value": "strategy" } },
+        ...             { "greaterThanOrEquals": { "key": "year", "value": 2023 } }
+        ...         ]
+        ...     }
+        ... )
+    """
+
+    numberOfResults: int
+    filter: Optional[dict] = None
+    overrideSearchType: Optional[ESearchType] = None
+    implicitFilterConfiguration: Optional[ImplicitFilterConfiguration] = None
+    rerankingConfiguration: Optional[RerankingConfiguration] = None
+
+
+class RetrievalConfiguration(BaseModel):
+    """Configuration for vector search operations in knowledge base queries.
+
+    This class wraps the knowledge base retrieval configuration specifically for vector search operations,
+    providing settings for controlling how vector-based similarity searches are performed.
+
+    Attributes:
+        vectorSearchConfiguration (KnowledgeBaseRetrievalConfiguration): Configuration parameters
+            for retrieving results using vector search, including number of results, filtering,
+            search type and reranking options. See KnowledgeBaseRetrievalConfiguration for details.
+
+    Examples:
+        >>> config = VectorSearchConfig(
+        ...     vectorSearchConfiguration=KnowledgeBaseRetrievalConfiguration(
+        ...         numberOfResults=10,
+        ...         overrideSearchType=SearchType.SEMANTIC
+        ...     )
+        ... )
+    """
+
+    vectorSearchConfiguration: KnowledgeBaseRetrievalConfiguration

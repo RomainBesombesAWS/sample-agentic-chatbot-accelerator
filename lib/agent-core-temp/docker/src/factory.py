@@ -3,9 +3,29 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ------------------------------------------------------------------------ #
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from strands import Agent
+from strands.agent.conversation_manager import (
+    NullConversationManager,
+    SlidingWindowConversationManager,
+    SummarizingConversationManager,
+)
 from strands.models import BedrockModel
 
-from .types import ModelConfiguration
+from .types import (
+    AgentConfiguration,
+    EConversationManagerType,
+    ModelConfiguration,
+    RetrievalConfiguration,
+)
+
+if TYPE_CHECKING:
+    from logging import Logger
+
+    from strands.agent.conversation_manager import ConversationManager
 
 MODELS_THAT_SUPPORT_CACHING = (
     "us.amazon.nova-micro-v1:0",
@@ -17,7 +37,23 @@ MODELS_THAT_SUPPORT_CACHING = (
 )
 
 
-def create_model(configuration: ModelConfiguration) -> BedrockModel:
+def create_agent(configuration: AgentConfiguration, logger: Logger) -> Agent:
+    model = _create_model(configuration.modelInferenceParameters)
+
+    agent = Agent(
+        model=model,
+        system_prompt=configuration.instructions,
+        tools=_initialize_tools(configuration, logger),
+        callback_handler=None,
+        conversation_manager=_create_conversation_manager(
+            configuration.conversationManager, logger
+        ),
+    )
+
+    return agent
+
+
+def _create_model(configuration: ModelConfiguration) -> BedrockModel:
     model_args = {
         "model_id": configuration.modelId,
         # "cache_prompt": (
@@ -29,3 +65,77 @@ def create_model(configuration: ModelConfiguration) -> BedrockModel:
         "stop_sequences": configuration.parameters.stopSequences,
     }
     return BedrockModel(**model_args)
+
+
+def _create_conversation_manager(
+    manager: EConversationManagerType, logger: Logger
+) -> ConversationManager:
+    """
+    Creates and returns a conversation manager instance based on the specified type.
+
+
+    Args:
+        manager (EConversationManagerType): The type of conversation manager to create
+        logger: Logger instance for logging warnings
+
+    Returns:
+        ConversationManager: An instance of the specified conversation manager type.
+        Defaults to SlidingWindowConversationManager if an unexpected type is provided.
+    """
+    if manager == EConversationManagerType.SLIDING_WINDOW:
+        out = SlidingWindowConversationManager()
+    elif manager == EConversationManagerType.SUMMARIZING:
+        out = SummarizingConversationManager()
+    elif manager == EConversationManagerType.NULL:
+        out = NullConversationManager()
+    else:
+        logger.warning(
+            f"Unexpected conversation manager {manager}. Defaulting to SLIDING_WINDOW"
+        )
+        out = SlidingWindowConversationManager()
+
+    return out
+
+
+def _initialize_tools(agent_configuration: AgentConfiguration, logger: Logger):
+    from .constants import INVOKE_SUBAGENT_PREFIX, RETRIEVE_FROM_KB_PREFIX
+    from .registry import AVAILABLE_TOOLS
+
+    agent_tools = []
+    for tool_name in agent_configuration.tools:
+        params = agent_configuration.toolParameters[tool_name]
+        if tool_name.startswith(RETRIEVE_FROM_KB_PREFIX):
+            kb_id = params["kb_id"]
+            retrieval_cfg = RetrievalConfiguration.model_validate(
+                params["retrieval_cfg"]
+            )
+            tool_factory = AVAILABLE_TOOLS[RETRIEVE_FROM_KB_PREFIX]["factory"]
+            tool = tool_factory(kb_id=kb_id, cfg=retrieval_cfg)
+
+            agent_tools.append(tool)
+
+            logger.info(f"Connected knowledge base {kb_id} to the agent")
+        if tool_name in AVAILABLE_TOOLS or tool_name.startswith(INVOKE_SUBAGENT_PREFIX):
+            record = (
+                AVAILABLE_TOOLS[tool_name]
+                if tool_name in AVAILABLE_TOOLS
+                else AVAILABLE_TOOLS[INVOKE_SUBAGENT_PREFIX]
+            )
+            tool_factory = record["factory"]
+            logger.info(
+                f"Initializing the tool named [{tool_name}]",
+                extra={"parameters": agent_configuration.toolParameters.get(tool_name)},
+            )
+            # if record.get("invokes_sub_agent", False):
+            #     logger.info("The tool invokes a sub-agent")
+            #     params["user_id"] = user_id
+            #     params["session_id"] = session_id
+            #     params["orchestrator_model"] = orchestrator
+            #     # TODO - add possibility to specify a different inference configuration than the one used by the orchestrator
+
+            if "invokesSubAgent" in params:
+                del params["invokesSubAgent"]
+            agent_tools.append(tool_factory(**params))
+            logger.info(f"Added tool {tool_name} to the agent")
+
+    return agent_tools
