@@ -31,6 +31,7 @@ export interface HttpApiBackendProps {
     readonly userPool: cognito.UserPool;
     readonly sessionsTable: dynamodb.Table;
     readonly agentsTable: dynamodb.Table;
+    readonly agentCoreRuntimeTable: dynamodb.Table;
     readonly favoriteCfgTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly api: appsync.GraphqlApi;
@@ -45,7 +46,7 @@ export interface HttpApiBackendProps {
     readonly kbRole: iam.IRole;
     readonly queueStartPipeline: cdk.aws_sqs.Queue;
     readonly agentCoreContainer: DockerImageAsset;
-    readonly agentCoreExecutionRole: iam.Role;
+    agentCoreExecutionRole: iam.Role;
 }
 
 /**
@@ -268,6 +269,10 @@ export class HttpApiBackend extends Construct {
         });
 
         // Create Lambda resolver for creation of AgentCore Runtime
+
+        // TODO - shall I reorganize code to avoid modifying this property
+        props.agentCoreRuntimeTable.grantReadData(props.agentCoreExecutionRole);
+
         const agentCoreRuntimeCreationResolver = new lambda.Function(
             this,
             "AgentCoreRuntimeCreationResolver",
@@ -285,12 +290,15 @@ export class HttpApiBackend extends Construct {
                     ...props.shared.defaultEnvironmentVariables,
                     CONTAINER_URI: props.agentCoreContainer.imageUri,
                     AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
+                    AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
                 },
                 runtime: props.shared.pythonRuntime,
                 timeout: cdk.Duration.minutes(1),
                 tracing: lambda.Tracing.ACTIVE,
             },
         );
+        props.agentCoreRuntimeTable.grantWriteData(agentCoreRuntimeCreationResolver);
+
         // TODO - restrict permissions
         agentCoreRuntimeCreationResolver.addToRolePolicy(
             new iam.PolicyStatement({

@@ -85,8 +85,7 @@ class AppSyncClient:
             return auth
 
         except (BotoCoreError, ValueError) as e:
-            # Log the error here if you have a logger configured
-            print(f"Error creating AppSync client: {str(e)}")
+            self._logger.error(f"Error creating AppSync client: {str(e)}")
             return None
 
     async def run_query(self, query: str, variables: Dict) -> None:

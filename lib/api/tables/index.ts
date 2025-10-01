@@ -19,6 +19,7 @@ import { generatePrefix } from "../../shared/utils";
 export class ChatbotDynamoDBTables extends Construct {
     public readonly sessionsTable: dynamodb.Table;
     public readonly agentsTable: dynamodb.Table;
+    public readonly agentCoreRuntimeTable: dynamodb.Table;
     public readonly favoriteConfigurationTable: dynamodb.Table;
     public readonly byUserIdIndex: string = "byUserId";
 
@@ -71,6 +72,23 @@ export class ChatbotDynamoDBTables extends Construct {
                 pointInTimeRecoveryEnabled: true,
             },
         });
+        const agentCoreRuntimeTable = new dynamodb.Table(this, "AgentCoreRuntimeTable", {
+            tableName: `${prefix}-agentCoreRuntimeTable`,
+            partitionKey: {
+                name: "AgentName",
+                type: dynamodb.AttributeType.STRING,
+            },
+            sortKey: {
+                name: "CreatedAt",
+                type: dynamodb.AttributeType.NUMBER,
+            },
+            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+            encryption: dynamodb.TableEncryption.AWS_MANAGED,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            pointInTimeRecoverySpecification: {
+                pointInTimeRecoveryEnabled: true,
+            },
+        });
 
         // Favorite configurations Table
         const favoriteCfgTable = new dynamodb.Table(this, "FavoriteConfiguration", {
@@ -90,5 +108,6 @@ export class ChatbotDynamoDBTables extends Construct {
         this.sessionsTable = sessionsTable;
         this.agentsTable = agentTable;
         this.favoriteConfigurationTable = favoriteCfgTable;
+        this.agentCoreRuntimeTable = agentCoreRuntimeTable;
     }
 }

@@ -42,7 +42,7 @@ export interface ChatbotApiProps {
     readonly dataPrivateBucketAccessRole: iam.Role;
     readonly queueStartPipeline: cdk.aws_sqs.Queue;
     readonly agentCoreContainer: DockerImageAsset;
-    readonly agentCoreExecutionRole: iam.Role;
+    agentCoreExecutionRole: iam.Role; // not readonly because execution role expanded to read from DynamoDB
 }
 
 /**
@@ -117,6 +117,7 @@ export class ChatbotApi extends Construct {
             api: api,
             sessionsTable: chatTables.sessionsTable,
             agentsTable: chatTables.agentsTable,
+            agentCoreRuntimeTable: chatTables.agentCoreRuntimeTable,
             favoriteCfgTable: chatTables.favoriteConfigurationTable,
             byUserIdIndex: chatTables.byUserIdIndex,
             dataBucket: props.dataBucket,
