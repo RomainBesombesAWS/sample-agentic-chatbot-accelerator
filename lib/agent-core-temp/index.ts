@@ -117,7 +117,7 @@ export class LogosAgentCoreContainer extends Construct {
             asset: "invoke-bedrock-agent-runtime-endpoint",
             handler: "index.handler",
             timeout: 3,
-            memorySize: 128,
+            memorySize: 256,
             shared: props.shared,
             envs: {
                 ...props.shared.defaultEnvironmentVariables,

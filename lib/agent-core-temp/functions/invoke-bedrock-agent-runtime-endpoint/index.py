@@ -24,6 +24,7 @@ class InputModel(BaseModel):
     prompt: str
     agentRuntimeArn: str
     sessionId: str
+    userId: str
 
 
 @event_parser(model=InputModel)
@@ -33,12 +34,13 @@ def handler(event: InputModel, _) -> dict:
         "Received request to invoke agent hosted on Bedrock AgentCore",
         extra={"event": event.model_dump()},
     )
-    payload = json.dumps({"prompt": event.prompt}).encode()
+    payload = json.dumps({"prompt": event.prompt, "userId": event.userId}).encode()
 
     try:
         response = AC_CLIENT.invoke_agent_runtime(  # type: ignore
             agentRuntimeArn=event.agentRuntimeArn,
             runtimeSessionId=event.sessionId,
+            runtimeUserId=event.userId,  # this does not seem to propagate to context
             payload=payload,
             qualifier="DEFAULT",
         )
@@ -51,6 +53,6 @@ def handler(event: InputModel, _) -> dict:
 
     response_body = response["response"].read()
     response_data = json.loads(response_body)
-    logger.info("The agent returned a response", response_data)
+    logger.info("The agent returned a response", extra={"response": response_data})
 
     return {"statusCode": 200, "body": {"response": response_data}}

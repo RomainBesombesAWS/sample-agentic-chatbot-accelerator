@@ -8,7 +8,7 @@ import logging
 import os
 import sys
 
-from bedrock_agentcore.runtime import BedrockAgentCoreApp
+from bedrock_agentcore.runtime import BedrockAgentCoreApp, RequestContext
 from src.api_helper import AppSyncClient, handle_stream
 from src.data_source import parse_configuration
 from src.factory import create_model
@@ -31,10 +31,17 @@ agent = Agent(
 
 
 @app.entrypoint
-def invoke(payload):
+def invoke(payload, context: RequestContext):
     """Process user input and return a response"""
     user_message = payload.get("prompt", "Hello")
-    logger.info("Calling agent with user message", extra={"prompt": user_message})
+    user_id = payload.get("userId")
+    logger.info(
+        "Calling agent with user message and context",
+        extra={
+            "prompt": user_message,
+            "context": {"sessionId": context.session_id, "userId": user_id},
+        },
+    )
 
     agent_caller = StrandsAgentCaller(logger=logger, agent=agent)
     appsync_client = AppSyncClient(endpoint=os.environ["apiEndpoint"], logger=logger)
