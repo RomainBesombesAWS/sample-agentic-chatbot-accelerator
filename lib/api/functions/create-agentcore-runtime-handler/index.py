@@ -33,6 +33,7 @@ AGENT_CORE_RUNTIME_ROLE_ARN = os.environ["AGENT_CORE_RUNTIME_ROLE_ARN"]
 # ENV_PREFIX = os.environ.get("ENV_PREFIX", "dev")
 # STACK_ID = os.environ.get("STACK_ID", "logosstack")
 AGENT_CORE_RUNTIME_TABLE = os.environ["AGENT_CORE_RUNTIME_TABLE"]
+GRAPHQL_ENDPOINT = os.environ["GRAPHQL_ENDPOINT"]
 # ---------------------------------------------------------- #
 
 # --------------- Boto3 Clients/Resource ------------------- #
@@ -86,6 +87,7 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
             "tableName": AGENT_CORE_RUNTIME_TABLE,
             "agentName": agentName,
             "createdAt": str(created_at),
+            "apiEndpoint": GRAPHQL_ENDPOINT,
             # "awsRegion": os.environ[
             #     "AWS_REGION"
             # ],

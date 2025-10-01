@@ -272,6 +272,7 @@ export class HttpApiBackend extends Construct {
 
         // TODO - shall I reorganize code to avoid modifying this property
         props.agentCoreRuntimeTable.grantReadData(props.agentCoreExecutionRole);
+        props.api.grantMutation(props.agentCoreExecutionRole, "publishResponse");
 
         const agentCoreRuntimeCreationResolver = new lambda.Function(
             this,
@@ -291,6 +292,7 @@ export class HttpApiBackend extends Construct {
                     CONTAINER_URI: props.agentCoreContainer.imageUri,
                     AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
                     AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
+                    GRAPHQL_ENDPOINT: props.api.graphqlUrl,
                 },
                 runtime: props.shared.pythonRuntime,
                 timeout: cdk.Duration.minutes(1),

@@ -3,12 +3,16 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ------------------------------------------------------------------------ #
+import asyncio
 import logging
+import os
 import sys
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
+from src.api_helper import AppSyncClient, handle_stream
 from src.data_source import parse_configuration
 from src.factory import create_model
+from src.runner import StrandsAgentCaller
 from src.utils import JSONFormatter
 from strands import Agent
 
@@ -31,12 +35,34 @@ def invoke(payload):
     """Process user input and return a response"""
     user_message = payload.get("prompt", "Hello")
     logger.info("Calling agent with user message", extra={"prompt": user_message})
+
+    agent_caller = StrandsAgentCaller(logger=logger, agent=agent)
+    appsync_client = AppSyncClient(endpoint=os.environ["apiEndpoint"], logger=logger)
     try:
-        result = agent(user_message)
+        generated_answer, rationale = asyncio.run(
+            handle_stream(
+                agent_caller,
+                user_message,
+                "pirrera",  # TODO replace with info from context
+                "my-session",  # TODO replace with info from context
+                appsync_client,
+                logger,
+            )
+        )
+        # ? how to handle the metadata matter ?
+        logger.info(
+            "The agent returned an answer",
+            extra={
+                "result": {
+                    "finalAnswer": generated_answer,
+                    "thinkingProcess": rationale,
+                }
+            },
+        )
     except Exception as err:
         logger.error("Failed agent call", extra={"rawErrorMessage": str(err)})
         logger.exception(err)
-    return {"result": result.message}
+    return {"result": generated_answer}
 
 
 if __name__ == "__main__":
