@@ -8,6 +8,7 @@ import { ActionGroups } from "./action-groups";
 import { Agent } from "./agent";
 import { ChatbotApi } from "./api";
 import { Authentication } from "./authentication";
+import { Cleanup } from "./cleanup";
 import { DataPrivateBucket } from "./data-private";
 import { DataProcessing } from "./data-processing";
 import { GenAIInterface } from "./genai-interface";
@@ -210,6 +211,14 @@ export class LogosStack extends cdk.Stack {
             identityPool: auth.identityPool,
             api: api,
             dataBucket: DataProcessing._dataBucket,
+        });
+
+        new Cleanup(this, "Cleanup", {
+            shared: shared,
+            tables: {
+                kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
+            },
+            knowledgeBases: knowledgeBases,
         });
 
         // Suppressing CDK-NAG errors:

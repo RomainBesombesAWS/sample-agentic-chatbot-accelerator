@@ -58,6 +58,7 @@ interface VectorKnowledgeBaseProps {
 
 export class VectorKnowledgeBase extends Construct {
     public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
+    public readonly s3DataSourceRules: events.Rule[] = [];
 
     // KB syncs are handled universally for all instances of the VectorKnowledgeBase
     // leveraging singleton/static resources at the class level
@@ -226,6 +227,9 @@ export class VectorKnowledgeBase extends Construct {
                     },
                 },
             });
+
+            // Add the rule to our collection for cleanup purposes
+            this.s3DataSourceRules.push(s3InputEventRule);
 
             s3InputEventRule.addTarget(
                 new targets.SqsQueue(queueSyncPipeline, {
