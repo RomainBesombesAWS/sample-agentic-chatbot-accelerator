@@ -985,9 +985,10 @@ def _create_data_source(
         assert (
             props.chunkingProps == ChunkingType.NONE
         ), f"Add implementation for chunking type {props.chunkingProps.type}"
-    response_ds_creation = BEDROCK_AGENT_CLIENT.create_data_source(
-        dataDeletionPolicy="DELETE",
-        dataSourceConfiguration={
+
+    create_data_source_args = {
+        "dataDeletionPolicy": "DELETE",
+        "dataSourceConfiguration": {
             "s3Configuration": {
                 "bucketArn": DATA_BUCKET_ARN,
                 "bucketOwnerAccountId": AWS_ACCOUNT,
@@ -995,12 +996,19 @@ def _create_data_source(
             },
             "type": "S3",
         },
-        description=props.description,
-        knowledgeBaseId=kb_id,
-        name=props.id,
-        vectorIngestionConfiguration={
+        "knowledgeBaseId": kb_id,
+        "name": props.id,
+        "vectorIngestionConfiguration": {
             "chunkingConfiguration": chunking_configuration,
         },
+    }
+
+    # Only include description if it's not empty
+    if props.description and props.description.strip():
+        create_data_source_args["description"] = props.description
+
+    response_ds_creation = BEDROCK_AGENT_CLIENT.create_data_source(
+        **create_data_source_args
     )
 
     ds_id = response_ds_creation["dataSource"]["dataSourceId"]
