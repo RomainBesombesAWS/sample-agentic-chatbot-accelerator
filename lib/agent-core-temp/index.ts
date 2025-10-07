@@ -13,7 +13,7 @@ import { Construct } from "constructs";
 import { Shared } from "../shared";
 
 import * as path from "path";
-import { createLambda, generatePrefix } from "../shared/utils";
+import { createLambda, generatePrefix, getTagConditions } from "../shared/utils";
 
 interface LogosAgentCoreContainerProps {
     readonly shared: Shared;
@@ -105,6 +105,16 @@ export class LogosAgentCoreContainer extends Construct {
                                 "arn:aws:bedrock:*::foundation-model/*",
                                 `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:*`,
                             ],
+                        }),
+                        new PolicyStatement({
+                            sid: "RetrieveFromBedrockKB",
+                            actions: ["bedrock:Retrieve", "bedrock:GetKnowledgeBase"],
+                            resources: [
+                                `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:*`,
+                            ],
+                            conditions: {
+                                StringEquals: getTagConditions(this),
+                            },
                         }),
                     ],
                 }),

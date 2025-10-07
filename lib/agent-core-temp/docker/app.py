@@ -22,7 +22,7 @@ logger.setLevel(logging.INFO)
 logger.addHandler(handler)
 
 app = BedrockAgentCoreApp()
-AGENT = create_agent(parse_configuration(logger), logger)
+AGENT, CALLBACKS = create_agent(parse_configuration(logger), logger)
 
 
 @app.entrypoint
@@ -51,7 +51,6 @@ def invoke(payload, context: RequestContext):
                 logger,
             )
         )
-        # ? how to handle the metadata matter ?
         logger.info(
             "The agent returned an answer",
             extra={
@@ -61,9 +60,17 @@ def invoke(payload, context: RequestContext):
                 }
             },
         )
+        if CALLBACKS.metadata:
+            logger.info("Answer metadata", extra={"toolMetadata": CALLBACKS.metadata})
+
     except Exception as err:
         logger.error("Failed agent call", extra={"rawErrorMessage": str(err)})
         logger.exception(err)
+
+    # TODO return metadata along with generate answer
+    # TODO - think if it is really good spot for reset of metadata
+    CALLBACKS.reset_metadata()
+
     return {"result": generated_answer}
 
 

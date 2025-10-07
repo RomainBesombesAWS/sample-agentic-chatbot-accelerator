@@ -61,6 +61,21 @@ export function generatePrefix(construct: Construct): string {
     return cdk.Stack.of(construct).stackName.toLowerCase();
 }
 
+export function getTagConditions(construct: Construct): Record<string, string> {
+    const stackName = cdk.Stack.of(construct).stackName;
+    const environment = stackName.split("-")[0];
+    const stackType = stackName.split("-")[1]?.replace("Stack", "") || "Logos";
+
+    const tagConditions: Record<string, string> = {
+        "aws:ResourceTag/Stack": stackType,
+    };
+
+    if (environment !== "LogosStack") {
+        tagConditions["aws:ResourceTag/Environment"] = environment;
+    }
+    return tagConditions;
+}
+
 /**
  * Properties for configuring a Lambda function
  * @interface LambdaProps
