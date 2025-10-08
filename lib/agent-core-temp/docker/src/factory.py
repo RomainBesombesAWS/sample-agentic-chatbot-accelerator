@@ -146,12 +146,8 @@ def _initialize_tools(agent_configuration: AgentConfiguration, logger: Logger):
                 f"Initializing the tool named [{tool_name}]",
                 extra={"parameters": agent_configuration.toolParameters.get(tool_name)},
             )
-            # if record.get("invokes_sub_agent", False):
-            #     logger.info("The tool invokes a sub-agent")
-            #     params["user_id"] = user_id
-            #     params["session_id"] = session_id
-            #     params["orchestrator_model"] = orchestrator
-            #     # TODO - add possibility to specify a different inference configuration than the one used by the orchestrator
+            if record.get("invokes_sub_agent", False):
+                logger.info("The tool invokes a sub-agent")
 
             if "invokesSubAgent" in params:
                 del params["invokesSubAgent"]

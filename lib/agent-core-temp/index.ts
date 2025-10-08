@@ -116,6 +116,16 @@ export class LogosAgentCoreContainer extends Construct {
                                 StringEquals: getTagConditions(this),
                             },
                         }),
+                        new iam.PolicyStatement({
+                            sid: "AgentCoreIRuntimeActions",
+                            actions: [
+                                "bedrock-agentcore:InvokeAgentRuntime",
+                                "bedrock-agentcore:ListAgentRuntimes",
+                            ],
+                            resources: [
+                                `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,
+                            ],
+                        }),
                     ],
                 }),
             },

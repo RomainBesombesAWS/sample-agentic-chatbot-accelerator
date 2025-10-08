@@ -178,7 +178,9 @@ async def handle_stream(
     final_token_pos = 0
     run_id = str(uuid.uuid4())
     final_answer = ""
-    async for strand_token in caller.invoke_stream(user_prompt=query):
+    async for strand_token in caller.invoke_stream(
+        user_prompt=query, user_id=user_id, session_id=session_id
+    ):
         if strand_token.flag == EStreamEvent.STREAM_COMPLETE:
             final_answer = strand_token.value
             break

@@ -67,12 +67,17 @@ class StrandsAgentCaller:
         return self._agent
 
     async def invoke_stream(
-        self, user_prompt: str
+        self,
+        user_prompt: str,
+        user_id: str,
+        session_id: str,
     ) -> AsyncGenerator[StrandToken, None]:
         """Invokes the Strands agent with a prompt and streams the response.
 
         Args:
             prompt (str): Message from the user that is sent to for the agent.
+            user_id (str): User identifier, passed as context to the agent
+            session_id (str): Session, passed as context to the agent
 
         Yields:
             StrandToken: A token containing the agent's response text and a flag indicating
@@ -87,7 +92,9 @@ class StrandsAgentCaller:
         self._logger.info(f"Sending to the agent: {user_prompt}")
 
         try:
-            async for event in self._agent.stream_async(user_prompt):
+            async for event in self._agent.stream_async(
+                user_prompt, userId=user_id, sessionId=session_id
+            ):
                 if "data" in event:
                     self._buffer += event["data"]
                     words: Sequence[str] = self.__split_text_pattern__.findall(

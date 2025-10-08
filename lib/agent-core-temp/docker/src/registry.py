@@ -5,26 +5,30 @@
 # ----------------------------------------------------------------------
 from __future__ import annotations
 
+import json
 import os
+import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 import boto3
+from botocore.exceptions import ClientError
 from dateutil import tz
-from strands import tool
+from strands import ToolContext, tool
 
-from .constants import (  # INVOKE_SUBAGENT_PREFIX,
+from .constants import (
     DEFAULT_TIME_ZONE,
+    INVOKE_SUBAGENT_PREFIX,
     RETRIEVE_FROM_KB_PREFIX,
     TOOL_DESCRIPTIONS,
 )
 from .types import RetrievalConfiguration
 
 if TYPE_CHECKING:
-    from botocore.client import BaseClient
+    # from logging import Logger
 
-    # from strands.models import Model
+    from botocore.client import BaseClient
     from strands.tools.decorator import DecoratedFunctionTool
 
 # --------------------------- AWS CLIENTS --------------------------- #
@@ -34,6 +38,11 @@ BEDROCK_AGENT_CLIENT = boto3.client(
 BEDROCK_AGENT_RUNTIME_CLIENT = boto3.client(
     "bedrock-agent-runtime", region_name=os.environ.get("AWS_REGION")
 )
+AC_CLIENT = boto3.client("bedrock-agentcore", region_name=os.environ.get("AWS_REGION"))
+ACC_CLIENT = boto3.client(
+    "bedrock-agentcore-control", region_name=os.environ.get("AWS_REGION")
+)
+
 # -------------------------------------------------------------------- #
 
 
@@ -97,8 +106,10 @@ class AbstractToolObject(ABC):
         _tool (DecoratedFunctionTool): The decorated tool implementation
     """
 
-    def __init__(self, description: str, name: str) -> None:
-        self._tool = tool(name=name, description=description)(self._tool_implementation)
+    def __init__(self, description: str, name: str, context: bool = False) -> None:
+        self._tool = tool(name=name, description=description, context=context)(
+            self._tool_implementation
+        )
 
     def get_tool_description(self) -> str:
         """Gets the description of the tool.
@@ -185,87 +196,104 @@ class RetrieverTool(AbstractToolObject):
         return {"status": "success", "content": [{"json": data}]}
 
 
-# class InvokeSubAgentTool(AbstractToolObject):
-#     """A tool for invoking sub-agents to process specialized tasks.
+class InvokeSubAgentTool(AbstractToolObject):
+    """A tool for invoking sub-agents to process specialized tasks.
 
-#     This class provides functionality to create and invoke sub-agents that can handle specific
-#     types of queries based on their configured roles and tools.
+    This class enables delegation of specific queries to specialized sub-agents hosted on Amazon Bedrock AgentCore.
 
-#     Args:
-#         user_id (str): The ID of the user making the request
-#         name (str): The name identifier for this sub-agent tool
-#         cfg (AgentConfiguration): Configuration parameters for the sub-agent
-#         agent_role (str): The role/purpose of this sub-agent
-#         model (Model): The model to be used by the sub-agent
-#         logger (Logger): Logger instance for tracking sub-agent activity
+    Args:
+        agent_runtime_arn (str): The ARN of the agent runtime to invoke
+        agent_name (str): The name identifier of the sub-agent
+        logger (Logger): Logger instance for tracking operations
+        agent_role (str): Description of the sub-agent's role and capabilities
+        qualifier (str, optional): Agent version qualifier. Defaults to "DEFAULT"
 
-#     Attributes:
-#         _logger (Logger): Logger instance for the sub-agent
-#         _agent (Agent): The configured sub-agent instance
-#     """
+    """
 
-#     def __init__(
-#         self,
-#         user_id: str,
-#         session_id: str,
-#         name: str,
-#         cfg: AgentConfiguration,
-#         agent_role: str,
-#         model: Model,
-#         logger: Logger,
-#     ) -> None:
-#         self._logger = logger
+    def __init__(
+        self,
+        agent_name: str,
+        agent_role: str,
+        qualifier: str = "DEFAULT",
+    ) -> None:
+        self._agent_name = agent_name
+        self._agent_runtime_arn = self._fetch_agent_runtime()
+        if self._agent_runtime_arn is None:
+            raise RuntimeError(f"Did not found agent name {agent_name}")
+        self._qualifier = qualifier
 
-#         session_manager = S3SessionManager(
-#             session_id=f"{session_id}-subagent-{name}",
-#             bucket=os.environ["SESSION_MANAGER_BUCKET"],
-#             prefix=f"user-{user_id}",
-#         )
+        super().__init__(
+            description=agent_role,
+            name=f"{INVOKE_SUBAGENT_PREFIX}_{agent_name}",
+            context=True,
+        )
 
-#         self._agent = Agent(
-#             name=name,
-#             model=model,
-#             system_prompt=cfg.instructions,
-#             tools=initialize_tools(
-#                 user_id=user_id,
-#                 session_id=session_id,
-#                 agent_configuration=cfg,
-#                 logger=self._logger,
-#                 orchestrator=model,
-#             ),
-#             callback_handler=None,
-#             session_manager=session_manager,
-#             # TODO - activate tracing --> trace_attributes=trace_attributes,
-#         )
+    def _fetch_agent_runtime(self) -> Optional[str]:
+        """Map agent name to runtime ARN - assume that agent exists!"""
+        next_token = None
+        agent_runtime_id = None
+        while True:
+            api_arguments = {"maxResults": 10}
+            if next_token:
+                api_arguments["nextToken"] = next_token
+            response = ACC_CLIENT.list_agent_runtimes(**api_arguments)
+            next_token = response.get("nextToken")
+            for elem in response.get("agentRuntimes", []):
+                if elem["agentRuntimeName"] == self._agent_name:
+                    agent_runtime_id = elem["agentRuntimeId"]
 
-#         super().__init__(
-#             description=agent_role,
-#             name=f"{INVOKE_SUBAGENT_PREFIX}_{name}",
-#         )
+            if not next_token or agent_runtime_id:
+                break
 
-#     def _tool_implementation(self, query: str) -> str:
-#         """Invokes a sub-agent to process the given query.
+        return agent_runtime_id
 
-#         Args:
-#             query (str): Stringified JSON that contains the payload specified in the tool description.
+    def _tool_implementation(self, query: str, tool_context: ToolContext) -> str:
+        """Invokes a sub-agent to process the given query.
 
-#         Returns:
-#             str: The response from the sub-agent, or an error message if the sub-agent fails.
+        Args:
+            query (str): Stringified JSON that contains the payload specified in the tool description.
 
-#         Raises:
-#             Exception: If the sub-agent encounters an error during processing.
-#         """
-#         try:
-#             sub_agent_response = str(self._agent(query))
-#             self._logger.info(
-#                 f"The tool {self._tool.tool_name} generated a final response",
-#                 extra={"agentResponse": sub_agent_response},
-#             )
-#         except Exception as err:
-#             self._logger.error("The subagent failed", extra={"errMessage": str(err)})
-#             sub_agent_response = f"Error in the sub-agent responsible for {self.get_tool_description()}: {str(err)}"
+        Returns:
+            str: The response from the sub-agent, or an error message if the sub-agent fails.
 
-#         return sub_agent_response
+        Raises:
+            Exception: If the sub-agent encounters an error during processing.
+        """
+        user_id = tool_context.invocation_state.get("userId", "default")
+        session_id = tool_context.invocation_state.get("sessionId", str(uuid.uuid4()))
+        session_id += f"-sa-{self._agent_name}"
+
+        print(f"[Sub-agent {self._agent_name}] User id: {user_id}")
+        print(f"[Sub-agent {self._agent_name}] Session id: {session_id}")
+
+        try:
+            payload = json.dumps(
+                {
+                    "prompt": query,
+                    "userId": tool_context,
+                }
+            ).encode()
+
+            response = AC_CLIENT.invoke_agent_runtime(
+                agentRuntimeArn=self._agent_runtime_arn,
+                runtimeSessionId=session_id,
+                runtimeUserId=user_id,
+                payload=payload,
+                qualifier=self._qualifier,
+            )
+            response_body = response["response"].read()
+            sub_agent_response = json.loads(response_body)
+
+            # self._logger.info(
+            #     f"The tool {self._tool.tool_name} generated a final response",
+            #     extra={"agentResponse": sub_agent_response},
+            # )
+        except ClientError as err:
+            # self._logger.error("The subagent failed", extra={"errMessage": str(err)})
+            sub_agent_response = f"Error in the sub-agent responsible for {self.get_tool_description()}: {str(err)}"
+
+        return sub_agent_response
+
 
 ## Tool Factory ##
 
@@ -314,52 +342,28 @@ class ToolFactory:
         """
         return get_weather_forecast
 
-    # @staticmethod
-    # def create_invoke_subagent_tool(
-    #     user_id: str,
-    #     session_id: str,
-    #     orchestrator_model: Model,
-    #     agentName: str,
-    #     agentVersion: int,
-    #     role: str,
-    #     modelConfiguration: Optional[str] = None,
-    # ) -> Callable:
-    #     """Creates a tool instance for invoking a sub-agent.
+    @staticmethod
+    def create_invoke_subagent_tool(
+        agentName: str, qualifier: str, role: str
+    ) -> Callable:
+        """Creates a tool instance for invoking a sub-agent.
 
-    #     Args:
-    #         user_id (str): The ID of the user making the request.
-    #         orchestrator_model (Model): The model instance used by the orchestrator.
-    #         agentName (str): Name of the sub-agent to invoke.
-    #         agentVersion (int): Version number of the sub-agent.
-    #         role (str): Role assigned to the sub-agent.
-    #         modelConfiguration (Optional[str], optional): JSON string containing model configuration. Defaults to None.
+        Args:
+            user_id (str): The ID of the user making the request.
+            session_id (str): The session ID where the orchestrator is running
+            agentName (str): Name of the sub-agent to invoke.
+            qualifier (int): The version of the Bedrock AgentCore Runtime endpoint.
+            role (str): Role assigned to the sub-agent, used for tool description
 
-    #     Returns:
-    #         Callable: A callable tool instance that can invoke the specified sub-agent.
-    #     """
-    #     model = orchestrator_model
-    #     if modelConfiguration:
-    #         model_cfg = ModelConfiguration.model_validate_json(modelConfiguration)
-    #         model = create_model(model_cfg)
-
-    #     agent_cfg = get_strands_configuration_impl(
-    #         TABLE,
-    #         user_id=user_id,
-    #         agent_name=agentName,
-    #         agent_version=agentVersion,
-    #         logger=logger,
-    #     )
-
-    #     tool_instance = InvokeSubAgentTool(
-    #         user_id=user_id,
-    #         session_id=session_id,
-    #         name=agentName,
-    #         cfg=agent_cfg,
-    #         logger=logger,
-    #         model=model,
-    #         agent_role=role,
-    #     )
-    #     return tool_instance.tool
+        Returns:
+            Callable: A callable tool instance that can invoke the specified sub-agent.
+        """
+        tool_instance = InvokeSubAgentTool(
+            agent_name=agentName,
+            agent_role=role,
+            qualifier=qualifier,
+        )
+        return tool_instance.tool
 
 
 AVAILABLE_TOOLS: dict[str, dict[str, Any]] = {
@@ -372,11 +376,11 @@ AVAILABLE_TOOLS: dict[str, dict[str, Any]] = {
         "factory": ToolFactory.create_retrieval_tool,
         "include_in_list": False,  # exclude because connectors to KBs are managed in a dedicated manner
     },
-    # INVOKE_SUBAGENT_PREFIX: {
-    #     "factory": ToolFactory.create_invoke_subagent_tool,
-    #     "invokes_sub_agent": True,
-    #     "description": TOOL_DESCRIPTIONS[INVOKE_SUBAGENT_PREFIX],
-    # },
+    INVOKE_SUBAGENT_PREFIX: {
+        "factory": ToolFactory.create_invoke_subagent_tool,
+        "invokes_sub_agent": True,
+        "description": TOOL_DESCRIPTIONS[INVOKE_SUBAGENT_PREFIX],
+    },
     "get_weather_forecast": {
         "description": TOOL_DESCRIPTIONS["get_weather_forecast"],
         "factory": ToolFactory.create_get_weather_forecast,
