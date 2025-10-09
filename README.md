@@ -67,3 +67,4 @@ Core:
 
 - Paolo Irrera (pirrera@)
 - Ovidiu Iacoboaiea (oviacob@)
+- Romain Besombes (rbesomb@)
