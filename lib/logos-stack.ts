@@ -215,9 +215,7 @@ export class LogosStack extends cdk.Stack {
 
         new Cleanup(this, "Cleanup", {
             shared: shared,
-            tables: {
-                kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
-            },
+            kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
             knowledgeBases: knowledgeBases,
         });
 

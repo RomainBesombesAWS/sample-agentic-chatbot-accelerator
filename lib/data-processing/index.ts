@@ -50,7 +50,6 @@ interface DataProcessingProps {
  */
 export class DataProcessing extends Construct {
     public readonly name: string;
-    public readonly s3InputEventRule: events.Rule;
     // singletons used for uniqueness
     public static _documentTable: dynamodb.Table;
     public static _dataBucket: s3.Bucket;
@@ -73,7 +72,7 @@ export class DataProcessing extends Construct {
         );
 
         // S3 event trigger : one for each data processing pipeline
-        this.s3InputEventRule = new events.Rule(this, `${prefix}-s3DataProcessing`, {
+        const s3InputEventRule = new events.Rule(this, `${prefix}-s3DataProcessing`, {
             ruleName: `${prefix}-${props.name}-s3DataProcessing`,
             eventPattern: {
                 source: ["aws.s3"],
@@ -87,7 +86,7 @@ export class DataProcessing extends Construct {
 
         const stack = cdk.Stack.of(this);
 
-        this.s3InputEventRule.addTarget(
+        s3InputEventRule.addTarget(
             new targets.SqsQueue(queueStartPipeline, {
                 message: events.RuleTargetInput.fromObject({
                     bucket: events.EventField.fromPath("$.detail.bucket.name"),

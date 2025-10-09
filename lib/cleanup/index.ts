@@ -1,3 +1,9 @@
+// -------------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// -------------------------------------------------------------------------
+
 import * as cdk from "aws-cdk-lib";
 import { CustomResource, Duration } from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
@@ -11,9 +17,7 @@ import { Shared } from "../shared";
 
 export interface CleanupProps {
     shared: Shared;
-    tables: {
-        kbInventoryTable: dynamodb.Table;
-    };
+    kbInventoryTable: dynamodb.Table;
     knowledgeBases: { [key: string]: any };
 }
 
@@ -49,14 +53,15 @@ export class Cleanup extends Construct {
             code: lambda.Code.fromAsset(path.join(__dirname, "functions", "cleanup-handler")),
             timeout: Duration.minutes(15),
             environment: {
-                KB_INVENTORY_TABLE: props.tables.kbInventoryTable.tableName,
+                KB_INVENTORY_TABLE: props.kbInventoryTable.tableName,
                 CDK_KNOWLEDGE_BASE_IDS: cdkKnowledgeBaseIds,
                 CDK_RULE_NAMES: cdkRuleNamesStr,
             },
             layers: [props.shared.boto3Layer, props.shared.powerToolsLayer],
+            tracing: lambda.Tracing.ACTIVE,
         });
 
-        props.tables.kbInventoryTable.grantReadData(cleanupLambda);
+        props.kbInventoryTable.grantReadData(cleanupLambda);
 
         // Add permissions for Bedrock knowledge base cleanup
         // Restricted to resources tagged with "Logos"
@@ -69,7 +74,7 @@ export class Cleanup extends Construct {
                     "bedrock:GetKnowledgeBase",
                     "bedrock:ListDataSources",
                 ],
-                resources: ["*"],
+                resources: [`arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:*`], // TODO: Add prefix filtering for multi-stack scenarios
                 conditions: {
                     "ForAnyValue:StringEquals": {
                         "aws:ResourceTag/Stack": "Logos",
@@ -89,21 +94,12 @@ export class Cleanup extends Construct {
                     "events:ListTargetsByRule",
                     "events:DescribeRule",
                 ],
-                resources: ["*"],
+                resources: [`arn:aws:events:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:rule/*`],
                 conditions: {
                     "ForAnyValue:StringEquals": {
                         "aws:ResourceTag/Stack": "Logos",
                     },
                 },
-            }),
-        );
-
-        // Add basic logging permissions
-        cleanupLambda.addToRolePolicy(
-            new iam.PolicyStatement({
-                effect: iam.Effect.ALLOW,
-                actions: ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
-                resources: ["*"],
             }),
         );
 
@@ -119,7 +115,7 @@ export class Cleanup extends Construct {
 
         // Add dependencies to ensure cleanup runs before tables are deleted
         // This prevents race conditions during stack destruction
-        this.customResource.node.addDependency(props.tables.kbInventoryTable);
+        this.customResource.node.addDependency(props.kbInventoryTable);
 
         NagSuppressions.addResourceSuppressions(
             cleanupLambda,

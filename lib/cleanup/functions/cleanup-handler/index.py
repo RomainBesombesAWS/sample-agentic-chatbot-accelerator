@@ -1,18 +1,51 @@
-import json
-import logging
-import os
-from typing import Any, Dict, Tuple
+# ----------------------------------------------------------------------- #
+# Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# This is AWS Content subject to the terms of the Customer Agreement
+#
+# ----------------------------------------------------------------------- #
 
+
+import os
+from typing import Any, Dict
+from aws_lambda_powertools import Logger, Tracer
+from aws_lambda_powertools.utilities.typing import LambdaContext
+from aws_lambda_powertools.utilities.data_classes import (
+    CloudFormationCustomResourceEvent,
+    event_source,
+)
+from botocore.exceptions import ClientError
 import boto3
 from botocore.client import BaseClient
 
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+# ------------------------- Lambda Powertools ------------------------ #
+logger = Logger(service="Logos-CleanUp-resources")
+tracer = Tracer()
+
+
+# ----------------------- Environment Variables ---------------------- #
+CDK_KNOWLEDGE_BASE_IDS = (
+    set(os.environ.get("CDK_KNOWLEDGE_BASE_IDS", "").split(","))
+    if os.environ.get("CDK_KNOWLEDGE_BASE_IDS")
+    else set()
+)
+
+CDK_RULE_NAMES = (
+    set(os.environ.get("CDK_RULE_NAMES", "").split(","))
+    if os.environ.get("CDK_RULE_NAMES")
+    else set()
+)
+
+KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE")
+
+# -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #
 DYNAMODB_RESOURCE = boto3.resource("dynamodb")
 BEDROCK_AGENT_CLIENT = boto3.client("bedrock-agent")
 EVENTS_CLIENT = boto3.client("events")
+
+KB_TABLE = DYNAMODB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
 # -------------------------------------------------------------------- #
 
 
@@ -24,25 +57,32 @@ def _process_kb_item(
     processed_rules: set,
     bedrock: BaseClient,
     events: BaseClient,
-) -> Tuple[int, int]:
+) -> bool:
     """
     Process a single knowledge base inventory item.
 
     Returns:
-        Tuple[int, int]: (cleanup_count_increment, preserved_count_increment)
+        bool: True if resource was cleaned up, False if preserved
     """
     kb_id = item.get("KnowledgeBaseId")
     data_source_id = item.get("DataSourceId")
     rule_name = item.get("S3DataProcessingRuleName")
 
     logger.info(
-        f"Processing KB: {kb_id}, DataSource: {data_source_id}, Rule: {rule_name}"
+        "Processing KB item",
+        extra={
+            "kbProcessing": {
+                "knowledgeBaseId": kb_id,
+                "dataSourceId": data_source_id,
+                "ruleName": rule_name,
+            }
+        },
     )
 
     # Check if this is a CDK-created knowledge base (by KB ID)
     if kb_id in cdk_kb_ids:
         logger.info(f"Preserving CDK-created knowledge base: {kb_id}")
-        return 0, 1  # No cleanup, increment preserved count
+        return False  # Resource preserved
 
     # This is a user-created knowledge base - clean it up
     logger.info(f"Cleaning up user-created knowledge base: {kb_id}")
@@ -75,9 +115,16 @@ def _process_kb_item(
 
             processed_kbs.add(kb_id)
 
-        except Exception as e:
+        except ClientError as e:
             logger.error(
-                f"Failed to delete knowledge base {kb_id}. KB might have already been deleted. Error: {str(e)}"
+                "Failed to delete knowledge base. KB might have already been deleted.",
+                extra={
+                    "deletionError": {
+                        "knowledgeBaseId": kb_id,
+                        "error": str(e),
+                        "errorCode": e.response.get("Error", {}).get("Code"),
+                    }
+                },
             )
             processed_kbs.add(kb_id)  # Mark as processed to avoid retry
     else:
@@ -105,7 +152,14 @@ def _process_kb_item(
                         logger.info(f"Removed targets from rule: {rule_name}")
                 except Exception as e:
                     logger.error(
-                        f"Failed to remove targets from rule {rule_name}: {str(e)}"
+                        "Failed to remove targets from rule",
+                        extra={
+                            "targetRemovalError": {
+                                "ruleName": rule_name,
+                                "error": str(e),
+                                "errorCode": e.response.get("Error", {}).get("Code"),
+                            }
+                        },
                     )
 
                 # Then delete the rule
@@ -113,17 +167,120 @@ def _process_kb_item(
                 logger.info(f"Successfully deleted EventBridge rule: {rule_name}")
 
             except Exception as e:
-                logger.error(f"Failed to delete EventBridge rule {rule_name}: {str(e)}")
+                logger.error(
+                    "Failed to delete EventBridge rule",
+                    extra={
+                        "deletionError": {
+                            "ruleName": rule_name,
+                            "error": str(e),
+                            "errorCode": e.response.get("Error", {}).get("Code"),
+                        }
+                    },
+                )
                 # Continue with other cleanup operations
 
         processed_rules.add(rule_name)
     elif rule_name:
         logger.info(f"Skipping already processed EventBridge rule: {rule_name}")
 
-    return 1, 0  # Increment cleanup count, no preserved count increment
+    return True  # Increment cleanup count, no preserved count increment
 
 
-def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+def on_delete(event: CloudFormationCustomResourceEvent):
+    logger.info("Running cleanup during stack deletion")
+
+    try:
+        logger.info(
+            "CDK resources to preserve",
+            extra={
+                "preservationConfig": {
+                    "knowledgeBaseIds": list(CDK_KNOWLEDGE_BASE_IDS),
+                    "ruleNames": list(CDK_RULE_NAMES),
+                }
+            },
+        )
+
+        # Scan the knowledge base inventory table
+        logger.info("Scanning knowledge base inventory table")
+        response = KB_TABLE.scan()
+
+        cleanup_count = 0
+        processed_kbs = set()  # Track processed KBs to avoid duplicates
+        processed_rules = set()  # Track processed rules to avoid duplicates
+
+        for item in response["Items"]:
+            resource_cleaned = _process_kb_item(
+                item,
+                CDK_KNOWLEDGE_BASE_IDS,
+                CDK_RULE_NAMES,
+                processed_kbs,
+                processed_rules,
+                BEDROCK_AGENT_CLIENT,
+                EVENTS_CLIENT,
+            )
+            cleanup_count += resource_cleaned
+
+        # Handle pagination if there are more items
+        while "LastEvaluatedKey" in response:
+            logger.info("Scanning next page of knowledge base inventory")
+            response = KB_TABLE.scan(ExclusiveStartKey=response["LastEvaluatedKey"])
+
+            for item in response["Items"]:
+                resource_cleaned = _process_kb_item(
+                    item,
+                    CDK_KNOWLEDGE_BASE_IDS,
+                    CDK_RULE_NAMES,
+                    processed_kbs,
+                    processed_rules,
+                    BEDROCK_AGENT_CLIENT,
+                    EVENTS_CLIENT,
+                )
+                cleanup_count += resource_cleaned
+        # Calculate preserved count
+        total_items = len(response.get("Items", []))
+        preserved_count = total_items - cleanup_count
+
+        logger.info(
+            "Cleanup completed successfully",
+            extra={
+                "cleanupSummary": {
+                    "cleanedUp": cleanup_count,
+                    "preserved": preserved_count,
+                }
+            },
+        )
+
+    except ClientError as e:
+        logger.error(
+            "Error during cleanup",
+            extra={
+                "cleanupError": {
+                    "error": str(e),
+                    "errorCode": e.response.get("Error", {}).get("Code"),
+                }
+            },
+        )
+        # Continue with stack deletion even if cleanup fails
+        logger.warning("Continuing with stack deletion despite cleanup errors")
+    except Exception as e:
+        logger.error(
+            "Unexpected error during cleanup",
+            extra={"unexpectedError": {"error": str(e), "type": type(e).__name__}},
+        )
+        # Continue with stack deletion even if cleanup fails
+        logger.warning("Continuing with stack deletion despite cleanup errors")
+
+    # Return success response
+    return {
+        "status": 200,
+        "Data": {"Message": "Cleanup operation completed"},
+    }
+
+
+@event_source(data_class=CloudFormationCustomResourceEvent)
+def handler(
+    event: CloudFormationCustomResourceEvent, _: LambdaContext
+) -> Dict[str, Any]:
     """
     Custom resource handler for cleanup operations during stack deletion.
     Only runs when RequestType is 'Delete'.
@@ -132,97 +289,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     while preserving CDK-created resources.
     """
 
-    logger.info(f"Received event: {json.dumps(event)}")
+    logger.info(f"Received event: {event}")
 
-    request_type = event.get("RequestType")
+    request_type = event.request_type
 
     if request_type == "Delete":
-        logger.info("Running cleanup during stack deletion")
-
-        try:
-            # Get CDK knowledge base IDs to preserve
-            cdk_kb_ids = set()
-            cdk_kb_ids_env = os.environ.get("CDK_KNOWLEDGE_BASE_IDS", "")
-            if cdk_kb_ids_env:
-                cdk_kb_ids = set(cdk_kb_ids_env.split(","))
-
-            # Get CDK rule names to identify CDK-created rules
-            cdk_rule_names = set()
-            cdk_rule_names_env = os.environ.get("CDK_RULE_NAMES", "")
-            if cdk_rule_names_env:
-                cdk_rule_names = set(cdk_rule_names_env.split(","))
-
-            logger.info(f"CDK Knowledge Base IDs to preserve: {cdk_kb_ids}")
-            logger.info(f"CDK Rule names to preserve: {cdk_rule_names}")
-
-            # Get knowledge base inventory table
-            kb_inventory_table_name = os.environ.get("KB_INVENTORY_TABLE")
-            if not kb_inventory_table_name:
-                logger.error("KB_INVENTORY_TABLE environment variable not set")
-                return _success_response("No KB inventory table configured")
-
-            kb_table = DYNAMODB_RESOURCE.Table(kb_inventory_table_name)
-
-            # Scan the knowledge base inventory table
-            logger.info("Scanning knowledge base inventory table")
-            response = kb_table.scan()
-
-            cleanup_count = 0
-            preserved_count = 0
-            processed_kbs = set()  # Track processed KBs to avoid duplicates
-            processed_rules = set()  # Track processed rules to avoid duplicates
-
-            for item in response["Items"]:
-                cleanup_inc, preserved_inc = _process_kb_item(
-                    item,
-                    cdk_kb_ids,
-                    cdk_rule_names,
-                    processed_kbs,
-                    processed_rules,
-                    BEDROCK_AGENT_CLIENT,
-                    EVENTS_CLIENT,
-                )
-                cleanup_count += cleanup_inc
-                preserved_count += preserved_inc
-
-            # Handle pagination if there are more items
-            while "LastEvaluatedKey" in response:
-                logger.info("Scanning next page of knowledge base inventory")
-                response = kb_table.scan(ExclusiveStartKey=response["LastEvaluatedKey"])
-
-                for item in response["Items"]:
-                    cleanup_inc, preserved_inc = _process_kb_item(
-                        item,
-                        cdk_kb_ids,
-                        cdk_rule_names,
-                        processed_kbs,
-                        processed_rules,
-                        BEDROCK_AGENT_CLIENT,
-                        EVENTS_CLIENT,
-                    )
-                    cleanup_count += cleanup_inc
-                    preserved_count += preserved_inc
-
-            logger.info(
-                f"Cleanup completed successfully. Cleaned up: {cleanup_count}, Preserved: {preserved_count}"
-            )
-
-        except Exception as e:
-            logger.error(f"Error during cleanup: {str(e)}")
-            # Continue with stack deletion even if cleanup fails
-            logger.warning("Continuing with stack deletion despite cleanup errors")
-
+        return on_delete(event)
     else:
         logger.info(f"No action needed for RequestType: {request_type}")
-
-    # Return success response
-    return _success_response("Cleanup operation completed")
-
-
-def _success_response(message: str) -> Dict[str, Any]:
-    """Helper function to return a success response"""
-    return {
-        "Status": "SUCCESS",
-        "PhysicalResourceId": "cleanup-resource-id",
-        "Data": {"Message": message},
-    }
