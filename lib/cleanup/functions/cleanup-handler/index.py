@@ -8,15 +8,16 @@
 
 import os
 from typing import Any, Dict
+
+import boto3
 from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.utilities.typing import LambdaContext
 from aws_lambda_powertools.utilities.data_classes import (
     CloudFormationCustomResourceEvent,
     event_source,
 )
-from botocore.exceptions import ClientError
-import boto3
+from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.client import BaseClient
+from botocore.exceptions import ClientError
 
 # ------------------------- Lambda Powertools ------------------------ #
 logger = Logger(service="Logos-CleanUp-resources")
