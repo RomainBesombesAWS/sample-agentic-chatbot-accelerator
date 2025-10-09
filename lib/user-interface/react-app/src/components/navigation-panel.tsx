@@ -33,6 +33,12 @@ export default function NavigationPanel() {
                 href: "/agents",
                 info: <Icon name="user-profile" />,
             },
+            {
+                type: "link",
+                text: "Agent Core Endpoint Manager",
+                href: "/agent-core",
+                info: <Icon name="user-profile" />,
+            },
             { type: "divider" },
             {
                 type: "link",

@@ -93,3 +93,21 @@ export interface AwsStrandsAgentConfiguration {
         [toolName: string]: any;
     };
 }
+
+export interface AgentCoreRuntimeConfiguration {
+    agentName: string;
+    modelInferenceParameters: {
+        modelId: string;
+        parameters: {
+            temperature: number;
+            maxTokens: number;
+            topP: number;
+        };
+    };
+    instructions: string;
+    tools: string[];
+    toolParameters: {
+        [toolName: string]: any;
+    };
+    conversationManager: "null" | "sliding_window" | "summarizing";
+}
