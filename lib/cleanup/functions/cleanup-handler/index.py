@@ -151,7 +151,7 @@ def _process_kb_item(
                         ]
                         events.remove_targets(Rule=rule_name, Ids=target_ids)
                         logger.info(f"Removed targets from rule: {rule_name}")
-                except Exception as e:
+                except ClientError as e:
                     logger.error(
                         "Failed to remove targets from rule",
                         extra={
@@ -167,7 +167,7 @@ def _process_kb_item(
                 events.delete_rule(Name=rule_name)
                 logger.info(f"Successfully deleted EventBridge rule: {rule_name}")
 
-            except Exception as e:
+            except ClientError as e:
                 logger.error(
                     "Failed to delete EventBridge rule",
                     extra={
@@ -296,5 +296,10 @@ def handler(
 
     if request_type == "Delete":
         return on_delete(event)
-    else:
-        logger.info(f"No action needed for RequestType: {request_type}")
+
+    msg = f"No action needed for RequestType: {request_type}"
+    logger.info(msg)
+    return {
+        "status": 200,
+        "Data": {"Message": msg},
+    }
