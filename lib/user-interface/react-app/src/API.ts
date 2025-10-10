@@ -96,19 +96,6 @@ export type S3Document = {
   inputPrefix: string,
 };
 
-export type BedrockAgent = {
-  __typename: "BedrockAgent",
-  id: string,
-  name: string,
-};
-
-export type BedrockAgentAlias = {
-  __typename: "BedrockAgentAlias",
-  id: string,
-  name: string,
-  version: string,
-};
-
 export type StrandsAgent = {
   __typename: "StrandsAgent",
   agentName: string,
@@ -544,46 +531,6 @@ export type GetDocumentMetadataQueryVariables = {
 
 export type GetDocumentMetadataQuery = {
   getDocumentMetadata: string,
-};
-
-export type ListBedrockAgentsQueryVariables = {
-};
-
-export type ListBedrockAgentsQuery = {
-  listBedrockAgents:  Array< {
-    __typename: "BedrockAgent",
-    id: string,
-    name: string,
-  } >,
-};
-
-export type ListAgentAliasesQueryVariables = {
-  agentId: string,
-};
-
-export type ListAgentAliasesQuery = {
-  listAgentAliases:  Array< {
-    __typename: "BedrockAgentAlias",
-    id: string,
-    name: string,
-    version: string,
-  } >,
-};
-
-export type ListAgentKnowledgeBasesQueryVariables = {
-  agentId: string,
-  agentVersion: string,
-};
-
-export type ListAgentKnowledgeBasesQuery = {
-  listAgentKnowledgeBases:  Array< {
-    __typename: "KnowledgeBase",
-    name: string,
-    id: string,
-    arn: string,
-    owner: string,
-    description?: string | null,
-  } >,
 };
 
 export type ListStrandsAgentsQueryVariables = {

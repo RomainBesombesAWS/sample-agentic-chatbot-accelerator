@@ -15,10 +15,7 @@ from botocore.exceptions import ClientError
 from genai_core.api_helper.auth import fetch_user_id
 from genai_core.api_helper.types import ExecutionMode, StatusResponse
 from genai_core.aws_strands.types import RunAgentConfiguration
-from genai_core.bedrock.types import (
-    AgentInferenceConfiguration,
-    KnowledgeBaseInferenceConfiguration,
-)
+from genai_core.bedrock.types import KnowledgeBaseInferenceConfiguration
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -182,17 +179,17 @@ def create_configuration(
 
     This function validates the configuration JSON, checks for naming conflicts with shared
     configurations, and stores the configuration in DynamoDB. The configuration can be either
-    an agent configuration or a knowledge base configuration based on the isAgenticMode flag.
+    a knowledge base configuration or a strands agent configuration based on the executionMode.
 
     Args:
         user_id (str): The ID of the user creating the configuration
         configName (str): The name/identifier for the new configuration. Must not conflict
             with any existing shared configuration names.
         configValue (str): JSON string containing the configuration value/content. Must be
-            valid JSON and match either AgentInferenceConfiguration or
-            KnowledgeBaseInferenceConfiguration schema.
-        isAgenticMode (bool): Flag indicating if this is an agent configuration (True) or
-            knowledge base configuration (False)
+            valid JSON and match either KnowledgeBaseInferenceConfiguration or
+            RunAgentConfiguration schema.
+        executionMode (str): String indicating the execution mode - either "BEDROCK_KB" for
+            knowledge base configuration or "STRANDS_AGENT" for strands agent configuration
 
     Returns:
         Mapping: A dictionary containing:
@@ -220,12 +217,7 @@ def create_configuration(
 
     try:
         loaded_cfg = json.loads(configValue)
-        if parsed_execution_mode == ExecutionMode.BEDROCK_AGENT:
-            AgentInferenceConfiguration(**loaded_cfg)
-            logger.info(
-                "The agent configuration is valid because it was successfully parsed"
-            )
-        elif parsed_execution_mode == ExecutionMode.BEDROCK_KB:
+        if parsed_execution_mode == ExecutionMode.BEDROCK_KB:
             KnowledgeBaseInferenceConfiguration(**loaded_cfg)
             logger.info(
                 "The knowledge base configuration is valid because it was successfully parsed"

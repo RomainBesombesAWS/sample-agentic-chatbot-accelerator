@@ -88,17 +88,6 @@ type AdminOpsResult @aws_cognito_user_pools {
     status: ResponseStatus!
 }
 
-type BedrockAgent {
-    id: String!
-    name: String!
-}
-
-type BedrockAgentAlias {
-    id: String!
-    name: String!
-    version: String!
-}
-
 type StrandsAgent @aws_cognito_user_pools {
     agentName: String!
     isPrivate: Boolean!
@@ -169,10 +158,6 @@ type Query {
     getPredefinedQuestions: [String!] @aws_cognito_user_pools
     # Metadata
     getDocumentMetadata(documentId: String!): String! @aws_cognito_user_pools
-    # Agents
-    listBedrockAgents: [BedrockAgent!]! @aws_cognito_user_pools
-    listAgentAliases(agentId: String!): [BedrockAgentAlias!]! @aws_cognito_user_pools
-    listAgentKnowledgeBases(agentId: String!, agentVersion: String!): [KnowledgeBase!]! @aws_cognito_user_pools
     # Strands
     listStrandsAgents: [StrandsAgent!]! @aws_cognito_user_pools
     listStrandAgentVersion(agentName: String!): [Int!]! @aws_cognito_user_pools

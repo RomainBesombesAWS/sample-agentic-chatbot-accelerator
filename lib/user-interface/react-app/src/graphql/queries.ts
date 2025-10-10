@@ -194,43 +194,6 @@ export const getDocumentMetadata = /* GraphQL */ `query GetDocumentMetadata($doc
   APITypes.GetDocumentMetadataQueryVariables,
   APITypes.GetDocumentMetadataQuery
 >;
-export const listBedrockAgents = /* GraphQL */ `query ListBedrockAgents {
-  listBedrockAgents {
-    id
-    name
-    __typename
-  }
-}
-` as GeneratedQuery<
-  APITypes.ListBedrockAgentsQueryVariables,
-  APITypes.ListBedrockAgentsQuery
->;
-export const listAgentAliases = /* GraphQL */ `query ListAgentAliases($agentId: String!) {
-  listAgentAliases(agentId: $agentId) {
-    id
-    name
-    version
-    __typename
-  }
-}
-` as GeneratedQuery<
-  APITypes.ListAgentAliasesQueryVariables,
-  APITypes.ListAgentAliasesQuery
->;
-export const listAgentKnowledgeBases = /* GraphQL */ `query ListAgentKnowledgeBases($agentId: String!, $agentVersion: String!) {
-  listAgentKnowledgeBases(agentId: $agentId, agentVersion: $agentVersion) {
-    name
-    id
-    arn
-    owner
-    description
-    __typename
-  }
-}
-` as GeneratedQuery<
-  APITypes.ListAgentKnowledgeBasesQueryVariables,
-  APITypes.ListAgentKnowledgeBasesQuery
->;
 export const listStrandsAgents = /* GraphQL */ `query ListStrandsAgents {
   listStrandsAgents {
     agentName

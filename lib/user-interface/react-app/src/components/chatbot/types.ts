@@ -21,7 +21,6 @@ export enum ChatBotAction {
 
 export enum ChatbotMode {
     KnowledgeBase = "knowledgebase",
-    BedrockAgent = "bedrockAgent",
     StrandsAgent = "strandsAgent",
 }
 

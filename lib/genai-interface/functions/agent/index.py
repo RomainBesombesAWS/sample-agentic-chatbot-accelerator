@@ -25,14 +25,12 @@ from genai_core.api_helper.appsync import AppSyncClient
 from genai_core.api_helper.message_handler import send_to_client
 from genai_core.api_helper.types import ChatbotAction
 from genai_core.bedrock.callers import (
-    AgentBaseCaller,
     BaseCaller,
     BedrockKnowledgeBaseCaller,
     FormatCitations,
     include_refs_into_answer,
 )
 from genai_core.bedrock.types import (
-    AgentInferenceConfiguration,
     ChatbotMessage,
     Citation,
     EGuardrailAction,
@@ -228,7 +226,7 @@ def handle_run(record: InputModel) -> None:
 
     This function manages the complete flow of a chat interaction by:
     1. Loading and managing chat history from DynamoDB
-    2. Configuring and initializing the appropriate Bedrock caller (Knowledge Base or Agent)
+    2. Configuring and initializing the Bedrock Knowledge Base caller
     3. Streaming the response from Bedrock
     4. Processing citations and references
     5. Updating chat history
@@ -281,21 +279,6 @@ def handle_run(record: InputModel) -> None:
             raise InvalidConfiguration() from err
         caller = BedrockKnowledgeBaseCaller(
             client=BEDROCK_AGENT_RUNTIME_CLIENT, logger=logger, config=config
-        )
-    elif record.data.mode is EChatbotMode.BEDROCK_AGENT:
-        logger.info(f"Session {record.data.sessionId} is in agent mode")
-        try:
-            config = AgentInferenceConfiguration.model_validate_json(
-                record.data.inferenceConfig
-            )
-        except ValidationError as err:
-            logger.error("Invalid configuration")
-            raise InvalidConfiguration() from err
-        caller = AgentBaseCaller(
-            client=BEDROCK_AGENT_RUNTIME_CLIENT,
-            logger=logger,
-            config=config,
-            userId=record.userId,
         )
     else:
         raise LogosException("Invalid configuration mode")

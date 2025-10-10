@@ -27,24 +27,6 @@ export interface KnowledgeBaseConfigurationData {
     name: string;
 }
 
-export interface BedrockAgentConfigurationData {
-    agentId: string;
-    agentAliasId: string;
-    knowledgeBaseConfigurations: Array<{
-        knowledgeBaseId: string;
-        retrievalConfiguration: {
-            vectorSearchConfiguration: {
-                numberOfResults: number;
-                overrideSearchType?: "HYBRID" | "SEMANTIC";
-            };
-        };
-    }>;
-    streamingConfigurations?: {
-        streamFinalResponse: boolean;
-    };
-    name: string;
-}
-
 export interface KnowledgeBaseCreationData {
     name: string;
     description: string;

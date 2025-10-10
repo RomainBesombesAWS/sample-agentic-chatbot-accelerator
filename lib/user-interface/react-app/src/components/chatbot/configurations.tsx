@@ -40,7 +40,6 @@ import { useTranslation } from "react-i18next";
 import styles from "../../styles/chat.module.scss";
 
 import { ExecutionMode } from "../admin/configure/types";
-import BedrockAgentConfigurationWizard from "../wizard/bedrock-agent-wizard";
 import StrandsAgentRunnerWizard from "../wizard/strands-agent-runner-wizard";
 
 export interface ConfigurationsProps {
@@ -69,7 +68,6 @@ export default function Configurations(props: ConfigurationsProps) {
 
     // Inference configuration Wizard
     const [showWizard, setShowWizard] = useState(false);
-    const [showAgentWizard, setShowAgentWizard] = useState(false);
     const [showStrandsWizard, setShowStrandsWizard] = useState(false);
 
     const [showNewConfigModal, setShowNewConfigModal] = useState(false);
@@ -266,8 +264,6 @@ export default function Configurations(props: ConfigurationsProps) {
                             onClick={() => {
                                 if (newConfigType === "bedrock-kb") {
                                     setShowWizard(true);
-                                } else if (newConfigType === "bedrock-agent") {
-                                    setShowAgentWizard(true);
                                 } else if (newConfigType === "strands-agent") {
                                     setShowStrandsWizard(true); // You'll need to add this state
                                 }
@@ -289,16 +285,6 @@ export default function Configurations(props: ConfigurationsProps) {
                     <Box variant="h3">Bedrock Knowledge Base</Box>
                     <Box variant="p" color="text-body-secondary">
                         Create a configuration to chat with documents in a Knowledge Base.
-                    </Box>
-                </div>
-                <div
-                    onClick={() => setNewConfigType("bedrock-agent")}
-                    className={`${styles.selectableCard} ${newConfigType === "bedrock-agent" ? styles.selected : ""}`}
-                >
-                    <Box variant="h3">Bedrock Agent</Box>
-                    <Box variant="p" color="text-body-secondary">
-                        Create a configuration to chat with an Amazon Bedrock Agent with access to
-                        your Knowledge Bases.
                     </Box>
                 </div>
                 <div
@@ -566,7 +552,6 @@ export default function Configurations(props: ConfigurationsProps) {
                                 }
                                 options={[
                                     { label: "All", value: "" },
-                                    { label: "Bedrock Agent", value: "BEDROCK_AGENT" },
                                     { label: "Bedrock Knowledge Base", value: "BEDROCK_KB" },
                                     { label: "Strands Agent", value: "STRANDS_AGENT" },
                                 ]}
@@ -600,8 +585,6 @@ export default function Configurations(props: ConfigurationsProps) {
                             sortingField: "executionMode",
                             cell: (e: Configuration) => {
                                 switch (e.executionMode) {
-                                    case ExecutionMode.BEDROCK_AGENT:
-                                        return "Bedrock Agent";
                                     case ExecutionMode.STRANDS_AGENT:
                                         return "Strands Agent";
                                     default:
@@ -709,27 +692,6 @@ export default function Configurations(props: ConfigurationsProps) {
                         }
                     }}
                     onCancel={() => setShowWizard(false)}
-                />
-            )}
-            {showAgentWizard && (
-                <BedrockAgentConfigurationWizard
-                    onSubmit={async (config) => {
-                        try {
-                            await apiClient.graphql({
-                                query: createConfigurationMut,
-                                variables: {
-                                    configName: config.name,
-                                    configValue: JSON.stringify({ ...config, name: undefined }),
-                                    executionMode: ExecutionMode.BEDROCK_AGENT.valueOf(),
-                                },
-                            });
-                            setShowAgentWizard(false);
-                            await listConfigurations(); // Refresh the list
-                        } catch (error) {
-                            console.error("Error creating configuration:", error);
-                        }
-                    }}
-                    onCancel={() => setShowAgentWizard(false)}
                 />
             )}
             {showStrandsWizard && (

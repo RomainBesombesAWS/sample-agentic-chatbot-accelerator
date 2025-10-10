@@ -1041,34 +1041,3 @@ class KnowledgeBaseGenerateResponse(GenerateResponse):
     output: TextOutput
     sessionId: str
     guardrailAction: Optional[EGuardrailAction] = None
-
-
-# ----------------------------------------------------------------------------------- #
-#  Definition of Types for Bedrock Agents configuration
-# ----------------------------------------------------------------------------------- #
-
-# ----------------------------------------------------------------------------------- #
-#   >>> Inputs
-# ----------------------------------------------------------------------------------- #
-
-
-class AgentKnowledgeBaseConfiguration(BaseModel):
-    knowledgeBaseId: str
-    retrievalConfiguration: RetrievalConfiguration
-
-
-class AgentStreamingConfigurations(BaseModel):
-    streamFinalResponse: bool
-    applyGuardrailInterval: Optional[int] = 100
-
-
-class AgentInferenceConfiguration(BaseModel):
-    agentId: str
-    agentAliasId: str
-    knowledgeBaseConfigurations: Optional[List[AgentKnowledgeBaseConfiguration]] = []
-    streamingConfigurations: Optional[AgentStreamingConfigurations] = None
-
-
-# ----------------------------------------------------------------------------------- #
-#   >>> Outputs
-# ----------------------------------------------------------------------------------- #

@@ -393,9 +393,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             const kbConfigs = configurations.filter(
                 (config) => config.executionMode === ExecutionMode.BEDROCK_KB,
             );
-            const bedrockAgentConfigs = configurations.filter(
-                (config) => config.executionMode === ExecutionMode.BEDROCK_AGENT,
-            );
             const strandsAgentConfig = configurations.filter(
                 (config) => config.executionMode === ExecutionMode.STRANDS_AGENT,
             );
@@ -407,14 +404,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                         label: config.id,
                         value: config.value,
                         mode: ChatbotMode.KnowledgeBase,
-                    })),
-                },
-                {
-                    label: "Bedrock Agent Configurations",
-                    options: bedrockAgentConfigs.map((config) => ({
-                        label: config.id,
-                        value: config.value,
-                        mode: ChatbotMode.BedrockAgent,
                     })),
                 },
                 {
@@ -454,10 +443,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 let knowledgeBaseIds: string[] = [];
                 if (selectedConfiguration.mode === ChatbotMode.KnowledgeBase) {
                     knowledgeBaseIds.push(configValues.knowledgeBaseId);
-                } else if (selectedConfiguration.mode === ChatbotMode.BedrockAgent) {
-                    configValues.knowledgeBaseConfigurations.map((kbConfig: any) =>
-                        knowledgeBaseIds.push(kbConfig.knowledgeBaseId),
-                    );
                 } else if (selectedConfiguration.mode === ChatbotMode.StrandsAgent) {
                     // STRANDS agents may not need KB sync checking, set ready immediately
                     // TODO check if there is agent has KB

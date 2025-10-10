@@ -20,8 +20,6 @@ export function InferenceConfigurationManager(props: {
         switch (mode) {
             case ExecutionMode.BEDROCK_KB:
                 return "Knowledge Base";
-            case ExecutionMode.BEDROCK_AGENT:
-                return "Bedrock Agent";
             case ExecutionMode.STRANDS_AGENT:
                 return "Strands Agent";
             default:
@@ -42,7 +40,6 @@ export function InferenceConfigurationManager(props: {
             }
             options={[
                 { label: "Knowledge Base", value: ExecutionMode.BEDROCK_KB },
-                { label: "Bedrock Agent", value: ExecutionMode.BEDROCK_AGENT },
                 { label: "Strands Agent", value: ExecutionMode.STRANDS_AGENT },
             ]}
         />

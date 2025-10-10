@@ -157,5 +157,4 @@ class KnowledgeBaseProps(BaseModel):
 
 class ExecutionMode(Enum):
     BEDROCK_KB = "BEDROCK_KB"
-    BEDROCK_AGENT = "BEDROCK_AGENT"
     STRANDS_AGENT = "STRANDS_AGENT"

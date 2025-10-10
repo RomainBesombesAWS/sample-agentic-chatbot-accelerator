@@ -40,7 +40,6 @@ class EChatbotMode(Enum):
     """
 
     KB = "knowledgebase"
-    BEDROCK_AGENT = "bedrockAgent"
     STRANDS_AGENT = "strandsAgent"
 
 

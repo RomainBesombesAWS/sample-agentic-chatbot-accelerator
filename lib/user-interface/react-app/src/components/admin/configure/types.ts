@@ -11,7 +11,6 @@ export interface BaseConfig {
 
 export enum ExecutionMode {
     BEDROCK_KB = "BEDROCK_KB",
-    BEDROCK_AGENT = "BEDROCK_AGENT",
     STRANDS_AGENT = "STRANDS_AGENT",
 }
 
