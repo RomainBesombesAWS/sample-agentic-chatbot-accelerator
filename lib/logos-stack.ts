@@ -4,8 +4,6 @@ import * as sns from "aws-cdk-lib/aws-sns";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
-import { ActionGroups } from "./action-groups";
-import { Agent } from "./agent";
 import { ChatbotApi } from "./api";
 import { Authentication } from "./authentication";
 import { Cleanup } from "./cleanup";
@@ -84,38 +82,6 @@ export class LogosStack extends cdk.Stack {
             config: props.config,
         });
 
-        const actionGroups = new ActionGroups(this, "ActionGroupsConstruct", {
-            shared: shared,
-            config: props.config,
-            createActionGroupFilter: new Set(
-                Object.values(props.config.agentParameters ?? {})
-                    .map((agent) => agent.actionGroups ?? [])
-                    .flat(),
-            ),
-            dataPrivateBucket: dataPrivateBucket.dataPrivateBucket,
-            dataPrivateBucketAccessRole: dataPrivateBucket.dataPrivateBucketAccessRole,
-        });
-
-        const agents: { [key: string]: Agent } = Object.fromEntries(
-            Object.entries(props.config.agentParameters ?? {}).map(([_name, _config]) => [
-                _name,
-                new Agent(this, `Agent-${_name}`, {
-                    name: _name,
-                    config: props.config,
-                    knowledgeBases:
-                        _config.knowledgeBases?.map(
-                            (kbName) => knowledgeBases[kbName].knowledgeBase,
-                        ) || [],
-                    actionGroups:
-                        _config.actionGroups?.map((agName) => actionGroups.actionGroups[agName]) ||
-                        [],
-                    orchestratingModelId: _config.orchestratingModelId,
-                    crossRegion: _config.crossRegion,
-                    instruction: _config.instruction,
-                }),
-            ]),
-        );
-
         const guardrails: { [key: string]: Guardrail } = Object.fromEntries(
             Object.entries(props.config.guardrailParameters ?? {}).map(([_name, _config]) => [
                 _name,
@@ -131,7 +97,6 @@ export class LogosStack extends cdk.Stack {
         const inferenceConfigTable = new InferenceConfiguration(this, "InferenceConfigsTable", {
             config: props.config,
             knowledgeBases: knowledgeBases,
-            agents: agents,
             guardrails: guardrails,
         }).table;
 
@@ -167,7 +132,6 @@ export class LogosStack extends cdk.Stack {
             knowledgeBases: Object.entries(knowledgeBases ?? {}).map(
                 ([_name, kb]) => kb.knowledgeBase,
             ),
-            agents: Object.entries(agents ?? {}).map(([_name, agent]) => agent.agent),
             api: api.graphqlApi,
         });
         api.messagesTopic.addSubscription(

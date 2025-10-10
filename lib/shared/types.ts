@@ -189,30 +189,6 @@ export interface KnowledgeBaseParameters {
 }
 
 /**
- * Enum representing different action groups available for agents
- * @enum {string}
- * DATETIME - Action group for date and time related operations
- */
-export enum ActionGroupName {
-    DATETIME = "DATETIME",
-}
-
-/**
- * Interface defining parameters for agent configuration
- * @property actionGroups - Optional array of action groups that the agent can perform
- * @property knowledgeBases - Optional array of knowledge base IDs that the agent can access
- * @property orchestratingModelId - ID of the model used to orchestrate the agent's actions
- * @property instruction - Optional instruction string to guide the agent's behavior
- */
-export interface AgentParameters {
-    actionGroups?: ActionGroupName[];
-    knowledgeBases?: string[];
-    orchestratingModelId: string;
-    crossRegion?: "us" | "eu" | "apac";
-    instruction?: string;
-}
-
-/**
  * Interface defining parameters for data processing configuration
  * @property inputPrefix - Prefix for input data files/paths
  * @property dataSourcePrefix - Prefix for data source files/paths
@@ -239,7 +215,6 @@ export interface DataProcessingParameters {
  * @property dataProcessingParameters - Configuration for data processing
  * @property guardrailParameters - Optional map of guardrail parameters by key
  * @property knowledgeBaseParameters - Map of knowledge base parameters by key
- * @property agentParameters - Map of agent parameters by key
  * @property inferenceConfig - Configuration for inference
  *   - knowledgeBaseId: ID of knowledge base
  *   - modelArn: ARN of model
@@ -272,10 +247,6 @@ export interface SystemConfig {
 
     knowledgeBaseParameters: {
         [key: string]: KnowledgeBaseParameters;
-    };
-
-    agentParameters: {
-        [key: string]: AgentParameters;
     };
 
     inferenceConfig: {

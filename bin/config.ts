@@ -5,7 +5,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 */
 import * as cdk from "aws-cdk-lib";
 import { existsSync, readFileSync } from "fs";
-import { ActionGroupName, ChunkingStrategyType, SystemConfig } from "../lib/shared/types";
+import { ChunkingStrategyType, SystemConfig } from "../lib/shared/types";
 
 export function getConfig(): SystemConfig {
     if (existsSync("./bin/config.json")) {
@@ -50,19 +50,6 @@ export function getConfig(): SystemConfig {
                 },
                 dataProcessings: new Set(["default"]),
                 description: "Knowledge Base for searching helpful information.",
-            },
-        },
-
-        agentParameters: {
-            default: {
-                actionGroups: [ActionGroupName.DATETIME],
-                knowledgeBases: ["default"],
-                orchestratingModelId: "anthropic.claude-3-haiku-20240307-v1:0",
-                crossRegion: "us",
-                instruction:
-                    "You are a helpful assistant that answers questions " +
-                    "based on the provided Knowledge Bases and Action Group functions. " +
-                    "Always use markdown when generating a response!",
             },
         },
 

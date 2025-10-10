@@ -29,7 +29,6 @@ interface GenAIConstructProps {
     readonly byUserIdIndex: string;
     readonly messagesTopic: sns.Topic;
     readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
-    readonly agents: bedrock.Agent[];
     readonly api: appsync.GraphqlApi;
 }
 
@@ -51,14 +50,6 @@ export class GenAIInterface extends Construct {
                     "bedrock:GetKnowledgeBase",
                 ],
                 resources: props.knowledgeBases.map((x) => x.knowledgeBaseArn),
-            }),
-            new iam.PolicyStatement({
-                actions: ["bedrock:InvokeAgent"],
-                resources: props.agents.map(
-                    (x) =>
-                        `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:` +
-                        `agent-alias/${x.agentId}/*`,
-                ),
             }),
             new iam.PolicyStatement({
                 actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],

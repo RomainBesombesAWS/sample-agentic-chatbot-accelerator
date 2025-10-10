@@ -71,19 +71,6 @@ Here is an example of `config.json` file where we filter on the `services` metad
             "description": "Knowledge Base that contains resources on AWS services."
         }
     },
-    "agentParameters": {
-        "default": {
-            "actionGroups": [
-                "DATETIME"
-            ],
-            "knowledgeBases": [
-                "default"
-            ],
-            "orchestratingModelId": "anthropic.claude-3-5-haiku-20241022-v1:0",
-            "crossRegion": "us",
-            "instruction": "You are AWSMentor, a friendly solution architect buddy! Your mission is to help users learn to build architectures on AWS through the knowledge base content.\n- Reference specific content from the knowledge base when relevant."
-        }
-    },
     "inferenceConfig": {
         "knowledgeBaseId": "XXX",
         "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0",

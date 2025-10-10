@@ -5,13 +5,11 @@
 // -------------------------------------------------------------------------
 import * as crypto from "crypto";
 
-import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
-import { Agent } from "../agent";
 import { Guardrail } from "../guardrail";
 import { VectorKnowledgeBase } from "../knowledge-base";
 import { SystemConfig } from "../shared/types";
@@ -21,13 +19,11 @@ import { generatePrefix } from "../shared/utils";
  * Properties for initializing an InferenceConfiguration construct
  * @property {SystemConfig} config - CDK System configuration that contains settings for the inference configuration
  * @property {bedrock.VectorKnowledgeBase[]} knowledgeBases - Array of vector knowledge bases to be used for inference
- * @property {bedrock.Agent[]} agents - Array of Bedrock agents to be used for inference
  */
 
 interface InferenceConfigurationProps {
     readonly config: SystemConfig;
     readonly knowledgeBases: { [key: string]: VectorKnowledgeBase };
-    readonly agents: { [key: string]: Agent };
     readonly guardrails: { [key: string]: Guardrail };
 }
 
@@ -112,36 +108,6 @@ export class InferenceConfiguration extends Construct {
                     Value: JSON.stringify(configWithGuardrail),
                 });
             }
-        }
-
-        for (const [agent_key, agent] of Object.entries(props.agents)) {
-            const updatedConfig = {
-                agentId: agent.agent.agentId,
-                agentAliasId: agent.agent.testAlias.aliasId,
-                knowledgeBaseConfigurations: agent.agent.knowledgeBases.map((kb) => {
-                    return {
-                        knowledgeBaseId: kb.knowledgeBaseId,
-                        retrievalConfiguration: props.config.inferenceConfig.retrievalConfiguration,
-                    };
-                }),
-                // streaming not working on cross region // TODO - recheck
-                ...(agent.agent.foundationModel instanceof bedrock.CrossRegionInferenceProfile
-                    ? {}
-                    : {
-                          streamingConfigurations: {
-                              applyGuardrailInterval: 100,
-                              streamFinalResponse: true,
-                          },
-                      }),
-            };
-
-            seeds.push({
-                UserId: "shared",
-                ConfigName: `agent:${agent_key}`,
-                IsCustom: false,
-                ExecutionMode: "BEDROCK_AGENT",
-                Value: JSON.stringify(updatedConfig),
-            });
         }
 
         seeds.forEach((seed, index) => {
