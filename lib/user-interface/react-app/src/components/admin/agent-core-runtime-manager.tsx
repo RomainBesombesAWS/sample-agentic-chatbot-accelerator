@@ -6,8 +6,11 @@
 // -----------------------------------------------------------------------
 
 import { Button, Container, Header, SpaceBetween } from "@cloudscape-design/components";
-import { useContext, useState } from "react";
-import { AppContext } from "../../common/app-context";
+// import { useContext, useState } from "react";
+import { useState } from "react";
+// import { AppContext } from "../../common/app-context";
+import { generateClient } from "aws-amplify/api";
+import { createAgentCoreRuntime as createAgentCoreRuntimeMut } from "../../graphql/mutations";
 import AgentCoreRuntimeCreatorWizard from "../wizard/agent-core-runtime-wizard";
 import { AgentCoreRuntimeConfiguration } from "../wizard/types";
 
@@ -16,13 +19,32 @@ export interface AgentManagerProps {
 }
 
 export default function AgentCoreEndpointManager(props: AgentManagerProps) {
-    const appContext = useContext(AppContext);
+    console.log(props);
+    // const appContext = useContext(AppContext);
     const [showWizard, setShowWizard] = useState(false);
+    const [isCreating, setIsCreating] = useState(false);
 
-    const handleCreateAgent = (config: AgentCoreRuntimeConfiguration) => {
-        console.log("Agent configuration:", config);
-        setShowWizard(false);
-        // TODO: Implement actual agent creation logic
+    const apiClient = generateClient();
+
+    const handleCreateAgent = async (config: AgentCoreRuntimeConfiguration) => {
+        setIsCreating(true);
+        try {
+            const { agentName, ...configValues } = config;
+            await apiClient.graphql({
+                query: createAgentCoreRuntimeMut,
+                variables: {
+                    agentName: config.agentName,
+                    configValue: JSON.stringify(configValues),
+                },
+            });
+
+            setShowWizard(false);
+            // TODO: Add fetchAgents() call when agent listing is implemented
+        } catch (error) {
+            console.error("Failed to create agent:", error);
+        } finally {
+            setIsCreating(false);
+        }
     };
 
     return (
@@ -36,6 +58,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     <AgentCoreRuntimeCreatorWizard
                         onSubmit={handleCreateAgent}
                         onCancel={() => setShowWizard(false)}
+                        isCreating={isCreating}
                     />
                 )}
             </SpaceBetween>

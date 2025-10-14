@@ -30,18 +30,21 @@ app = AppSyncResolver()
 AGENT_TABLE_NAME = None
 CONTAINER_URI = os.environ["CONTAINER_URI"]
 AGENT_CORE_RUNTIME_ROLE_ARN = os.environ["AGENT_CORE_RUNTIME_ROLE_ARN"]
-# ENV_PREFIX = os.environ.get("ENV_PREFIX", "dev")
-# STACK_ID = os.environ.get("STACK_ID", "logosstack")
+ENV_PREFIX = os.environ.get("ENV_PREFIX", "dev")
+STACK_ID = os.environ.get("STACK_ID", "logosstack")
 AGENT_CORE_RUNTIME_TABLE = os.environ["AGENT_CORE_RUNTIME_TABLE"]
+AGENT_CORE_SUMMARY_TABLE = os.environ["AGENT_CORE_SUMMARY_TABLE"]
 GRAPHQL_ENDPOINT = os.environ["GRAPHQL_ENDPOINT"]
 # ---------------------------------------------------------- #
 
 # --------------- Boto3 Clients/Resource ------------------- #
 BAC_CLIENT = boto3.client("bedrock-agentcore-control")
 TABLE = boto3.resource("dynamodb").Table(AGENT_CORE_RUNTIME_TABLE)  # type: ignore
+SUMMARY_TABLE = boto3.resource("dynamodb").Table(AGENT_CORE_SUMMARY_TABLE)  # type: ignore
 # ---------------------------------------------------------- #
 
 
+# Routes
 @app.resolver(type_name="Mutation", field_name="createAgentCoreRuntime")
 def create_agent_runtime(agentName: str, configValue: str) -> dict:
     # TODO - strong type checking of the configuration ?? repeated code but better than having it fail when it runs
@@ -99,6 +102,10 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
     else:
         logger.info(f"Creating a new AgentCore runtime for agent {agentName}")
         api_args["agentRuntimeName"] = agentName
+        api_args["tags"] = {
+            "Stack": STACK_ID,
+            "Environment": ENV_PREFIX,
+        }
 
     api_func = (
         BAC_CLIENT.update_agent_runtime
@@ -115,8 +122,6 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
         logger.exception(err)
         return {"status": StatusResponse.SERVICE_ERROR.value}
 
-    # TODO - insert a record into dynamoDB table with the agentName + timestamp as keys
-    # TODO - add the configuration to the table
     agent_runtime_arn = response.get("agentRuntimeArn")
     agent_runtime_id = response.get("agentRuntimeId")
     agent_runtime_version = response.get("agentRuntimeVersion")
@@ -133,8 +138,8 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
     )
 
     try:
-        TABLE.put_item(
-            Item={
+        _update_tables(
+            props={
                 "AgentName": agentName,
                 "CreatedAt": created_at,
                 "ConfigurationValue": configValue,
@@ -158,6 +163,7 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
     }
 
 
+# Helpers
 def _get_runtime_id(agent_name: str) -> Optional[str]:
     next_token = None
     agent_runtime_id: Optional[str] = None
@@ -177,6 +183,56 @@ def _get_runtime_id(agent_name: str) -> Optional[str]:
     return agent_runtime_id
 
 
+def _update_tables(props):
+    logger.info("Properties to put into tables", extra={"props": props})
+    TABLE.put_item(
+        Item=props,
+    )
+
+    agent_name = props.get("AgentName", "")
+    agent_version = props.get("AgentRuntimeVersion", -1)
+    if _agent_already_exist(agent_name):
+        logger.info(f"Updating the summary line that corresponds to agent {agent_name}")
+        response = SUMMARY_TABLE.get_item(Key={"AgentName": props.get("AgentName", "")})
+        current_item = response.get("Item", {})
+        qualifier_to_version = current_item.get("QualifierToVersion", {})
+        number_of_versions = current_item.get("NumberOfVersions", 0)
+
+        qualifier_to_version["DEFAULT"] = agent_version
+        number_of_versions += 1
+
+        SUMMARY_TABLE.update_item(
+            Key={"AgentName": agent_name},
+            UpdateExpression="SET QualifierToVersion = :qtv, NumberOfVersions = :nov",
+            ExpressionAttributeValues={
+                ":qtv": qualifier_to_version,
+                ":nov": number_of_versions,
+            },
+        )
+    else:
+        logger.info(
+            f"Creating a new summary line that corresponds to agent {agent_name}"
+        )
+        SUMMARY_TABLE.put_item(
+            Item={
+                "AgentName": props.get("AgentName", ""),
+                "AgentRuntimeArn": props.get("AgentRuntimeArn", ""),
+                "AgentRuntimeId": props.get("AgentRuntimeId", ""),
+                "QualifierToVersion": {"DEFAULT": 1},
+                "NumberOfVersions": 1,
+            }
+        )
+
+
+def _agent_already_exist(agent_name: str) -> bool:
+    try:
+        response = SUMMARY_TABLE.get_item(Key={"AgentName": agent_name})
+        return "Item" in response
+    except ClientError:
+        return False
+
+
+# Handler
 @logger.inject_lambda_context(correlation_id_path=correlation_paths.APPSYNC_RESOLVER)
 def handler(event: dict, context: LambdaContext):
     return app.resolve(event, context)

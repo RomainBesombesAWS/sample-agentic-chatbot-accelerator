@@ -188,8 +188,6 @@ export class LogosStack extends cdk.Stack {
             kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
             knowledgeBases: knowledgeBases,
         });
-        // temp below
-        new LogosAgentCoreContainer(this, "AgentCoreInfra", { shared });
 
         // Suppressing CDK-NAG errors:
         NagSuppressions.addResourceSuppressionsByPath(

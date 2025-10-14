@@ -118,6 +118,7 @@ export class ChatbotApi extends Construct {
             sessionsTable: chatTables.sessionsTable,
             agentsTable: chatTables.agentsTable,
             agentCoreRuntimeTable: chatTables.agentCoreRuntimeTable,
+            agentCoreSummaryTable: chatTables.agentCoreSummaryTable,
             favoriteCfgTable: chatTables.favoriteConfigurationTable,
             byUserIdIndex: chatTables.byUserIdIndex,
             dataBucket: props.dataBucket,

@@ -20,6 +20,7 @@ export class ChatbotDynamoDBTables extends Construct {
     public readonly sessionsTable: dynamodb.Table;
     public readonly agentsTable: dynamodb.Table;
     public readonly agentCoreRuntimeTable: dynamodb.Table;
+    public readonly agentCoreSummaryTable: dynamodb.Table;
     public readonly favoriteConfigurationTable: dynamodb.Table;
     public readonly byUserIdIndex: string = "byUserId";
 
@@ -90,6 +91,21 @@ export class ChatbotDynamoDBTables extends Construct {
             },
         });
 
+        // temporary table --
+        const agentCoreSummaryTable = new dynamodb.Table(this, "AgentCoreSummaryTable", {
+            tableName: `${prefix}-agentCoreSummaryTable`,
+            partitionKey: {
+                name: "AgentName",
+                type: dynamodb.AttributeType.STRING,
+            },
+            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+            encryption: dynamodb.TableEncryption.AWS_MANAGED,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            pointInTimeRecoverySpecification: {
+                pointInTimeRecoveryEnabled: true,
+            },
+        });
+
         // Favorite configurations Table
         const favoriteCfgTable = new dynamodb.Table(this, "FavoriteConfiguration", {
             tableName: `${prefix}-favoriteConfigurationTable`,
@@ -109,5 +125,6 @@ export class ChatbotDynamoDBTables extends Construct {
         this.agentsTable = agentTable;
         this.favoriteConfigurationTable = favoriteCfgTable;
         this.agentCoreRuntimeTable = agentCoreRuntimeTable;
+        this.agentCoreSummaryTable = agentCoreSummaryTable;
     }
 }

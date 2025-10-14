@@ -32,6 +32,7 @@ export interface HttpApiBackendProps {
     readonly sessionsTable: dynamodb.Table;
     readonly agentsTable: dynamodb.Table;
     readonly agentCoreRuntimeTable: dynamodb.Table;
+    readonly agentCoreSummaryTable: dynamodb.Table;
     readonly favoriteCfgTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly api: appsync.GraphqlApi;
@@ -292,6 +293,7 @@ export class HttpApiBackend extends Construct {
                     CONTAINER_URI: props.agentCoreContainer.imageUri,
                     AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
                     AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
+                    AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
                     GRAPHQL_ENDPOINT: props.api.graphqlUrl,
                 },
                 runtime: props.shared.pythonRuntime,
@@ -300,6 +302,7 @@ export class HttpApiBackend extends Construct {
             },
         );
         props.agentCoreRuntimeTable.grantWriteData(agentCoreRuntimeCreationResolver);
+        props.agentCoreSummaryTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
 
         // TODO - restrict permissions
         agentCoreRuntimeCreationResolver.addToRolePolicy(
@@ -332,16 +335,6 @@ export class HttpApiBackend extends Construct {
 
         this.appSyncLambdaResolver = lambdaResolver;
 
-        // NagSuppressions.addResourceSuppressions(
-        //     functionDataSource,
-        //     [
-        //         {
-        //             id: "AwsSolutions-IAM5",
-        //             reason: "IAM role implicitly created by CDK.",
-        //         },
-        //     ],
-        //     true,
-        // );
         [
             lambdaResolver,
             agentCoreRuntimeCreationResolver,

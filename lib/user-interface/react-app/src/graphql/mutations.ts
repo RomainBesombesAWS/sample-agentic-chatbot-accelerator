@@ -220,3 +220,16 @@ export const createStrandsAgentConfig = /* GraphQL */ `mutation CreateStrandsAge
   APITypes.CreateStrandsAgentConfigMutationVariables,
   APITypes.CreateStrandsAgentConfigMutation
 >;
+export const createAgentCoreRuntime = /* GraphQL */ `mutation CreateAgentCoreRuntime($agentName: String!, $configValue: String!) {
+  createAgentCoreRuntime(agentName: $agentName, configValue: $configValue) {
+    status
+    agentRuntimeArn
+    agentRuntimeId
+    agentRuntimeVersion
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.CreateAgentCoreRuntimeMutationVariables,
+  APITypes.CreateAgentCoreRuntimeMutation
+>;

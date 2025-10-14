@@ -36,12 +36,14 @@ interface AgentCoreRuntimeCreatorWizardProps {
     onSubmit: (config: AgentCoreRuntimeConfiguration) => void;
     onCancel: () => void;
     initialData?: Partial<AgentCoreRuntimeConfiguration>;
+    isCreating?: boolean;
 }
 
 export default function AgentCoreRuntimeCreatorWizard({
     onSubmit,
     onCancel,
     initialData,
+    isCreating = false,
 }: AgentCoreRuntimeCreatorWizardProps) {
     const appConfig = useContext(AppContext);
 
@@ -113,7 +115,7 @@ export default function AgentCoreRuntimeCreatorWizard({
                     (model) =>
                         model.label.toLowerCase().includes("claude") &&
                         model.label.toLowerCase().includes("sonnet") &&
-                        model.label.toLowerCase().includes("3.5"),
+                        model.label.toLowerCase().includes("3.7"),
                 );
                 if (sonnetModel) {
                     setConfig((prev) => ({
@@ -210,7 +212,12 @@ export default function AgentCoreRuntimeCreatorWizard({
 
     const isStepValid = (stepIndex: number) => {
         if (stepIndex === 0) {
-            return config.instructions.trim() !== "";
+            const agentNamePattern = /^[a-zA-Z][a-zA-Z0-9_]{0,47}$/;
+            return (
+                config.instructions.trim() !== "" &&
+                config.agentName.trim() !== "" &&
+                agentNamePattern.test(config.agentName)
+            );
         }
         return true;
     };
@@ -267,7 +274,11 @@ export default function AgentCoreRuntimeCreatorWizard({
                             label="Agent Name"
                             description="Enter a unique name for your agent"
                             errorText={
-                                config.agentName.trim() === "" ? "Agent name is required" : ""
+                                config.agentName.trim() === ""
+                                    ? "Agent name is required"
+                                    : !/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(config.agentName)
+                                      ? "Agent name must start with a letter and contain only letters, numbers, and underscores (max 48 characters)"
+                                      : ""
                             }
                         >
                             <Input
@@ -610,9 +621,11 @@ export default function AgentCoreRuntimeCreatorWizard({
             content: (
                 <Container header={<Header variant="h2">Review Configuration</Header>}>
                     <SpaceBetween direction="vertical" size="m">
-                        <Alert type="info" header="Configuration Summary">
-                            Review your agent configuration before creating.
-                        </Alert>
+                        {!isCreating && (
+                            <Alert type="info" header="Configuration Summary">
+                                Review your agent configuration before creating.
+                            </Alert>
+                        )}
                         <Box padding="m" variant="code">
                             <pre style={{ margin: 0, overflow: "auto" }}>
                                 {JSON.stringify(config, null, 2)}
@@ -641,7 +654,7 @@ export default function AgentCoreRuntimeCreatorWizard({
                         cancelButton: "Cancel",
                         previousButton: "Previous",
                         nextButton: "Next",
-                        submitButton: "Create Endpoint",
+                        submitButton: isCreating ? "Creating..." : "Create Endpoint",
                     }}
                     onNavigate={({ detail }) => setActiveStepIndex(detail.requestedStepIndex)}
                     activeStepIndex={activeStepIndex}
@@ -651,7 +664,7 @@ export default function AgentCoreRuntimeCreatorWizard({
                         title: step.title,
                         content: step.content,
                     }))}
-                    isLoadingNextStep={!isStepValid(activeStepIndex)}
+                    isLoadingNextStep={!isStepValid(activeStepIndex) || isCreating}
                 />
             </Modal>
 

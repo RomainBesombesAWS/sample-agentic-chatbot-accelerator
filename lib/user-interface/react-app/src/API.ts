@@ -43,6 +43,14 @@ export type DeleteDocumentResult = {
   deleted: boolean,
 };
 
+export type AgentCoreRuntimeResult = {
+  __typename: "AgentCoreRuntimeResult",
+  status: ResponseStatus,
+  agentRuntimeArn?: string | null,
+  agentRuntimeId?: string | null,
+  agentRuntimeVersion?: string | null,
+};
+
 export type Session = {
   __typename: "Session",
   id: string,
@@ -334,6 +342,21 @@ export type CreateStrandsAgentConfigMutation = {
     __typename: "AdminOpsResult",
     id?: string | null,
     status: ResponseStatus,
+  } | null,
+};
+
+export type CreateAgentCoreRuntimeMutationVariables = {
+  agentName: string,
+  configValue: string,
+};
+
+export type CreateAgentCoreRuntimeMutation = {
+  createAgentCoreRuntime?:  {
+    __typename: "AgentCoreRuntimeResult",
+    status: ResponseStatus,
+    agentRuntimeArn?: string | null,
+    agentRuntimeId?: string | null,
+    agentRuntimeVersion?: string | null,
   } | null,
 };
 

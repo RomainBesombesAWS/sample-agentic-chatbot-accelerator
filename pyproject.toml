@@ -19,7 +19,7 @@ dev = [
     "ruff>=0.12.5",
     "aiohttp>=3.11.12",
     "aws-lambda-powertools>=3.4.1",
-    "boto3==1.40.48",
+    "boto3==1.40.51",
     "ipykernel>=6.29.5",
     "opensearch-py>=2.8.0",
     "pydantic>=2.10.5",
