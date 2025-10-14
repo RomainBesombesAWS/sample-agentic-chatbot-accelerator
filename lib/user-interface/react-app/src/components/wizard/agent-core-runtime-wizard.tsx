@@ -13,13 +13,17 @@ import {
     Container,
     FormField,
     Header,
+    Icon,
     Input,
     Modal,
+    Popover,
     Select,
     SpaceBetween,
+    Table,
     Textarea,
     Wizard,
 } from "@cloudscape-design/components";
+import ReactMarkdown from "react-markdown";
 import { KnowledgeBase, Tool } from "../../API";
 import { AppContext } from "../../common/app-context";
 import {
@@ -41,12 +45,12 @@ export default function AgentCoreRuntimeCreatorWizard({
 }: AgentCoreRuntimeCreatorWizardProps) {
     const appConfig = useContext(AppContext);
 
-    // ----------------------------------------- //
-    //                  States
-    // ----------------------------------------- //
     const [activeStepIndex, setActiveStepIndex] = useState(0);
-
     const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
+    const [availableTools, setAvailableTools] = useState<Tool[]>([]);
+    const [modelOptions, setModelOptions] = useState<{ label: string; value: string }[]>([]);
+    const [configureModalVisible, setConfigureModalVisible] = useState(false);
+    const [selectedKbForConfig, setSelectedKbForConfig] = useState<string | null>(null);
 
     const [config, setConfig] = useState<AgentCoreRuntimeConfiguration>({
         agentName: initialData?.agentName || "",
@@ -64,30 +68,14 @@ export default function AgentCoreRuntimeCreatorWizard({
         },
     });
 
-    const [availableTools, setAvailableTools] = useState<Tool[]>([]);
-
-    // TODO add a state with available agent core endpoints
-
-    // Which LLM to use
-    const [modelOptions, setModelOptions] = useState<{ label: string; value: string }[]>([]);
-
-    // Map endpoint to the Qualifier
-    const [endpointQualifiers, setEndpointQualifiers] = useState<Record<string, string>>({});
-
     const conversationManagerOptions = [
         { label: "Sliding Window", value: "sliding_window" },
         { label: "Summarizing", value: "summarizing" },
         { label: "None", value: "null" },
     ];
 
-    // ----------------------------------------- //
-    //                  Clients
-    // ----------------------------------------- //
     const apiClient = generateClient();
 
-    // ----------------------------------------- //
-    //                  Effects
-    // ----------------------------------------- //
     useEffect(() => {
         const fetchData = async () => {
             try {
@@ -97,12 +85,9 @@ export default function AgentCoreRuntimeCreatorWizard({
                 ]);
 
                 setKnowledgeBases(kbResult.data!.listKnowledgeBases);
-
                 if (toolsResult.data?.listAvailableTools) {
                     setAvailableTools(toolsResult.data.listAvailableTools);
                 }
-
-                // TODO - fetch agent core endpoints
             } catch (error) {
                 console.error("Failed to fetch data:", error);
             }
@@ -123,7 +108,6 @@ export default function AgentCoreRuntimeCreatorWizard({
             );
             setModelOptions(models);
 
-            // Set default to Claude 3.5 Sonnet if available and no model is already set
             if (!config.modelInferenceParameters.modelId) {
                 const sonnetModel = models.find(
                     (model) =>
@@ -144,21 +128,10 @@ export default function AgentCoreRuntimeCreatorWizard({
         }
     }, [appConfig, config.modelInferenceParameters.modelId]);
 
-    // ----------------------------------------- //
-    //                  Functions
-    // ----------------------------------------- //
     const addTool = (toolName: string | undefined) => {
-        if (!toolName) return;
-
-        // TODO - ! the following must match content of RETRIEVE_FROM_KB_PREFIX
-        if (toolName === "retrieve_from_kb") {
-            return;
-        }
+        if (!toolName || toolName === "retrieve_from_kb") return;
 
         const selectedTool = availableTools.find((t) => t.name === toolName);
-
-        // Use original name for the tool, but we'll rename it when agent is selected
-
         const initialParams = selectedTool?.invokesSubAgent
             ? { agentName: "", qualifier: "DEFAULT", role: "" }
             : {};
@@ -177,7 +150,6 @@ export default function AgentCoreRuntimeCreatorWizard({
         setConfig((prev) => {
             const newToolParameters = { ...prev.toolParameters };
             delete newToolParameters[toolName];
-
             return {
                 ...prev,
                 tools: prev.tools.filter((tool) => tool !== toolName),
@@ -226,38 +198,64 @@ export default function AgentCoreRuntimeCreatorWizard({
         });
     };
 
-    // TODO - implement a function that fetches the endpoint qualifiers
+    const openConfigureModal = (kbToolName: string) => {
+        setSelectedKbForConfig(kbToolName);
+        setConfigureModalVisible(true);
+    };
+
+    const closeConfigureModal = () => {
+        setConfigureModalVisible(false);
+        setSelectedKbForConfig(null);
+    };
 
     const isStepValid = (stepIndex: number) => {
         if (stepIndex === 0) {
             return config.instructions.trim() !== "";
         }
-        // if (stepIndex === 2) {
-        //     // Check if all invoke_sub_agent tools have an agent selected
-        //     return !config.tools.some(
-        //         (tool) => tool.invokesSubAgent && !config.toolParameters[tool.name]?.agentName,
-        //     );
-        // }
         return true;
     };
-
-    // ----------------------------------------- //
-    //                  Steps
-    // ----------------------------------------- //
 
     const availableKnowledgeBases = knowledgeBases
         .filter((kb) => !config.tools.some((tool) => tool === `retrieve_from_kb_${kb.id}`))
         .map((kb: KnowledgeBase) => ({
-            label: kb.description ? kb.description : kb.name,
+            label: kb.description || kb.name,
             value: kb.id,
         }));
 
     const availableToolsOptions = availableTools
         .filter((tool) => !config.tools.some((t) => t === tool.name))
         .map((tool) => ({
-            label: `[${tool.name}] ${tool.description}`,
+            label: tool.name,
             value: tool.name,
+            description: tool.description,
         }));
+
+    const selectedToolsData = config.tools
+        .filter((tool) => !tool.startsWith("retrieve_from_kb_"))
+        .map((toolName) => {
+            const toolInfo = availableTools.find((t) => t.name === toolName);
+            return {
+                name: toolName,
+                description: toolInfo?.description || "No description available",
+            };
+        });
+
+    const selectedKnowledgeBasesData = config.tools
+        .filter((tool) => tool.startsWith("retrieve_from_kb_"))
+        .map((toolName) => {
+            const kbId = toolName.replace("retrieve_from_kb_", "");
+            const kb = knowledgeBases.find((k) => k.id === kbId);
+            const params = config.toolParameters[toolName];
+            return {
+                toolName,
+                name: kb?.name || kbId,
+                description: kb?.description || "No description available",
+                numberOfResults:
+                    params?.retrieval_cfg?.vectorSearchConfiguration?.numberOfResults || "5",
+            };
+        });
+
+    const currentKbParams = selectedKbForConfig ? config.toolParameters[selectedKbForConfig] : null;
 
     const steps = [
         {
@@ -298,7 +296,6 @@ export default function AgentCoreRuntimeCreatorWizard({
                                 invalid={config.instructions.trim() === ""}
                             />
                         </FormField>
-
                         <FormField label="Conversation Manager">
                             <Select
                                 selectedOption={
@@ -324,7 +321,7 @@ export default function AgentCoreRuntimeCreatorWizard({
             ),
         },
         {
-            title: "Inference Configuration",
+            title: "Model Configuration",
             content: (
                 <Container header={<Header variant="h2">Model & Parameters</Header>}>
                     <SpaceBetween direction="vertical" size="l">
@@ -367,7 +364,6 @@ export default function AgentCoreRuntimeCreatorWizard({
                                     }
                                 }}
                                 type="number"
-                                inputMode="decimal"
                                 step={0.05}
                             />
                         </FormField>
@@ -412,7 +408,6 @@ export default function AgentCoreRuntimeCreatorWizard({
                                     }
                                 }}
                                 type="number"
-                                inputMode="decimal"
                                 step={0.001}
                             />
                         </FormField>
@@ -420,7 +415,6 @@ export default function AgentCoreRuntimeCreatorWizard({
                 </Container>
             ),
         },
-
         {
             title: "Tools Configuration",
             content: (
@@ -445,285 +439,65 @@ export default function AgentCoreRuntimeCreatorWizard({
                         </FormField>
 
                         <Container header={<Header variant="h3">Selected Tools</Header>}>
-                            <SpaceBetween direction="vertical" size="m">
-                                {config.tools.filter(
-                                    (tool) => !tool.startsWith("retrieve_from_kb_"),
-                                ).length === 0 ? (
-                                    <Alert type="info">No tools selected yet</Alert>
-                                ) : (
-                                    config.tools
-                                        .filter((tool) => !tool.startsWith("retrieve_from_kb_"))
-                                        .map((tool, index) => (
-                                            <Container
-                                                key={index}
-                                                header={
-                                                    <Header
-                                                        variant="h3"
-                                                        actions={
-                                                            <Button
-                                                                variant="icon"
-                                                                iconName="close"
-                                                                onClick={() => removeTool(tool)}
-                                                            />
-                                                        }
-                                                    >
-                                                        {tool}
-                                                    </Header>
-                                                }
+                            {selectedToolsData.length === 0 ? (
+                                <Alert type="info">No tools selected yet</Alert>
+                            ) : (
+                                <Table
+                                    columnDefinitions={[
+                                        {
+                                            id: "name",
+                                            header: "Tool Name",
+                                            cell: (item) => item.name,
+                                        },
+                                        {
+                                            id: "description",
+                                            header: "Description",
+                                            cell: (item) => (
+                                                <Popover
+                                                    dismissButton={false}
+                                                    position="top"
+                                                    size="medium"
+                                                    triggerType="custom"
+                                                    content={
+                                                        <Box padding="xs">
+                                                            <ReactMarkdown>
+                                                                {item.description}
+                                                            </ReactMarkdown>
+                                                        </Box>
+                                                    }
+                                                >
+                                                    <Icon name="status-info" />
+                                                </Popover>
+                                            ),
+                                        },
+                                        {
+                                            id: "actions",
+                                            header: "Actions",
+                                            cell: (item) => (
+                                                <Button
+                                                    variant="icon"
+                                                    iconName="close"
+                                                    onClick={() => removeTool(item.name)}
+                                                />
+                                            ),
+                                        },
+                                    ]}
+                                    items={selectedToolsData}
+                                    loadingText="Loading tools"
+                                    empty={
+                                        <Box textAlign="center" color="inherit">
+                                            <b>No tools selected</b>
+                                            <Box
+                                                padding={{ bottom: "s" }}
+                                                variant="p"
+                                                color="inherit"
                                             >
-                                                {/* <SpaceBetween direction="vertical" size="s">
-                                                    {tool.startsWith("invoke_subagent_") && (
-                                                        <>
-                                                            <FormField
-                                                                label="Agent Name"
-                                                                description="Select the sub-agent to invoke"
-                                                                errorText={
-                                                                    tool.startsWith(
-                                                                        "invoke_subagent_",
-                                                                    ) &&
-                                                                    !config.toolParameters[tool]
-                                                                        ?.agentName
-                                                                        ? "Agent name is required"
-                                                                        : ""
-                                                                }
-                                                            >
-                                                                <Select
-                                                                    placeholder={
-                                                                        availableAgents
-                                                                            .filter(
-                                                                                (agent) =>
-                                                                                    agent.agentName !==
-                                                                                    config.agentName,
-                                                                            )
-                                                                            .filter(
-                                                                                (agent) =>
-                                                                                    !Object.values(
-                                                                                        config.toolParameters,
-                                                                                    ).some(
-                                                                                        (params) =>
-                                                                                            params.agentName ===
-                                                                                            agent.agentName,
-                                                                                    ),
-                                                                            ).length === 0
-                                                                            ? "No agents available to be attached, please create a new one or remove this tool"
-                                                                            : "Select an agent..."
-                                                                    }
-                                                                    disabled={
-                                                                        availableAgents
-                                                                            .filter(
-                                                                                (agent) =>
-                                                                                    agent.agentName !==
-                                                                                    config.agentName,
-                                                                            )
-                                                                            .filter(
-                                                                                (agent) =>
-                                                                                    !Object.values(
-                                                                                        config.toolParameters,
-                                                                                    ).some(
-                                                                                        (params) =>
-                                                                                            params.agentName ===
-                                                                                            agent.agentName,
-                                                                                    ),
-                                                                            ).length === 0
-                                                                    }
-                                                                    options={availableAgents
-                                                                        .filter(
-                                                                            (agent) =>
-                                                                                agent.agentName !==
-                                                                                config.agentName,
-                                                                        )
-                                                                        .filter(
-                                                                            (agent) =>
-                                                                                !Object.values(
-                                                                                    config.toolParameters,
-                                                                                ).some(
-                                                                                    (params) =>
-                                                                                        params.agentName ===
-                                                                                        agent.agentName,
-                                                                                ),
-                                                                        )
-                                                                        .map((agent) => ({
-                                                                            label: agent.agentName,
-                                                                            value: agent.agentName,
-                                                                        }))}
-                                                                    selectedOption={
-                                                                        config.toolParameters[
-                                                                            tool.name
-                                                                        ]?.agentName
-                                                                            ? {
-                                                                                  label: config
-                                                                                      .toolParameters[
-                                                                                      tool.name
-                                                                                  ].agentName,
-                                                                                  value: config
-                                                                                      .toolParameters[
-                                                                                      tool.name
-                                                                                  ].agentName,
-                                                                              }
-                                                                            : null
-                                                                    }
-                                                                    onChange={({ detail }) => {
-                                                                        if (
-                                                                            detail.selectedOption
-                                                                                ?.value
-                                                                        ) {
-                                                                            const agentName =
-                                                                                detail
-                                                                                    .selectedOption
-                                                                                    .value;
-                                                                            const newToolName = `invoke_subagent_${agentName}`;
-
-                                                                            // Remove old tool and add new one with updated name
-                                                                            setConfig((prev) => {
-                                                                                const newTools =
-                                                                                    prev.tools.map(
-                                                                                        (t) =>
-                                                                                            t.name ===
-                                                                                            tool.name
-                                                                                                ? {
-                                                                                                      ...t,
-                                                                                                      name: newToolName,
-                                                                                                  }
-                                                                                                : t,
-                                                                                    );
-
-                                                                                const newToolParameters =
-                                                                                    {
-                                                                                        ...prev.toolParameters,
-                                                                                    };
-                                                                                delete newToolParameters[
-                                                                                    tool.name
-                                                                                ];
-                                                                                newToolParameters[
-                                                                                    newToolName
-                                                                                ] = {
-                                                                                    agentName,
-                                                                                    agentVersion: 1,
-                                                                                    invokesSubAgent:
-                                                                                        true,
-                                                                                };
-
-                                                                                return {
-                                                                                    ...prev,
-                                                                                    tools: newTools,
-                                                                                    toolParameters:
-                                                                                        newToolParameters,
-                                                                                };
-                                                                            });
-
-                                                                            fetchAgentVersions(
-                                                                                agentName,
-                                                                            );
-                                                                        }
-                                                                    }}
-                                                                />
-                                                            </FormField>
-                                                            {config.toolParameters[tool]
-                                                                ?.agentName && (
-                                                                <FormField
-                                                                    label="Agent Version"
-                                                                    description="Select the version of the sub-agent"
-                                                                >
-                                                                    <Select
-                                                                        placeholder="Select a version..."
-                                                                        disabled={
-                                                                            !config.toolParameters[
-                                                                                tool
-                                                                            ]?.agentName
-                                                                        }
-                                                                        options={
-                                                                            config.toolParameters[
-                                                                                tool
-                                                                            ]?.agentName &&
-                                                                            agentVersions[
-                                                                                config
-                                                                                    .toolParameters[
-                                                                                    tool.name
-                                                                                ].agentName
-                                                                            ]
-                                                                                ? agentVersions[
-                                                                                      config
-                                                                                          .toolParameters[
-                                                                                          tool.name
-                                                                                      ].agentName
-                                                                                  ].map(
-                                                                                      (
-                                                                                          version,
-                                                                                      ) => ({
-                                                                                          label: version.toString(),
-                                                                                          value: version.toString(),
-                                                                                      }),
-                                                                                  )
-                                                                                : []
-                                                                        }
-                                                                        selectedOption={
-                                                                            config.toolParameters[
-                                                                                tool.name
-                                                                            ]?.agentVersion
-                                                                                ? {
-                                                                                      label: config.toolParameters[
-                                                                                          tool.name
-                                                                                      ].agentVersion.toString(),
-                                                                                      value: config.toolParameters[
-                                                                                          tool.name
-                                                                                      ].agentVersion.toString(),
-                                                                                  }
-                                                                                : null
-                                                                        }
-                                                                        onChange={({ detail }) => {
-                                                                            if (
-                                                                                detail
-                                                                                    .selectedOption
-                                                                                    ?.value
-                                                                            ) {
-                                                                                updateToolParameter(
-                                                                                    tool.name,
-                                                                                    "agentVersion",
-                                                                                    detail
-                                                                                        .selectedOption
-                                                                                        .value,
-                                                                                );
-                                                                            }
-                                                                        }}
-                                                                    />
-                                                                </FormField>
-                                                            )}
-                                                            {config.toolParameters[tool.name]
-                                                                ?.agentName &&
-                                                                config.toolParameters[tool.name]
-                                                                    ?.agentVersion && (
-                                                                    <FormField
-                                                                        label="Role"
-                                                                        description="Describe the role of this sub-agent for the orchestrator"
-                                                                    >
-                                                                        <Textarea
-                                                                            value={
-                                                                                config
-                                                                                    .toolParameters[
-                                                                                    tool.name
-                                                                                ]?.role || ""
-                                                                            }
-                                                                            onChange={({
-                                                                                detail,
-                                                                            }) =>
-                                                                                updateToolParameter(
-                                                                                    tool.name,
-                                                                                    "role",
-                                                                                    detail.value,
-                                                                                )
-                                                                            }
-                                                                            placeholder="Enter the role of this sub-agent..."
-                                                                            rows={8}
-                                                                        />
-                                                                    </FormField>
-                                                                )}
-                                                        </>
-                                                    )}
-                                                </SpaceBetween> */}
-                                            </Container>
-                                        ))
-                                )}
-                            </SpaceBetween>
+                                                Select tools from the dropdown above.
+                                            </Box>
+                                        </Box>
+                                    }
+                                />
+                            )}
                         </Container>
                     </SpaceBetween>
                 </Container>
@@ -753,49 +527,79 @@ export default function AgentCoreRuntimeCreatorWizard({
                         </FormField>
 
                         <Container header={<Header variant="h3">Selected Knowledge Bases</Header>}>
-                            <SpaceBetween direction="vertical" size="m">
-                                {config.tools.filter((tool) => tool.startsWith("retrieve_from_kb_"))
-                                    .length === 0 ? (
-                                    <Alert type="info">No knowledge bases selected yet</Alert>
-                                ) : (
-                                    config.tools
-                                        .filter((tool) => tool.startsWith("retrieve_from_kb_"))
-                                        .map((tool, index) => (
-                                            <Container
-                                                key={index}
-                                                header={<Header variant="h3">{tool}</Header>}
+                            {selectedKnowledgeBasesData.length === 0 ? (
+                                <Alert type="info">No knowledge bases selected yet</Alert>
+                            ) : (
+                                <Table
+                                    columnDefinitions={[
+                                        {
+                                            id: "name",
+                                            header: "Knowledge Base",
+                                            cell: (item) => item.name,
+                                        },
+                                        {
+                                            id: "description",
+                                            header: "Description",
+                                            cell: (item) => (
+                                                <Popover
+                                                    dismissButton={false}
+                                                    position="top"
+                                                    size="medium"
+                                                    triggerType="custom"
+                                                    content={
+                                                        <Box padding="xs">
+                                                            <ReactMarkdown>
+                                                                {item.description}
+                                                            </ReactMarkdown>
+                                                        </Box>
+                                                    }
+                                                >
+                                                    <Icon name="status-info" />
+                                                </Popover>
+                                            ),
+                                        },
+                                        {
+                                            id: "parameters",
+                                            header: "Parameters",
+                                            cell: (item) => (
+                                                <Button
+                                                    variant="normal"
+                                                    onClick={() =>
+                                                        openConfigureModal(item.toolName)
+                                                    }
+                                                >
+                                                    Configure
+                                                </Button>
+                                            ),
+                                        },
+                                        {
+                                            id: "actions",
+                                            header: "Actions",
+                                            cell: (item) => (
+                                                <Button
+                                                    variant="icon"
+                                                    iconName="close"
+                                                    onClick={() => removeTool(item.toolName)}
+                                                />
+                                            ),
+                                        },
+                                    ]}
+                                    items={selectedKnowledgeBasesData}
+                                    loadingText="Loading knowledge bases"
+                                    empty={
+                                        <Box textAlign="center" color="inherit">
+                                            <b>No knowledge bases selected</b>
+                                            <Box
+                                                padding={{ bottom: "s" }}
+                                                variant="p"
+                                                color="inherit"
                                             >
-                                                <SpaceBetween direction="vertical" size="s">
-                                                    <FormField label="Number of Results">
-                                                        <Input
-                                                            type="number"
-                                                            value={
-                                                                config.toolParameters[tool]
-                                                                    ?.retrieval_cfg
-                                                                    ?.vectorSearchConfiguration
-                                                                    ?.numberOfResults || "5"
-                                                            }
-                                                            onChange={({ detail }) =>
-                                                                updateToolParameter(
-                                                                    tool,
-                                                                    "retrieval_cfg.vectorSearchConfiguration.numberOfResults",
-                                                                    detail.value,
-                                                                )
-                                                            }
-                                                        />
-                                                    </FormField>
-
-                                                    <Button
-                                                        variant="link"
-                                                        onClick={() => removeTool(tool)}
-                                                    >
-                                                        Remove Knowledge Base
-                                                    </Button>
-                                                </SpaceBetween>
-                                            </Container>
-                                        ))
-                                )}
-                            </SpaceBetween>
+                                                Select knowledge bases from the dropdown above.
+                                            </Box>
+                                        </Box>
+                                    }
+                                />
+                            )}
                         </Container>
                     </SpaceBetween>
                 </Container>
@@ -821,33 +625,78 @@ export default function AgentCoreRuntimeCreatorWizard({
     ];
 
     return (
-        <Modal
-            visible={true}
-            onDismiss={onCancel}
-            header="Create AgentCore Runtime Endpoint"
-            size="max"
-        >
-            <Wizard
-                i18nStrings={{
-                    stepNumberLabel: (stepNumber) => `Step ${stepNumber}`,
-                    collapsedStepsLabel: (stepNumber, stepsCount) =>
-                        `Step ${stepNumber} of ${stepsCount}`,
-                    navigationAriaLabel: "Steps",
-                    cancelButton: "Cancel",
-                    previousButton: "Previous",
-                    nextButton: "Next",
-                    submitButton: "Create Endpoint",
-                }}
-                onNavigate={({ detail }) => setActiveStepIndex(detail.requestedStepIndex)}
-                activeStepIndex={activeStepIndex}
-                onCancel={onCancel}
-                onSubmit={() => onSubmit(config)}
-                steps={steps.map((step) => ({
-                    title: step.title,
-                    content: step.content,
-                }))}
-                isLoadingNextStep={!isStepValid(activeStepIndex)}
-            />
-        </Modal>
+        <>
+            <Modal
+                visible={true}
+                onDismiss={onCancel}
+                header="Create AgentCore Runtime Endpoint"
+                size="max"
+            >
+                <Wizard
+                    i18nStrings={{
+                        stepNumberLabel: (stepNumber) => `Step ${stepNumber}`,
+                        collapsedStepsLabel: (stepNumber, stepsCount) =>
+                            `Step ${stepNumber} of ${stepsCount}`,
+                        navigationAriaLabel: "Steps",
+                        cancelButton: "Cancel",
+                        previousButton: "Previous",
+                        nextButton: "Next",
+                        submitButton: "Create Endpoint",
+                    }}
+                    onNavigate={({ detail }) => setActiveStepIndex(detail.requestedStepIndex)}
+                    activeStepIndex={activeStepIndex}
+                    onCancel={onCancel}
+                    onSubmit={() => onSubmit(config)}
+                    steps={steps.map((step) => ({
+                        title: step.title,
+                        content: step.content,
+                    }))}
+                    isLoadingNextStep={!isStepValid(activeStepIndex)}
+                />
+            </Modal>
+
+            <Modal
+                visible={configureModalVisible}
+                onDismiss={closeConfigureModal}
+                header={`Configure Knowledge Base`}
+                footer={
+                    <Box float="right">
+                        <SpaceBetween direction="horizontal" size="xs">
+                            <Button variant="link" onClick={closeConfigureModal}>
+                                Cancel
+                            </Button>
+                            <Button variant="primary" onClick={closeConfigureModal}>
+                                Save
+                            </Button>
+                        </SpaceBetween>
+                    </Box>
+                }
+            >
+                {selectedKbForConfig && (
+                    <SpaceBetween direction="vertical" size="l">
+                        <FormField
+                            label="Number of Results"
+                            description="Number of documents to retrieve"
+                        >
+                            <Input
+                                type="number"
+                                value={
+                                    currentKbParams?.retrieval_cfg?.vectorSearchConfiguration
+                                        ?.numberOfResults || "5"
+                                }
+                                onChange={({ detail }) =>
+                                    updateToolParameter(
+                                        selectedKbForConfig,
+                                        "retrieval_cfg.vectorSearchConfiguration.numberOfResults",
+                                        detail.value,
+                                    )
+                                }
+                                placeholder="5"
+                            />
+                        </FormField>
+                    </SpaceBetween>
+                )}
+            </Modal>
+        </>
     );
 }
