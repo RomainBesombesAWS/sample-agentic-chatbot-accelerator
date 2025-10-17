@@ -22,13 +22,13 @@ Follow these steps in order:
 
 3. Deploy the CDK stack
 
-4. Go to your AWS console in the region where you deployed the stack, and add users to the Cognito User Pool named `<PREFIX>-logosstack-userPool`
+4. Go to your AWS console in the region where you deployed the stack, and add users to the Cognito User Pool named `<PREFIX>-logos-userPool`
 
 5. Login into the web application by connecting to the web app URL. Find this URL in the CDK outputs under a name starting with `UserInterfacePublicWebsiteUserInterfaceDomainName`
 
 6. (Optional) If you want to use the knowledge base, upload documents into the data source from either:
    - The web application (`Document Manager` tab)
-   - (OR) By directly uploading documents to the S3 bucket `<PREFIX>-logosstack-data-<REGION>-<ACCOUNT-ID>/inputs`
+   - (OR) By directly uploading documents to the S3 bucket `<PREFIX>-logos-data-<REGION>-<ACCOUNT-ID>/inputs`
 
 7. (Optional) If you want to use AWS Strands Agents, in the web application go to the `Agent Manager` tab and click on `New Agent`. Configuration for AWS Strands Agents is not yet configurable at deployment time.
 

@@ -89,7 +89,7 @@ export class ChatbotApi extends Construct {
         const chatTables = new ChatbotDynamoDBTables(this, "ChatTables", props.config);
 
         const api = new appsync.GraphqlApi(this, "ChatbotApi", {
-            name: `${prefix}-ChatbotGraphqlApi`,
+            name: `${prefix}-api`,
             definition: appsync.Definition.fromFile(path.join(__dirname, "schema/schema.graphql")),
             authorizationConfig: {
                 defaultAuthorization: {
