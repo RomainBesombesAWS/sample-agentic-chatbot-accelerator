@@ -5,12 +5,26 @@
 //
 // -----------------------------------------------------------------------
 
-import { Button, Container, Header, SpaceBetween } from "@cloudscape-design/components";
-// import { useContext, useState } from "react";
-import { useState } from "react";
-// import { AppContext } from "../../common/app-context";
+import { useCollection } from "@cloudscape-design/collection-hooks";
+import {
+    Box,
+    Button,
+    CollectionPreferences,
+    Container,
+    Header,
+    Pagination,
+    SpaceBetween,
+    Table,
+    TextFilter,
+} from "@cloudscape-design/components";
+import { useCallback, useContext, useEffect, useState } from "react";
+
 import { generateClient } from "aws-amplify/api";
+import { RuntimeSummary } from "../../API";
+import { AppContext } from "../../common/app-context";
+import { Utils } from "../../common/utils";
 import { createAgentCoreRuntime as createAgentCoreRuntimeMut } from "../../graphql/mutations";
+import { listRuntimeAgents as listRuntimeAgentsQuery } from "../../graphql/queries";
 import AgentCoreRuntimeCreatorWizard from "../wizard/agent-core-runtime-wizard";
 import { AgentCoreRuntimeConfiguration } from "../wizard/types";
 
@@ -19,12 +33,36 @@ export interface AgentManagerProps {
 }
 
 export default function AgentCoreEndpointManager(props: AgentManagerProps) {
-    console.log(props);
-    // const appContext = useContext(AppContext);
-    const [showWizard, setShowWizard] = useState(false);
+    const appContext = useContext(AppContext);
+
+    // States
+    const [agents, setAgents] = useState<RuntimeSummary[]>([]);
+    const [selectedItems, setSelectedItems] = useState<RuntimeSummary[]>([]);
+    const [preferences, setPreferences] = useState({ pageSize: 20 });
+    const [isLoading, setIsLoading] = useState<boolean>(false);
+    const [showCreateWizard, setShowCreateWizard] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
 
+    // functions
     const apiClient = generateClient();
+
+    const fetchAgents = useCallback(async () => {
+        if (!appContext) return;
+
+        try {
+            setIsLoading(true);
+            const result = await apiClient.graphql({ query: listRuntimeAgentsQuery });
+            setAgents(result.data.listRuntimeAgents || []);
+        } catch (error) {
+            console.log(Utils.getErrorMessage(error));
+        } finally {
+            setIsLoading(false);
+        }
+    }, [appContext, apiClient]);
+
+    useEffect(() => {
+        fetchAgents();
+    }, [props.toolsOpen]);
 
     const handleCreateAgent = async (config: AgentCoreRuntimeConfiguration) => {
         setIsCreating(true);
@@ -38,8 +76,8 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                 },
             });
 
-            setShowWizard(false);
-            // TODO: Add fetchAgents() call when agent listing is implemented
+            setShowCreateWizard(false);
+            await fetchAgents(); // Refresh the list
         } catch (error) {
             console.error("Failed to create agent:", error);
         } finally {
@@ -47,21 +85,164 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
         }
     };
 
-    return (
-        <Container header={<Header variant="h2">Agent Core Runtime Manager</Header>}>
-            <SpaceBetween direction="vertical" size="l">
-                <Button variant="primary" onClick={() => setShowWizard(true)}>
-                    Create New Agent
-                </Button>
+    // Table properties
+    const EmptyState = ({
+        title,
+        subtitle,
+        action,
+    }: {
+        title: string;
+        subtitle?: string;
+        action: React.ReactNode;
+    }) => {
+        return (
+            <Box textAlign="center" color="inherit">
+                <Box variant="strong" textAlign="center" color="inherit">
+                    {title}
+                </Box>
+                <Box variant="p" padding={{ bottom: "s" }} color="inherit">
+                    {subtitle}
+                </Box>
+                {action}
+            </Box>
+        );
+    };
 
-                {showWizard && (
-                    <AgentCoreRuntimeCreatorWizard
-                        onSubmit={handleCreateAgent}
-                        onCancel={() => setShowWizard(false)}
-                        isCreating={isCreating}
+    const { items, actions, collectionProps, filterProps, filteredItemsCount, paginationProps } =
+        useCollection(agents, {
+            pagination: { pageSize: preferences.pageSize },
+            selection: {},
+            sorting: {
+                defaultState: {
+                    sortingColumn: {
+                        sortingField: "agentName",
+                    },
+                    isDescending: false,
+                },
+            },
+            filtering: {
+                empty: (
+                    <EmptyState title="No agents found" action={<Button>Create Agent</Button>} />
+                ),
+                noMatch: (
+                    <EmptyState
+                        title="No matches"
+                        action={
+                            <Button onClick={() => actions.setFiltering("")}>Clear filter</Button>
+                        }
                     />
-                )}
-            </SpaceBetween>
-        </Container>
+                ),
+            },
+        });
+
+    return (
+        <>
+            <Container header="Agent Core Runtime Manager">
+                <Table
+                    {...collectionProps}
+                    items={items}
+                    onSelectionChange={({ detail }) => setSelectedItems(detail.selectedItems)}
+                    selectedItems={selectedItems}
+                    selectionType="multi"
+                    trackBy="agentRuntimeId"
+                    loading={isLoading}
+                    loadingText="Loading agents..."
+                    stickyHeader={true}
+                    resizableColumns
+                    pagination={<Pagination {...paginationProps} />}
+                    preferences={
+                        <CollectionPreferences
+                            onConfirm={({ detail }) =>
+                                setPreferences({ pageSize: detail.pageSize ?? 20 })
+                            }
+                            title="Preferences"
+                            confirmLabel="Confirm"
+                            cancelLabel="Cancel"
+                            preferences={preferences}
+                            pageSizePreference={{
+                                title: "Page size",
+                                options: [
+                                    { value: 10, label: "10" },
+                                    { value: 20, label: "20" },
+                                    { value: 50, label: "50" },
+                                ],
+                            }}
+                        />
+                    }
+                    header={
+                        <Header
+                            description="List of Agent Core Runtime agents"
+                            variant="awsui-h1-sticky"
+                            actions={
+                                <SpaceBetween direction="horizontal" size="l" alignItems="center">
+                                    <Button
+                                        iconName="add-plus"
+                                        variant="inline-link"
+                                        onClick={() => setShowCreateWizard(true)}
+                                    >
+                                        New Agent
+                                    </Button>
+                                    <Button
+                                        iconName="refresh"
+                                        variant="inline-link"
+                                        onClick={fetchAgents}
+                                    >
+                                        Refresh
+                                    </Button>
+                                </SpaceBetween>
+                            }
+                        />
+                    }
+                    filter={
+                        <TextFilter
+                            {...filterProps}
+                            countText={`${filteredItemsCount} matches`}
+                            filteringAriaLabel="Filter agents"
+                        />
+                    }
+                    columnDefinitions={[
+                        {
+                            id: "agentName",
+                            header: "Agent Name",
+                            cell: (item) => item.agentName,
+                            isRowHeader: true,
+                            sortingField: "agentName",
+                        },
+                        {
+                            id: "agentRuntimeId",
+                            header: "Runtime ID",
+                            cell: (item) => item.agentRuntimeId,
+                            sortingField: "agentRuntimeId",
+                        },
+                        {
+                            id: "numberOfVersion",
+                            header: "Number of Versions",
+                            cell: (item) => item.numberOfVersion,
+                            sortingField: "numberOfVersion",
+                        },
+                        {
+                            id: "qualifierToVersion",
+                            header: "Qualifier to Version",
+                            cell: (item) => (
+                                <div style={{ whiteSpace: "pre-line" }}>
+                                    {Object.entries(JSON.parse(item.qualifierToVersion))
+                                        .map(([key, value]) => `${key}: ${value}`)
+                                        .join("\n")}
+                                </div>
+                            ),
+
+                            sortingField: "qualifierToVersion",
+                        },
+                    ]}
+                />
+            </Container>
+            {showCreateWizard && (
+                <AgentCoreRuntimeCreatorWizard
+                    onSubmit={handleCreateAgent}
+                    onCancel={() => setShowCreateWizard(false)}
+                    isCreating={isCreating}
+                />
+            )}
+        </>
     );
 }

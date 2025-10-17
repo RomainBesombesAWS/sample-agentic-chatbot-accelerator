@@ -108,6 +108,13 @@ type AgentCoreRuntimeResult @aws_cognito_user_pools {
     agentRuntimeVersion: String
 }
 
+type RuntimeSummary @aws_cognito_user_pools {
+    agentName: String!
+    agentRuntimeId: String!
+    numberOfVersion: String!
+    qualifierToVersion: String!
+}
+
 type Mutation {
     # Messages
     sendQuery(data: String): String @aws_cognito_user_pools
@@ -172,6 +179,8 @@ type Query {
     listStrandAgentVersion(agentName: String!): [Int!]! @aws_cognito_user_pools
     getStrandsAgentConfig(agentName: String!, agentVersion: Int!): String!
     listAvailableTools: [Tool!] @aws_cognito_user_pools
+    # AgentCore
+    listRuntimeAgents: [RuntimeSummary!] @aws_cognito_user_pools
 }
 
 schema {

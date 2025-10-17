@@ -233,3 +233,16 @@ export const listAvailableTools = /* GraphQL */ `query ListAvailableTools {
   APITypes.ListAvailableToolsQueryVariables,
   APITypes.ListAvailableToolsQuery
 >;
+export const listRuntimeAgents = /* GraphQL */ `query ListRuntimeAgents {
+  listRuntimeAgents {
+    agentName
+    agentRuntimeId
+    numberOfVersion
+    qualifierToVersion
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListRuntimeAgentsQueryVariables,
+  APITypes.ListRuntimeAgentsQuery
+>;

@@ -119,6 +119,14 @@ export type Tool = {
   invokesSubAgent: boolean,
 };
 
+export type RuntimeSummary = {
+  __typename: "RuntimeSummary",
+  agentName: string,
+  agentRuntimeId: string,
+  numberOfVersion: string,
+  qualifierToVersion: string,
+};
+
 export type SendQueryMutationVariables = {
   data?: string | null,
 };
@@ -595,6 +603,19 @@ export type ListAvailableToolsQuery = {
     name: string,
     description: string,
     invokesSubAgent: boolean,
+  } > | null,
+};
+
+export type ListRuntimeAgentsQueryVariables = {
+};
+
+export type ListRuntimeAgentsQuery = {
+  listRuntimeAgents?:  Array< {
+    __typename: "RuntimeSummary",
+    agentName: string,
+    agentRuntimeId: string,
+    numberOfVersion: string,
+    qualifierToVersion: string,
   } > | null,
 };
 

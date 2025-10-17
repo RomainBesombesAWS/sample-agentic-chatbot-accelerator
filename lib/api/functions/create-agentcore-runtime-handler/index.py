@@ -31,7 +31,7 @@ AGENT_TABLE_NAME = None
 CONTAINER_URI = os.environ["CONTAINER_URI"]
 AGENT_CORE_RUNTIME_ROLE_ARN = os.environ["AGENT_CORE_RUNTIME_ROLE_ARN"]
 ENV_PREFIX = os.environ.get("ENV_PREFIX", "dev")
-STACK_ID = os.environ.get("STACK_ID", "logosstack")
+STACK_ID = os.environ.get("STACK_ID", "logos")
 AGENT_CORE_RUNTIME_TABLE = os.environ["AGENT_CORE_RUNTIME_TABLE"]
 AGENT_CORE_SUMMARY_TABLE = os.environ["AGENT_CORE_SUMMARY_TABLE"]
 GRAPHQL_ENDPOINT = os.environ["GRAPHQL_ENDPOINT"]
@@ -163,6 +163,40 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
     }
 
 
+@app.resolver(type_name="Query", field_name="listRuntimeAgents")
+def list_runtime_agents() -> list[dict]:
+    try:
+        response = SUMMARY_TABLE.scan()
+        items = response["Items"]
+
+        while "LastEvaluatedKey" in response:
+            response = SUMMARY_TABLE.scan(
+                ExclusiveStartKey=response["LastEvaluatedKey"]
+            )
+            items.extend(response["Items"])
+
+        logger.info("Items", extra={"dynamoItems": items})
+
+    except ClientError as err:
+        logger.error(
+            "Scan operation of table failed",
+            extra={"rawErrorMessage": str(err)},
+        )
+        return []
+
+    return [
+        {
+            "agentName": item.get("AgentName", "???"),
+            "agentRuntimeId": item.get("AgentRuntimeId", "???"),
+            "numberOfVersion": item.get("NumberOfVersions", "0"),
+            "qualifierToVersion": json.dumps(
+                item.get("QualifierToVersion", {}), default=str
+            ),
+        }
+        for item in items
+    ]
+
+
 # Helpers
 def _get_runtime_id(agent_name: str) -> Optional[str]:
     next_token = None
@@ -196,17 +230,17 @@ def _update_tables(props):
         response = SUMMARY_TABLE.get_item(Key={"AgentName": props.get("AgentName", "")})
         current_item = response.get("Item", {})
         qualifier_to_version = current_item.get("QualifierToVersion", {})
-        number_of_versions = current_item.get("NumberOfVersions", 0)
+        number_of_versions = current_item.get("NumberOfVersions", "0")
 
-        qualifier_to_version["DEFAULT"] = agent_version
-        number_of_versions += 1
+        qualifier_to_version["DEFAULT"] = str(agent_version)
+        number_of_versions += int(number_of_versions) + 1
 
         SUMMARY_TABLE.update_item(
             Key={"AgentName": agent_name},
             UpdateExpression="SET QualifierToVersion = :qtv, NumberOfVersions = :nov",
             ExpressionAttributeValues={
                 ":qtv": qualifier_to_version,
-                ":nov": number_of_versions,
+                ":nov": str(number_of_versions),
             },
         )
     else:

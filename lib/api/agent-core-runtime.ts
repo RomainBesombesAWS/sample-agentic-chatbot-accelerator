@@ -98,12 +98,23 @@ export class AgentCoreApis extends Construct {
             },
         );
 
-        const createOpId = "createAgentCoreRuntime";
-        this.operations.push(createOpId);
-        props.api.createResolver("createAgentCoreRuntime-resolver", {
-            typeName: "Mutation",
-            fieldName: createOpId,
-            dataSource: functionAgentCoreDataSource,
+        // associate resolver to operations
+        [
+            {
+                type: "Mutation",
+                field: "createAgentCoreRuntime",
+            },
+            {
+                type: "Query",
+                field: "listRuntimeAgents",
+            },
+        ].forEach((op) => {
+            this.operations.push(op.field);
+            props.api.createResolver(`${op.field}-resolver`, {
+                typeName: op.type,
+                fieldName: op.field,
+                dataSource: functionAgentCoreDataSource,
+            });
         });
 
         [agentCoreRuntimeCreationResolver, functionAgentCoreDataSource].forEach((element) => {
