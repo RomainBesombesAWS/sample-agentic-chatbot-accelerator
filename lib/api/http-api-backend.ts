@@ -20,7 +20,6 @@ import { readFileSync } from "fs";
 import { parse } from "graphql";
 import * as path from "path";
 
-import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
 import { generatePrefix } from "../shared/utils";
@@ -31,8 +30,6 @@ export interface HttpApiBackendProps {
     readonly userPool: cognito.UserPool;
     readonly sessionsTable: dynamodb.Table;
     readonly agentsTable: dynamodb.Table;
-    readonly agentCoreRuntimeTable: dynamodb.Table;
-    readonly agentCoreSummaryTable: dynamodb.Table;
     readonly favoriteCfgTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly api: appsync.GraphqlApi;
@@ -46,8 +43,7 @@ export interface HttpApiBackendProps {
     readonly vectorCollection: VectorCollection;
     readonly kbRole: iam.IRole;
     readonly queueStartPipeline: cdk.aws_sqs.Queue;
-    readonly agentCoreContainer: DockerImageAsset;
-    agentCoreExecutionRole: iam.Role;
+    readonly operationToExclude: string[];
 }
 
 /**
@@ -231,7 +227,7 @@ export class HttpApiBackend extends Construct {
                     continue;
                 }
                 // These resolvers are handled by dedicated Lambda
-                if (fieldName == "createAgentCoreRuntime") {
+                if (props.operationToExclude.includes(fieldName)) {
                     continue;
                 }
                 props.api.createResolver(`${fieldName}-resolver`, {
@@ -269,78 +265,9 @@ export class HttpApiBackend extends Construct {
             runtime: appsync.FunctionRuntime.JS_1_0_0,
         });
 
-        // Create Lambda resolver for creation of AgentCore Runtime
-
-        // TODO - shall I reorganize code to avoid modifying this property
-        props.agentCoreRuntimeTable.grantReadData(props.agentCoreExecutionRole);
-        props.api.grantMutation(props.agentCoreExecutionRole, "publishResponse");
-
-        const agentCoreRuntimeCreationResolver = new lambda.Function(
-            this,
-            "AgentCoreRuntimeCreationResolver",
-            {
-                functionName: `${prefix}-createAgentCoreRuntimeResolver`,
-                code: props.shared.sharedCode.bundleWithLambdaAsset(
-                    path.join(__dirname, "./functions/create-agentcore-runtime-handler"),
-                ),
-                handler: "index.handler",
-                architecture: props.shared.lambdaArchitecture,
-                layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
-                logRetention: logs.RetentionDays.ONE_WEEK,
-                memorySize: 128,
-                environment: {
-                    ...props.shared.defaultEnvironmentVariables,
-                    CONTAINER_URI: props.agentCoreContainer.imageUri,
-                    AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
-                    AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
-                    AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
-                    GRAPHQL_ENDPOINT: props.api.graphqlUrl,
-                },
-                runtime: props.shared.pythonRuntime,
-                timeout: cdk.Duration.minutes(1),
-                tracing: lambda.Tracing.ACTIVE,
-            },
-        );
-        props.agentCoreRuntimeTable.grantWriteData(agentCoreRuntimeCreationResolver);
-        props.agentCoreSummaryTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
-
-        // TODO - restrict permissions
-        agentCoreRuntimeCreationResolver.addToRolePolicy(
-            new iam.PolicyStatement({
-                actions: [
-                    "*",
-                    // "bedrock-agentcore:*",
-                    // "bedrock-agentcore:CreateAgentRuntime",
-                    // "bedrock-agentcore:CreateAgentRuntimeEndpoint",
-                    // "bedrock-agentcore:ListAgentRuntimes",
-                ],
-                resources: [
-                    "*",
-                    // `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,
-                ],
-            }),
-        );
-        const functionAgentCoreDataSource = props.api.addLambdaDataSource(
-            "CreateAgentCoreRuntimeDataSource",
-            agentCoreRuntimeCreationResolver,
-            {
-                name: `${prefix}-createAgentCoreRuntimeDataSource`,
-            },
-        );
-        props.api.createResolver("createAgentCoreRuntime-resolver", {
-            typeName: "Mutation",
-            fieldName: "createAgentCoreRuntime",
-            dataSource: functionAgentCoreDataSource,
-        });
-
         this.appSyncLambdaResolver = lambdaResolver;
 
-        [
-            lambdaResolver,
-            agentCoreRuntimeCreationResolver,
-            functionAgentCoreDataSource,
-            functionDataSource,
-        ].forEach((element) => {
+        [lambdaResolver, functionDataSource].forEach((element) => {
             NagSuppressions.addResourceSuppressions(
                 element,
                 [

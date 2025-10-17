@@ -35,7 +35,7 @@ export class LogosAgentCoreContainer extends Construct {
 
         const executionRole = new Role(this, "AgentExecutionRole", {
             assumedBy: new ServicePrincipal("bedrock-agentcore.amazonaws.com"),
-            roleName: `${prefix}-agent-core-execution-role`,
+            roleName: `${prefix}-BedrockAgentCore-execution-role`,
             inlinePolicies: {
                 AgentCorePolicy: new PolicyDocument({
                     statements: [
@@ -121,6 +121,7 @@ export class LogosAgentCoreContainer extends Construct {
                             actions: [
                                 "bedrock-agentcore:InvokeAgentRuntime",
                                 "bedrock-agentcore:ListAgentRuntimes",
+                                "bedrock-agentcore:InvokeAgentRuntimeForUser",
                             ],
                             resources: [
                                 `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,

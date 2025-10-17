@@ -23,6 +23,7 @@ import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
 import { generatePrefix } from "../shared/utils";
+import { AgentCoreApis } from "./agent-core-runtime";
 import { HttpApiBackend } from "./http-api-backend";
 import { ChatbotDynamoDBTables } from "./tables";
 import { WebsocketApiBackend } from "./websocket-api-backend";
@@ -112,17 +113,26 @@ export class ChatbotApi extends Construct {
             visibility: appsync.Visibility.GLOBAL, // TODO: update this if Private hosting is enable
         });
 
+        const agentCoreApis = new AgentCoreApis(this, "AgentCoreBackend", {
+            api: api,
+            shared: props.shared,
+            config: props.config,
+            agentCoreContainer: props.agentCoreContainer,
+            agentCoreRuntimeTable: chatTables.agentCoreRuntimeTable,
+            agentCoreSummaryTable: chatTables.agentCoreSummaryTable,
+            agentCoreExecutionRole: props.agentCoreExecutionRole,
+        });
+
         new HttpApiBackend(this, "SyncApiBackend", {
             ...props,
             api: api,
             sessionsTable: chatTables.sessionsTable,
             agentsTable: chatTables.agentsTable,
-            agentCoreRuntimeTable: chatTables.agentCoreRuntimeTable,
-            agentCoreSummaryTable: chatTables.agentCoreSummaryTable,
             favoriteCfgTable: chatTables.favoriteConfigurationTable,
             byUserIdIndex: chatTables.byUserIdIndex,
             dataBucket: props.dataBucket,
             queueStartPipeline: props.queueStartPipeline,
+            operationToExclude: agentCoreApis.operations,
         });
 
         const realtimeBackend = new WebsocketApiBackend(this, "RealtimeBackend", {

@@ -1,0 +1,126 @@
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
+
+import * as iam from "aws-cdk-lib/aws-iam";
+import { Construct } from "constructs";
+
+import * as cdk from "aws-cdk-lib";
+import * as appsync from "aws-cdk-lib/aws-appsync";
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
+import * as lambda from "aws-cdk-lib/aws-lambda";
+import * as logs from "aws-cdk-lib/aws-logs";
+import { NagSuppressions } from "cdk-nag";
+import * as path from "path";
+import { Shared } from "../shared";
+import { SystemConfig } from "../shared/types";
+import { generatePrefix } from "../shared/utils";
+
+export interface AgentCoreApisProps {
+    readonly api: appsync.GraphqlApi;
+    readonly shared: Shared;
+    readonly config: SystemConfig;
+    readonly agentCoreContainer: DockerImageAsset;
+    readonly agentCoreRuntimeTable: dynamodb.Table;
+    readonly agentCoreSummaryTable: dynamodb.Table;
+    agentCoreExecutionRole: iam.Role;
+}
+
+export class AgentCoreApis extends Construct {
+    readonly operations: string[];
+
+    constructor(scope: Construct, id: string, props: AgentCoreApisProps) {
+        super(scope, id);
+
+        const prefix = generatePrefix(this);
+
+        this.operations = [];
+
+        // Lambda resolver for AgentCore Runtime Endpoint creation
+        const agentCoreRuntimeCreationResolver = new lambda.Function(
+            this,
+            "AgentCoreRuntimeCreationResolver",
+            {
+                functionName: `${prefix}-createRuntimeResolver`,
+                code: props.shared.sharedCode.bundleWithLambdaAsset(
+                    path.join(__dirname, "./functions/create-agentcore-runtime-handler"),
+                ),
+                handler: "index.handler",
+                architecture: props.shared.lambdaArchitecture,
+                layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
+                logRetention: logs.RetentionDays.ONE_WEEK,
+                memorySize: 128,
+                environment: {
+                    ...props.shared.defaultEnvironmentVariables,
+                    CONTAINER_URI: props.agentCoreContainer.imageUri,
+                    AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
+                    AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
+                    AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
+                    GRAPHQL_ENDPOINT: props.api.graphqlUrl,
+                },
+                runtime: props.shared.pythonRuntime,
+                timeout: cdk.Duration.minutes(1),
+                tracing: lambda.Tracing.ACTIVE,
+            },
+        );
+        // Permissions
+        // TODO - shall I reorganize code to avoid modifying this property
+        props.api.grantMutation(props.agentCoreExecutionRole, "publishResponse");
+        props.agentCoreRuntimeTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
+        props.agentCoreSummaryTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
+        // TODO - consider using a custom policy with minimal permissions
+        agentCoreRuntimeCreationResolver.role!.addManagedPolicy(
+            iam.ManagedPolicy.fromAwsManagedPolicyName("BedrockAgentCoreFullAccess"),
+        );
+        // Add BedrockAgentCore PassRole permission
+        agentCoreRuntimeCreationResolver.addToRolePolicy(
+            new iam.PolicyStatement({
+                sid: "BedrockAgentCorePassRoleAccess",
+                effect: iam.Effect.ALLOW,
+                actions: ["iam:PassRole"],
+                resources: [props.agentCoreExecutionRole.roleArn],
+                conditions: {
+                    StringEquals: {
+                        "iam:PassedToService": "bedrock-agentcore.amazonaws.com",
+                    },
+                },
+            }),
+        );
+
+        const functionAgentCoreDataSource = props.api.addLambdaDataSource(
+            "CreateAgentCoreRuntimeDataSource",
+            agentCoreRuntimeCreationResolver,
+            {
+                name: `${prefix}-createAgentCoreRuntimeDataSource`,
+            },
+        );
+
+        const createOpId = "createAgentCoreRuntime";
+        this.operations.push(createOpId);
+        props.api.createResolver("createAgentCoreRuntime-resolver", {
+            typeName: "Mutation",
+            fieldName: createOpId,
+            dataSource: functionAgentCoreDataSource,
+        });
+
+        [agentCoreRuntimeCreationResolver, functionAgentCoreDataSource].forEach((element) => {
+            NagSuppressions.addResourceSuppressions(
+                element,
+                [
+                    {
+                        id: "AwsSolutions-IAM4",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                    {
+                        id: "AwsSolutions-IAM5",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                ],
+                true,
+            );
+        });
+    }
+}
