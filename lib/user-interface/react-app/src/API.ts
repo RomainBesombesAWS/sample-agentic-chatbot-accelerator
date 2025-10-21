@@ -619,6 +619,32 @@ export type ListRuntimeAgentsQuery = {
   } > | null,
 };
 
+export type GetRuntimeConfigurationByVersionQueryVariables = {
+  agentName: string,
+  agentVersion: string,
+};
+
+export type GetRuntimeConfigurationByVersionQuery = {
+  getRuntimeConfigurationByVersion: string,
+};
+
+export type GetRuntimeConfigurationByQualifierQueryVariables = {
+  agentName: string,
+  qualifier: string,
+};
+
+export type GetRuntimeConfigurationByQualifierQuery = {
+  getRuntimeConfigurationByQualifier: string,
+};
+
+export type GetDefaultRuntimeConfigurationQueryVariables = {
+  agentName: string,
+};
+
+export type GetDefaultRuntimeConfigurationQuery = {
+  getDefaultRuntimeConfiguration: string,
+};
+
 export type ReceiveMessagesSubscriptionVariables = {
   sessionId?: string | null,
 };

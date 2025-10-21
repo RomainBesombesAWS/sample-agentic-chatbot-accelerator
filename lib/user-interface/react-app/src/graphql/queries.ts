@@ -246,3 +246,36 @@ export const listRuntimeAgents = /* GraphQL */ `query ListRuntimeAgents {
   APITypes.ListRuntimeAgentsQueryVariables,
   APITypes.ListRuntimeAgentsQuery
 >;
+export const getRuntimeConfigurationByVersion = /* GraphQL */ `query GetRuntimeConfigurationByVersion(
+  $agentName: String!
+  $agentVersion: String!
+) {
+  getRuntimeConfigurationByVersion(
+    agentName: $agentName
+    agentVersion: $agentVersion
+  )
+}
+` as GeneratedQuery<
+  APITypes.GetRuntimeConfigurationByVersionQueryVariables,
+  APITypes.GetRuntimeConfigurationByVersionQuery
+>;
+export const getRuntimeConfigurationByQualifier = /* GraphQL */ `query GetRuntimeConfigurationByQualifier(
+  $agentName: String!
+  $qualifier: String!
+) {
+  getRuntimeConfigurationByQualifier(
+    agentName: $agentName
+    qualifier: $qualifier
+  )
+}
+` as GeneratedQuery<
+  APITypes.GetRuntimeConfigurationByQualifierQueryVariables,
+  APITypes.GetRuntimeConfigurationByQualifierQuery
+>;
+export const getDefaultRuntimeConfiguration = /* GraphQL */ `query GetDefaultRuntimeConfiguration($agentName: String!) {
+  getDefaultRuntimeConfiguration(agentName: $agentName)
+}
+` as GeneratedQuery<
+  APITypes.GetDefaultRuntimeConfigurationQueryVariables,
+  APITypes.GetDefaultRuntimeConfigurationQuery
+>;

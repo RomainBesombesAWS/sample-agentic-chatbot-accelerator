@@ -108,6 +108,18 @@ export class AgentCoreApis extends Construct {
                 type: "Query",
                 field: "listRuntimeAgents",
             },
+            {
+                type: "Query",
+                field: "getRuntimeConfigurationByVersion",
+            },
+            {
+                type: "Query",
+                field: "getRuntimeConfigurationByQualifier",
+            },
+            {
+                type: "Query",
+                field: "getDefaultRuntimeConfiguration",
+            },
         ].forEach((op) => {
             this.operations.push(op.field);
             props.api.createResolver(`${op.field}-resolver`, {

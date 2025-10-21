@@ -73,8 +73,8 @@ export class ChatbotDynamoDBTables extends Construct {
                 pointInTimeRecoveryEnabled: true,
             },
         });
-        const agentCoreRuntimeTable = new dynamodb.Table(this, "AgentCoreRuntimeTable", {
-            tableName: `${prefix}-agentCoreRuntimeTable`,
+        const agentCoreRuntimeTable = new dynamodb.Table(this, "AgentCoreRuntimeCfgTable", {
+            tableName: `${prefix}-agentCoreRuntimeCfgTable`,
             partitionKey: {
                 name: "AgentName",
                 type: dynamodb.AttributeType.STRING,
@@ -88,6 +88,13 @@ export class ChatbotDynamoDBTables extends Construct {
             removalPolicy: cdk.RemovalPolicy.DESTROY,
             pointInTimeRecoverySpecification: {
                 pointInTimeRecoveryEnabled: true,
+            },
+        });
+        agentCoreRuntimeTable.addLocalSecondaryIndex({
+            indexName: "byAgentNameAndVersion",
+            sortKey: {
+                name: "AgentRuntimeVersion",
+                type: dynamodb.AttributeType.STRING,
             },
         });
 

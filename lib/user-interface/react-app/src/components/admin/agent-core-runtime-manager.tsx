@@ -24,7 +24,10 @@ import { RuntimeSummary } from "../../API";
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 import { createAgentCoreRuntime as createAgentCoreRuntimeMut } from "../../graphql/mutations";
-import { listRuntimeAgents as listRuntimeAgentsQuery } from "../../graphql/queries";
+import {
+    getDefaultRuntimeConfiguration as getDefaultRuntimeConfigurationQuery,
+    listRuntimeAgents as listRuntimeAgentsQuery,
+} from "../../graphql/queries";
 import AgentCoreRuntimeCreatorWizard from "../wizard/agent-core-runtime-wizard";
 import { AgentCoreRuntimeConfiguration } from "../wizard/types";
 
@@ -42,6 +45,8 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [showCreateWizard, setShowCreateWizard] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
+    const [initialConfigForNewVersion, setInitialConfigForNewVersion] =
+        useState<AgentCoreRuntimeConfiguration | null>(null);
 
     // functions
     const apiClient = generateClient();
@@ -85,6 +90,24 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
         }
     };
 
+    const handleCreateNewVersion = async () => {
+        if (selectedItems.length === 1) {
+            const agent = selectedItems[0];
+
+            const result = await apiClient.graphql({
+                query: getDefaultRuntimeConfigurationQuery,
+                variables: { agentName: agent.agentName },
+            });
+            const config = JSON.parse(
+                result.data.getDefaultRuntimeConfiguration,
+            ) as AgentCoreRuntimeConfiguration;
+            config.agentName = agent.agentName;
+
+            setInitialConfigForNewVersion(config);
+            setShowCreateWizard(true);
+        }
+    };
+
     // Table properties
     const EmptyState = ({
         title,
@@ -122,7 +145,12 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
             },
             filtering: {
                 empty: (
-                    <EmptyState title="No agents found" action={<Button>Create Agent</Button>} />
+                    <EmptyState
+                        title="No agents found"
+                        action={
+                            <Button onClick={() => setShowCreateWizard(true)}>Create Agent</Button>
+                        }
+                    />
                 ),
                 noMatch: (
                     <EmptyState
@@ -137,7 +165,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
 
     return (
         <>
-            <Container header="Agent Core Runtime Manager">
+            <Container header="AgentCore Runtime Manager">
                 <Table
                     {...collectionProps}
                     items={items}
@@ -171,7 +199,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     }
                     header={
                         <Header
-                            description="List of Agent Core Runtime agents"
+                            description="List of AgentCore Runtime agents"
                             variant="awsui-h1-sticky"
                             actions={
                                 <SpaceBetween direction="horizontal" size="l" alignItems="center">
@@ -188,6 +216,14 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                         onClick={fetchAgents}
                                     >
                                         Refresh
+                                    </Button>
+                                    <Button
+                                        disabled={selectedItems.length !== 1}
+                                        iconName="copy"
+                                        variant="inline-link"
+                                        onClick={handleCreateNewVersion}
+                                    >
+                                        Create new agent version
                                     </Button>
                                 </SpaceBetween>
                             }
@@ -241,6 +277,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     onSubmit={handleCreateAgent}
                     onCancel={() => setShowCreateWizard(false)}
                     isCreating={isCreating}
+                    initialData={initialConfigForNewVersion || undefined}
                 />
             )}
         </>

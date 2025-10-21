@@ -29,7 +29,7 @@ export default function AgentCoreManagerPage() {
                             href: "/",
                         },
                         {
-                            text: "Agent Core Manager",
+                            text: "AgentCore Manager",
                             href: "/agent-core",
                         },
                     ]}

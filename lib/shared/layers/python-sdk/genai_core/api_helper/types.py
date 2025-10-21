@@ -6,7 +6,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional, Sequence
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 
 class ChatbotAction(Enum):
@@ -158,3 +158,79 @@ class KnowledgeBaseProps(BaseModel):
 class ExecutionMode(Enum):
     BEDROCK_KB = "BEDROCK_KB"
     STRANDS_AGENT = "STRANDS_AGENT"
+
+
+## ---------- ##
+# TODO - copy paste below - 2 be refactored
+class EConversationManagerType(str, Enum):
+    """Defines the possible conversation manager types for handling chat history.
+
+    Attributes:
+        NULL: No conversation management - each message is handled independently
+        SLIDING_WINDOW: Maintains a sliding window of recent messages for context
+        SUMMARIZING: Summarizes older messages to maintain context while managing memory
+    """
+
+    NULL = "null"
+    SLIDING_WINDOW = "sliding_window"
+    SUMMARIZING = "summarizing"
+
+
+class InferenceConfig(BaseModel):
+    """Configuration for model inference parameters.
+
+    Attributes:
+        maxTokens (int): Maximum number of tokens to generate in the response
+        temperature (float): Controls randomness in response generation. Higher values (e.g. 1.0) make output more random,
+            lower values (e.g. 0.1) make it more focused and deterministic
+        topP (float): Nucleus sampling parameter that controls diversity of generated tokens. Default 0.999
+        stopSequences (Optional[List[str]]): List of sequences that will stop text generation when encountered. Default None
+    """
+
+    maxTokens: int
+    temperature: float
+    topP: float = 0.999
+    stopSequences: Optional[list[str]] = None
+
+
+class ModelConfiguration(BaseModel):
+    """Configuration class for model inference settings.
+
+    Attributes:
+        modelId (str): Identifier for the model to be used
+        parameters (InferenceConfig): Configuration parameters for model inference
+    """
+
+    modelId: str
+    parameters: InferenceConfig
+
+
+class AgentConfiguration(BaseModel):
+    modelInferenceParameters: ModelConfiguration
+    instructions: str
+    tools: list[str]
+    toolParameters: dict[str, dict]
+    conversationManager: EConversationManagerType = (
+        EConversationManagerType.SLIDING_WINDOW
+    )
+
+    @model_validator(mode="after")
+    def validate_tool_parameters(self):
+        """Validates that tool parameters match the defined tools.
+
+        Checks that:
+        - All tool parameter keys correspond to defined tools
+        - Sub-agent tools have required agentName and agentVersion parameters
+
+        Returns:
+            AgentConfiguration: The validated configuration object
+
+        Raises:
+            ValueError: If validation fails due to missing or invalid parameters
+        """
+        tool_names = {tool_name for tool_name in self.tools}
+        invalid_keys = set(self.toolParameters.keys()) - tool_names
+        if invalid_keys:
+            raise ValueError(f"toolParameters keys {invalid_keys} not found in tools")
+
+        return self

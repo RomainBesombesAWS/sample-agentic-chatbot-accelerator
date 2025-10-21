@@ -14,8 +14,10 @@ import boto3
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import AppSyncResolver
 from aws_lambda_powertools.logging import correlation_paths
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
-from genai_core.api_helper.types import StatusResponse
+from genai_core.api_helper.types import AgentConfiguration, StatusResponse
+from pydantic import ValidationError
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -47,7 +49,19 @@ SUMMARY_TABLE = boto3.resource("dynamodb").Table(AGENT_CORE_SUMMARY_TABLE)  # ty
 # Routes
 @app.resolver(type_name="Mutation", field_name="createAgentCoreRuntime")
 def create_agent_runtime(agentName: str, configValue: str) -> dict:
-    # TODO - strong type checking of the configuration ?? repeated code but better than having it fail when it runs
+    """Creates or updates an AWS Bedrock AgentCore Runtime.
+
+    Args:
+        agentName (str): Name of the agent runtime to create or update
+        configValue (str): JSON string containing the agent configuration
+
+    Returns:
+        dict: Response containing status and runtime metadata with keys:
+            - status: Operation status (SUCCESSFUL, INVALID_CONFIG, or SERVICE_ERROR)
+            - agentRuntimeArn: ARN of the created/updated runtime (if successful)
+            - agentRuntimeId: ID of the created/updated runtime (if successful)
+            - agentRuntimeVersion: Version of the created/updated runtime (if successful)
+    """
     try:
         parsed_config = json.loads(configValue)
     except json.decoder.JSONDecodeError as err:
@@ -66,6 +80,15 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
             }
         },
     )
+
+    try:
+        AgentConfiguration.model_validate_json(configValue)
+    except ValidationError as err:
+        logger.error(
+            "The configuration value is not a valid agent configuration",
+            extra={"rawErrorMessage": str(err)},
+        )
+        return {"status": StatusResponse.INVALID_CONFIG.value}
 
     try:
         agent_runtime_id = _get_runtime_id(agentName)
@@ -91,9 +114,6 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
             "agentName": agentName,
             "createdAt": str(created_at),
             "apiEndpoint": GRAPHQL_ENDPOINT,
-            # "awsRegion": os.environ[
-            #     "AWS_REGION"
-            # ],
         },
     }
     if agent_runtime_id:
@@ -165,6 +185,15 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
 
 @app.resolver(type_name="Query", field_name="listRuntimeAgents")
 def list_runtime_agents() -> list[dict]:
+    """Retrieves all agent runtime summaries from DynamoDB.
+
+    Returns:
+        list[dict]: List of agent runtime summaries, each containing:
+            - agentName: Name of the agent
+            - agentRuntimeId: Runtime ID of the agent
+            - numberOfVersion: Number of versions for the agent
+            - qualifierToVersion: JSON string mapping qualifiers to versions
+    """
     try:
         response = SUMMARY_TABLE.scan()
         items = response["Items"]
@@ -195,6 +224,59 @@ def list_runtime_agents() -> list[dict]:
         }
         for item in items
     ]
+
+
+@app.resolver(type_name="Query", field_name="getRuntimeConfigurationByVersion")
+def get_runtime_cfg_by_version(agentName: str, agentVersion: str) -> str:
+    """Retrieves agent runtime configuration for a specific version.
+
+    Args:
+        agentName (str): Name of the agent
+        agentVersion (str): Version of the agent runtime
+
+    Returns:
+        str: JSON configuration string for the specified agent version, empty string if not found
+    """
+    try:
+        response = TABLE.query(
+            IndexName="byAgentNameAndVersion",
+            KeyConditionExpression=Key("AgentName").eq(agentName)
+            & Key("AgentRuntimeVersion").eq(agentVersion),
+        )
+        items = response.get("Items", [])
+        return items[0].get("ConfigurationValue", "") if items else ""
+    except ClientError as err:
+        logger.error(
+            "Failed to query runtime configuration", extra={"rawErrorMessage": str(err)}
+        )
+        return ""
+
+
+@app.resolver(type_name="Query", field_name="getRuntimeConfigurationByQualifier")
+def get_runtime_cfg_by_qualifier(agentName: str, qualifier: str) -> str:
+    """Retrieves agent runtime configuration using a qualifier.
+
+    Args:
+        agentName (str): Name of the agent
+        qualifier (str): Qualifier to map to a specific version
+
+    Returns:
+        str: JSON configuration string for the agent version mapped to the qualifier, empty string if not found
+    """
+    return _get_runtime_cfg_by_qualifier_impl(agentName, qualifier)
+
+
+@app.resolver(type_name="Query", field_name="getDefaultRuntimeConfiguration")
+def get_default_runtime_cfg(agentName: str) -> str:
+    """Retrieves the default runtime configuration for an agent.
+
+    Args:
+        agentName (str): Name of the agent
+
+    Returns:
+        str: JSON configuration string for the default agent version, empty string if not found
+    """
+    return _get_runtime_cfg_by_qualifier_impl(agentName, "DEFAULT")
 
 
 # Helpers
@@ -233,14 +315,14 @@ def _update_tables(props):
         number_of_versions = current_item.get("NumberOfVersions", "0")
 
         qualifier_to_version["DEFAULT"] = str(agent_version)
-        number_of_versions += int(number_of_versions) + 1
+        new_nb_versions = int(number_of_versions) + 1
 
         SUMMARY_TABLE.update_item(
             Key={"AgentName": agent_name},
             UpdateExpression="SET QualifierToVersion = :qtv, NumberOfVersions = :nov",
             ExpressionAttributeValues={
                 ":qtv": qualifier_to_version,
-                ":nov": str(number_of_versions),
+                ":nov": str(new_nb_versions),
             },
         )
     else:
@@ -264,6 +346,42 @@ def _agent_already_exist(agent_name: str) -> bool:
         return "Item" in response
     except ClientError:
         return False
+
+
+def _get_runtime_cfg_by_qualifier_impl(agentName: str, qualifier: str) -> str:
+    try:
+        response = SUMMARY_TABLE.query(
+            KeyConditionExpression="AgentName = :agent",
+            ExpressionAttributeValues={":agent": agentName},
+        )
+        items = response.get("Items", [])
+        if not items:
+            logger.error(f"Agent {agentName} not found")
+            return ""
+        qualifier_to_version = items[0].get("QualifierToVersion", {})
+
+        logger.info(
+            "Retrieved object that map qualifiers to versions",
+            extra={"qualifierToVersion": qualifier_to_version},
+        )
+
+        if qualifier not in qualifier_to_version:
+            logger.error(f"Agent {agentName} has no qualifier {qualifier}")
+            return ""
+
+        response = TABLE.query(
+            IndexName="byAgentNameAndVersion",
+            KeyConditionExpression=Key("AgentName").eq(agentName)
+            & Key("AgentRuntimeVersion").eq(str(qualifier_to_version[qualifier])),
+        )
+        items = response.get("Items", [])
+        return items[0].get("ConfigurationValue", "") if items else ""
+    except ClientError as err:
+        logger.error(
+            "Failed to query runtime configuration", extra={"rawErrorMessage": str(err)}
+        )
+        logger.exception(err)
+        return ""
 
 
 # Handler

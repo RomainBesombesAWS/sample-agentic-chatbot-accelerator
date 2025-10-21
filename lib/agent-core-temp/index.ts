@@ -159,7 +159,7 @@ export class LogosAgentCoreContainer extends Construct {
 
         new CfnOutput(this, "AgentCoreImageUri", {
             value: this.imageAsset.imageUri,
-            description: "Agent Core Docker image URI",
+            description: "AgentCore Docker image URI",
         });
         new CfnOutput(this, "AgentCoreExecutionRole", {
             value: this.executionRole.roleArn,
@@ -171,7 +171,7 @@ export class LogosAgentCoreContainer extends Construct {
             [
                 {
                     id: "AwsSolutions-IAM5",
-                    reason: "Wildcard permissions required for Bedrock Agent Core role management across accounts and regions",
+                    reason: "Wildcard permissions required for Bedrock AgentCore role management across accounts and regions",
                 },
             ],
             true,
