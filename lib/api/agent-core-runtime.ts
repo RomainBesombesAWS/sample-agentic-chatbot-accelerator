@@ -120,6 +120,14 @@ export class AgentCoreApis extends Construct {
                 type: "Query",
                 field: "getDefaultRuntimeConfiguration",
             },
+            {
+                type: "Mutation",
+                field: "tagAgentCoreRuntime",
+            },
+            {
+                type: "Query",
+                field: "listAgentVersions",
+            },
         ].forEach((op) => {
             this.operations.push(op.field);
             props.api.createResolver(`${op.field}-resolver`, {

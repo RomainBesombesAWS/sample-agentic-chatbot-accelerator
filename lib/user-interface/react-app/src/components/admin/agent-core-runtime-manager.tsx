@@ -23,13 +23,18 @@ import { generateClient } from "aws-amplify/api";
 import { RuntimeSummary } from "../../API";
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
-import { createAgentCoreRuntime as createAgentCoreRuntimeMut } from "../../graphql/mutations";
+import {
+    createAgentCoreRuntime as createAgentCoreRuntimeMut,
+    tagAgentCoreRuntime as tagAgentCoreRuntimeMut,
+} from "../../graphql/mutations";
 import {
     getDefaultRuntimeConfiguration as getDefaultRuntimeConfigurationQuery,
+    listAgentVersions as listAgentVersionsQuery,
     listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
 import AgentCoreRuntimeCreatorWizard from "../wizard/agent-core-runtime-wizard";
 import { AgentCoreRuntimeConfiguration } from "../wizard/types";
+import TagVersionModal from "./configure/tag-version-modal";
 
 export interface AgentManagerProps {
     readonly toolsOpen: boolean;
@@ -47,6 +52,9 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
     const [isCreating, setIsCreating] = useState(false);
     const [initialConfigForNewVersion, setInitialConfigForNewVersion] =
         useState<AgentCoreRuntimeConfiguration | null>(null);
+    const [showTagModal, setShowTagModal] = useState(false);
+    const [availableVersions, setAvailableVersions] = useState<string[]>([]);
+    const [isTagging, setIsTagging] = useState(false);
 
     // functions
     const apiClient = generateClient();
@@ -105,6 +113,54 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
 
             setInitialConfigForNewVersion(config);
             setShowCreateWizard(true);
+        }
+    };
+
+    const handleTagVersion = async () => {
+        if (selectedItems.length === 1) {
+            const agent = selectedItems[0];
+            try {
+                const result = await apiClient.graphql({
+                    query: listAgentVersionsQuery,
+                    variables: { agentRuntimeId: agent.agentRuntimeId },
+                });
+                setAvailableVersions(
+                    (result.data.listAgentVersions || []).filter((v): v is string => v !== null),
+                );
+                setShowTagModal(true);
+            } catch (error) {
+                console.error("Failed to fetch agent versions:", error);
+            }
+        }
+    };
+
+    const handleTagSubmit = async (data: {
+        version: string;
+        tagName: string;
+        description?: string;
+    }) => {
+        if (selectedItems.length === 1) {
+            const agent = selectedItems[0];
+            setIsTagging(true);
+            try {
+                await apiClient.graphql({
+                    query: tagAgentCoreRuntimeMut,
+                    variables: {
+                        agentName: agent.agentName,
+                        agentRuntimeId: agent.agentRuntimeId,
+                        currentQualifierToVersion: agent.qualifierToVersion,
+                        agentVersion: data.version,
+                        qualifier: data.tagName,
+                        description: data.description,
+                    },
+                });
+                setShowTagModal(false);
+                await fetchAgents(); // Refresh the list
+            } catch (error) {
+                console.error("Failed to tag version:", error);
+            } finally {
+                setIsTagging(false);
+            }
         }
     };
 
@@ -223,7 +279,15 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                         variant="inline-link"
                                         onClick={handleCreateNewVersion}
                                     >
-                                        Create new agent version
+                                        New version
+                                    </Button>
+                                    <Button
+                                        disabled={selectedItems.length !== 1}
+                                        iconName="flag"
+                                        variant="inline-link"
+                                        onClick={handleTagVersion}
+                                    >
+                                        Tag version
                                     </Button>
                                 </SpaceBetween>
                             }
@@ -278,6 +342,16 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     onCancel={() => setShowCreateWizard(false)}
                     isCreating={isCreating}
                     initialData={initialConfigForNewVersion || undefined}
+                />
+            )}
+            {showTagModal && selectedItems.length === 1 && (
+                <TagVersionModal
+                    visible={showTagModal}
+                    onDismiss={() => setShowTagModal(false)}
+                    onSubmit={handleTagSubmit}
+                    agentName={selectedItems[0].agentName}
+                    availableVersions={availableVersions}
+                    isLoading={isTagging}
                 />
             )}
         </>

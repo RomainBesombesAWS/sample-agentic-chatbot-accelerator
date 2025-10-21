@@ -279,3 +279,10 @@ export const getDefaultRuntimeConfiguration = /* GraphQL */ `query GetDefaultRun
   APITypes.GetDefaultRuntimeConfigurationQueryVariables,
   APITypes.GetDefaultRuntimeConfigurationQuery
 >;
+export const listAgentVersions = /* GraphQL */ `query ListAgentVersions($agentRuntimeId: String!) {
+  listAgentVersions(agentRuntimeId: $agentRuntimeId)
+}
+` as GeneratedQuery<
+  APITypes.ListAgentVersionsQueryVariables,
+  APITypes.ListAgentVersionsQuery
+>;

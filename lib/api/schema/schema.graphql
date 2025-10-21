@@ -144,6 +144,7 @@ type Mutation {
     createStrandsAgentConfig(agentName: String!, configValue: String!): AdminOpsResult @aws_cognito_user_pools
     # AgentCore
     createAgentCoreRuntime(agentName: String!, configValue: String!): AgentCoreRuntimeResult @aws_cognito_user_pools
+    tagAgentCoreRuntime(agentName: String!, agentRuntimeId: String!, currentQualifierToVersion: String!, agentVersion: String!, qualifier: String!, description: String): String @aws_cognito_user_pools
 }
 
 type Subscription {
@@ -184,6 +185,7 @@ type Query {
     getRuntimeConfigurationByVersion(agentName: String!, agentVersion: String!): String! @aws_cognito_user_pools
     getRuntimeConfigurationByQualifier(agentName: String!, qualifier: String!): String! @aws_cognito_user_pools
     getDefaultRuntimeConfiguration(agentName: String!): String! @aws_cognito_user_pools
+    listAgentVersions(agentRuntimeId: String!): [String] @aws_cognito_user_pools
 }
 
 schema {

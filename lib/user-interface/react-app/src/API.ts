@@ -368,6 +368,19 @@ export type CreateAgentCoreRuntimeMutation = {
   } | null,
 };
 
+export type TagAgentCoreRuntimeMutationVariables = {
+  agentName: string,
+  agentRuntimeId: string,
+  currentQualifierToVersion: string,
+  agentVersion: string,
+  qualifier: string,
+  description?: string | null,
+};
+
+export type TagAgentCoreRuntimeMutation = {
+  tagAgentCoreRuntime?: string | null,
+};
+
 export type ListSessionsQueryVariables = {
 };
 
@@ -643,6 +656,14 @@ export type GetDefaultRuntimeConfigurationQueryVariables = {
 
 export type GetDefaultRuntimeConfigurationQuery = {
   getDefaultRuntimeConfiguration: string,
+};
+
+export type ListAgentVersionsQueryVariables = {
+  agentRuntimeId: string,
+};
+
+export type ListAgentVersionsQuery = {
+  listAgentVersions?: Array< string | null > | null,
 };
 
 export type ReceiveMessagesSubscriptionVariables = {

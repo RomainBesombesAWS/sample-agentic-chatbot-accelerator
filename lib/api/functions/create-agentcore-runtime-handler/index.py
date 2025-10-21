@@ -18,6 +18,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from genai_core.api_helper.types import AgentConfiguration, StatusResponse
 from pydantic import ValidationError
+from retry import retry
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -145,6 +146,12 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
     agent_runtime_arn = response.get("agentRuntimeArn")
     agent_runtime_id = response.get("agentRuntimeId")
     agent_runtime_version = response.get("agentRuntimeVersion")
+
+    status = _check_on_agent_creation(agent_runtime_id, agent_runtime_version)
+
+    if status != "READY":
+        logger.error(f"Agent is not ready: {status}")
+        return {"status": StatusResponse.SERVICE_ERROR.value}
 
     logger.info(
         "New AgentCore Runtime endpoint correctly created",
@@ -279,6 +286,103 @@ def get_default_runtime_cfg(agentName: str) -> str:
     return _get_runtime_cfg_by_qualifier_impl(agentName, "DEFAULT")
 
 
+@app.resolver(type_name="Mutation", field_name="tagAgentCoreRuntime")
+def tag_agent_core_runtime(
+    agentName: str,
+    agentRuntimeId: str,
+    currentQualifierToVersion: str,
+    agentVersion: str,
+    qualifier: str,
+    description: Optional[str] = None,
+) -> str:
+    # create the runtime endpoint
+    try:
+        args = {
+            "agentRuntimeId": agentRuntimeId,
+            "name": qualifier,
+            "agentRuntimeVersion": agentVersion,
+            "tags": {
+                "Stack": STACK_ID,
+                "Environment": ENV_PREFIX,
+            },
+        }
+        if description:
+            args["description"] = description
+        BAC_CLIENT.create_agent_runtime_endpoint(**args)
+    except ClientError as err:
+        logger.error(
+            "Failed to create agent endpoint", extra={"rawErrorMessage": str(err)}
+        )
+        return ""
+
+    status = _check_on_endpoint_creation(agentRuntimeId, qualifier)
+    if status != "READY":
+        logger.info(f"Endpoint creation failed: {status}")
+        return ""
+    logger.info("Created endpoint")
+
+    # update the SUMMARY_TABLE
+    qualifier_to_version = json.loads(currentQualifierToVersion)
+    qualifier_to_version[qualifier] = int(agentVersion)
+
+    try:
+        SUMMARY_TABLE.update_item(
+            Key={"AgentName": agentName},
+            UpdateExpression="SET QualifierToVersion = :qtv",
+            ExpressionAttributeValues={
+                ":qtv": qualifier_to_version,
+            },
+        )
+    except ClientError as err:
+        logger.error(
+            "Failed to update the runtime summary table",
+            extra={"rawErrorMessage": str(err)},
+        )
+        return ""
+
+    logger.info(
+        "Updated qualifier to version",
+        extra={"qualifierToVersion": qualifier_to_version},
+    )
+
+    return qualifier
+
+
+@app.resolver(type_name="Query", field_name="listAgentVersions")
+def list_agent_versions(agentRuntimeId: str) -> list[str]:
+    versions = []
+    try:
+        response = BAC_CLIENT.list_agent_runtime_versions(
+            agentRuntimeId=agentRuntimeId, maxResults=100
+        )
+        versions.extend(
+            [
+                elem.get("agentRuntimeVersion", "")
+                for elem in response.get("agentRuntimes", [])
+                if elem.get("status", "") == "READY"
+            ]
+        )
+
+        while response.get("nextToken"):
+            response = BAC_CLIENT.list_agent_runtime_versions(
+                agentRuntimeId=agentRuntimeId, maxResults=100
+            )
+            versions.extend(
+                [
+                    elem.get("agentRuntimeVersion", "")
+                    for elem in response.get("agentRuntimes", [])
+                    if elem.get("status", "") == "READY"
+                ]
+            )
+
+    except ClientError as err:
+        logger.error(
+            "Failed to retrieve agent versions", extra={"rawErrorMessage": str(err)}
+        )
+        return []
+    return versions
+
+
 # Helpers
 def _get_runtime_id(agent_name: str) -> Optional[str]:
     next_token = None
@@ -382,6 +486,34 @@ def _get_runtime_cfg_by_qualifier_impl(agentName: str, qualifier: str) -> str:
         )
         logger.exception(err)
         return ""
+
+
+class OperationInProgress(Exception):
+    ...
+
+
+@retry(OperationInProgress, delay=1)
+def _check_on_agent_creation(runtime_id: str, version: str) -> str:
+    response = BAC_CLIENT.get_agent_runtime(
+        agentRuntimeId=runtime_id, agentRuntimeVersion=version
+    )
+    status = response.get("status")
+    if status in ("CREATING", "UPDATING", "DELETING"):
+        logger.info("Waiting...")
+        raise OperationInProgress
+    return status
+
+
+@retry(OperationInProgress, delay=0.5)
+def _check_on_endpoint_creation(runtime_id: str, qualifier: str) -> str:
+    response = BAC_CLIENT.get_agent_runtime_endpoint(
+        agentRuntimeId=runtime_id, endpointName=qualifier
+    )
+    status = response.get("status")
+    if status in ("CREATING", "UPDATING", "DELETING"):
+        logger.info("Waiting...")
+        raise OperationInProgress
+    return status
 
 
 # Handler

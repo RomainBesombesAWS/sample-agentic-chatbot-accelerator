@@ -233,3 +233,24 @@ export const createAgentCoreRuntime = /* GraphQL */ `mutation CreateAgentCoreRun
   APITypes.CreateAgentCoreRuntimeMutationVariables,
   APITypes.CreateAgentCoreRuntimeMutation
 >;
+export const tagAgentCoreRuntime = /* GraphQL */ `mutation TagAgentCoreRuntime(
+  $agentName: String!
+  $agentRuntimeId: String!
+  $currentQualifierToVersion: String!
+  $agentVersion: String!
+  $qualifier: String!
+  $description: String
+) {
+  tagAgentCoreRuntime(
+    agentName: $agentName
+    agentRuntimeId: $agentRuntimeId
+    currentQualifierToVersion: $currentQualifierToVersion
+    agentVersion: $agentVersion
+    qualifier: $qualifier
+    description: $description
+  )
+}
+` as GeneratedMutation<
+  APITypes.TagAgentCoreRuntimeMutationVariables,
+  APITypes.TagAgentCoreRuntimeMutation
+>;

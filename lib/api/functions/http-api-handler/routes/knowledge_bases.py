@@ -32,7 +32,7 @@ from genai_core.api_helper.types import (
 )
 from genai_core.exceptions import LogosException, ReadFromDynamoError
 from genai_core.processing.utils import generate_doc_hash
-from retrying import retry
+from retry import retry
 
 # ------------------------- Lambda Powertools ------------------------ #
 tracer = Tracer()
@@ -912,7 +912,7 @@ def _batch_get_documents(
     return key_values, found_items
 
 
-@retry(wait_random_min=5000, wait_random_max=10000, stop_max_attempt_number=4)
+@retry(delay=5, backoff=1, max_delay=10, tries=4, jitter=(0, 5))
 def _create_kb_with_retry(
     user_id: str,
     kb_props: KnowledgeBaseProps,
@@ -1036,7 +1036,7 @@ def _create_data_source(
     return ds_id
 
 
-@retry(wait_random_min=5000, wait_random_max=10000, stop_max_attempt_number=4)
+@retry(delay=5, backoff=1, max_delay=10, tries=4, jitter=(0, 5))
 def _check_on_kb_delete(kb_id: str):
     try:
         status_response = BEDROCK_AGENT_CLIENT.get_knowledge_base(knowledgeBaseId=kb_id)
