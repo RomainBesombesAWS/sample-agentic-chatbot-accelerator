@@ -15,13 +15,14 @@ const config = getConfig();
 
 // in principle if the prefix is `dev` the stack should be called dev-Logos
 // however, we, treat `dev` as default config. This might be changed if you are starting from scratch in a new account
-const stackName = config.prefix == "" ? "Logos" : `${config.prefix}-Logos`;
+const baseName = "Logos";
+const stackName = config.prefix == "" ? baseName : `${config.prefix}-${baseName}`;
 const stack = new LogosStack(app, stackName, {
     config: config,
 });
-cdk.Tags.of(stack).add("Stack", "Logos");
-cdk.Tags.of(stack).add("Team", "GenAIIC");
+cdk.Tags.of(stack).add("Stack", baseName.toLowerCase());
+cdk.Tags.of(stack).add("Team", "genaiic");
 if (config.prefix) {
-    cdk.Tags.of(stack).add("Environment", config.prefix);
+    cdk.Tags.of(stack).add("Environment", config.prefix.toLowerCase());
 }
 cdk.Aspects.of(app).add(new AwsSolutionsChecks());

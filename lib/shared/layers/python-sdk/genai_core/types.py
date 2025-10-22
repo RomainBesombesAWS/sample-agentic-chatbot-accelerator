@@ -17,6 +17,7 @@ DEFAULT_ANSWER = "Sorry, something went wrong. Can you please reformulate your q
 class EFramework(Enum):
     BEDROCK_MANAGED = "BEDROCK_MANAGED"
     STRANDS = "STRANDS"
+    AGENT_CORE = "AGENT_CORE"
 
 
 class ERole(Enum):

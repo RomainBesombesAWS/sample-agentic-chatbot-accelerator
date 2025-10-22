@@ -69,8 +69,16 @@ export class AgentCoreApis extends Construct {
         // Permissions
         // TODO - shall I reorganize code to avoid modifying this property
         props.api.grantMutation(props.agentCoreExecutionRole, "publishResponse");
+        props.agentCoreExecutionRole.addToPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["dynamodb:GetItem"],
+                resources: [props.agentCoreRuntimeTable.tableArn],
+            }),
+        );
         props.agentCoreRuntimeTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
         props.agentCoreSummaryTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
+
         // TODO - consider using a custom policy with minimal permissions
         agentCoreRuntimeCreationResolver.role!.addManagedPolicy(
             iam.ManagedPolicy.fromAwsManagedPolicyName("BedrockAgentCoreFullAccess"),

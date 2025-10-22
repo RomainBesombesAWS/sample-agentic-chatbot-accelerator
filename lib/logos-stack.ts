@@ -174,6 +174,23 @@ export class LogosStack extends cdk.Stack {
             }),
         );
 
+        api.messagesTopic.addSubscription(
+            new subscriptions.SqsSubscription(genaiInterface.agentCoreIngestionQueue, {
+                filterPolicyWithMessageBody: {
+                    direction: sns.FilterOrPolicy.filter(
+                        sns.SubscriptionFilter.stringFilter({
+                            allowlist: [Direction.In],
+                        }),
+                    ),
+                    framework: sns.FilterOrPolicy.filter(
+                        sns.SubscriptionFilter.stringFilter({
+                            allowlist: [Framework.AGENT_CORE],
+                        }),
+                    ),
+                },
+            }),
+        );
+
         new UserInterface(this, "UserInterface", {
             config: props.config,
             userPoolId: auth.userPool.userPoolId,

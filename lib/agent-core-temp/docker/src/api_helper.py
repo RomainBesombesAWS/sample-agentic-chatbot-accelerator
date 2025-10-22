@@ -210,7 +210,7 @@ async def handle_stream(
                 "userId": user_id,
                 "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
                 "type": "text",
-                "framework": "STRANDS",
+                "framework": "AGENT_CORE",
                 "data": {
                     "sessionId": session_id,
                     "token": {

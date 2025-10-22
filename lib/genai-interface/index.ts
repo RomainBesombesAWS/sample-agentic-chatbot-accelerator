@@ -19,7 +19,7 @@ import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
-import { createLambda, generatePrefix } from "../shared/utils";
+import { createLambda, generatePrefix, getTagConditions } from "../shared/utils";
 
 interface GenAIConstructProps {
     readonly shared: Shared;
@@ -35,6 +35,7 @@ interface GenAIConstructProps {
 export class GenAIInterface extends Construct {
     public readonly bedrockIngestionQueue: sqs.Queue;
     public readonly strandsIngestionQueue: sqs.Queue;
+    public readonly agentCoreIngestionQueue: sqs.Queue;
 
     constructor(scope: Construct, id: string, props: GenAIConstructProps) {
         super(scope, id);
@@ -188,12 +189,69 @@ export class GenAIInterface extends Construct {
         props.api.grantMutation(invokeStrandsAgent);
         strandsSessionBucket.grantReadWrite(invokeStrandsAgent);
 
+        // Invoke Agent Core Runtime Lambda
+        const agentCoreDlq = new sqs.Queue(this, "AgentCoreRuntimeIngestion-DLQ", {
+            enforceSSL: true,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            queueName: `${prefix}-agentCoreIngestionQueue-dlq`,
+        });
+        const agentCoreQueue = new sqs.Queue(this, "AgentCoreRuntimeIngestion", {
+            enforceSSL: true,
+            queueName: `${prefix}-agentCoreIngestionQueue`,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            deadLetterQueue: {
+                queue: agentCoreDlq,
+                maxReceiveCount: 3,
+            },
+            visibilityTimeout: cdk.Duration.minutes(lambdaTimeout * 6),
+        });
+
+        const invokeAgentCoreRuntime = createLambda(this, {
+            name: `${prefix}-invoke-agentCoreRuntime`,
+            asset: "agent-core",
+            handler: "index.handler",
+            timeout: lambdaTimeout,
+            memorySize: 512,
+            shared: props.shared,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+                SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
+                SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
+                MESSAGE_TOPIC_ARN: props.messagesTopic.topicArn,
+                ACCOUNT_ID: cdk.Stack.of(this).account,
+            },
+            dir: __dirname,
+        });
+        agentCoreQueue.grantConsumeMessages(invokeAgentCoreRuntime);
+        props.sessionsTable.grantReadWriteData(invokeAgentCoreRuntime);
+        invokeAgentCoreRuntime.addEventSource(
+            new lambdaEventSources.SqsEventSource(agentCoreQueue, {
+                reportBatchItemFailures: true,
+            }),
+        );
+        props.messagesTopic.grantPublish(invokeAgentCoreRuntime);
+        invokeAgentCoreRuntime.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: [
+                    "bedrock-agentcore:InvokeAgentRuntime",
+                    "bedrock-agentcore:InvokeAgentRuntimeForUser",
+                ],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,
+                ],
+                conditions: {
+                    StringEquals: getTagConditions(this),
+                },
+            }),
+        );
+
         //
         this.bedrockIngestionQueue = queue;
         this.strandsIngestionQueue = strandsQueue;
+        this.agentCoreIngestionQueue = agentCoreQueue;
 
         //
-        [bedrockCallerFunction, invokeStrandsAgent].forEach((func) => {
+        [bedrockCallerFunction, invokeStrandsAgent, invokeAgentCoreRuntime].forEach((func) => {
             NagSuppressions.addResourceSuppressions(
                 func,
                 [

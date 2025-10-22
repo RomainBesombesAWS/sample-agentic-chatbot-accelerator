@@ -67,11 +67,11 @@ export function getTagConditions(construct: Construct): Record<string, string> {
     const stackType = stackName.split("-")[1]?.replace("Stack", "") || "Logos";
 
     const tagConditions: Record<string, string> = {
-        "aws:ResourceTag/Stack": stackType,
+        "aws:ResourceTag/Stack": stackType.toLowerCase(),
     };
 
-    if (environment !== "LogosStack") {
-        tagConditions["aws:ResourceTag/Environment"] = environment;
+    if (environment.toLowerCase() !== "logos") {
+        tagConditions["aws:ResourceTag/Environment"] = environment.toLowerCase();
     }
     return tagConditions;
 }

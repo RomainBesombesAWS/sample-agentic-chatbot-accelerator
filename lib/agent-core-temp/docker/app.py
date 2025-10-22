@@ -4,6 +4,7 @@
 # This is AWS Content subject to the terms of the Customer Agreement
 # ------------------------------------------------------------------------ #
 import asyncio
+import json
 import logging
 import os
 import sys
@@ -30,6 +31,7 @@ def invoke(payload, context: RequestContext):
     """Process user input and return a response"""
     user_message = payload.get("prompt", "Hello")
     user_id = payload.get("userId")
+    message_id = payload.get("messageId")
     logger.info(
         "Calling agent with user message and context",
         extra={
@@ -67,11 +69,21 @@ def invoke(payload, context: RequestContext):
         logger.error("Failed agent call", extra={"rawErrorMessage": str(err)})
         logger.exception(err)
 
-    # TODO return metadata along with generate answer
-    # TODO - think if it is really good spot for reset of metadata
+    response_data = {
+        "content": generated_answer,
+        "sessionId": context.session_id,
+        "messageId": message_id,
+        "type": "text",
+        "rationale": rationale,
+    }
+
+    if CALLBACKS.metadata.get("references"):
+        response_data["references"] = json.dumps(CALLBACKS.metadata["references"])
+
+    # TODO - think if it is really good spot for reset of metadata - potential issue if CALLBACK is shared across sessions
     CALLBACKS.reset_metadata()
 
-    return {"result": generated_answer}
+    return response_data
 
 
 if __name__ == "__main__":

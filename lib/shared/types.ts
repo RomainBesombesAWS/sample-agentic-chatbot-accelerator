@@ -36,6 +36,7 @@ export enum SearchType {
 export enum Framework {
     BEDROCK_MANAGED = "BEDROCK_MANAGED",
     STRANDS = "STRANDS",
+    AGENT_CORE = "AGENT_CORE",
 }
 
 /**
