@@ -29,12 +29,14 @@ import {
 } from "../../graphql/mutations";
 import {
     getDefaultRuntimeConfiguration as getDefaultRuntimeConfigurationQuery,
+    getRuntimeConfigurationByVersion as getRuntimeConfigurationByVersionQuery,
     listAgentVersions as listAgentVersionsQuery,
     listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
 import AgentCoreRuntimeCreatorWizard from "../wizard/agent-core-runtime-wizard";
 import { AgentCoreRuntimeConfiguration } from "../wizard/types";
-import TagVersionModal from "./configure/tag-version-modal";
+import TagVersionModal from "./agent-core/tag-version-modal";
+import ViewVersionModal from "./agent-core/view-version-modal";
 
 export interface AgentManagerProps {
     readonly toolsOpen: boolean;
@@ -55,6 +57,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
     const [showTagModal, setShowTagModal] = useState(false);
     const [availableVersions, setAvailableVersions] = useState<string[]>([]);
     const [isTagging, setIsTagging] = useState(false);
+    const [showViewModal, setShowViewModal] = useState(false);
+    const [viewVersions, setViewVersions] = useState<{ version: string; qualifiers: string[] }[]>(
+        [],
+    );
 
     // functions
     const apiClient = generateClient();
@@ -162,6 +168,63 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                 setIsTagging(false);
             }
         }
+    };
+
+    const handleViewAgent = async () => {
+        if (selectedItems.length === 1) {
+            const agent = selectedItems[0];
+            try {
+                // Refresh agent data to get latest qualifiers
+                await apiClient.graphql({ query: listRuntimeAgentsQuery });
+
+                // Get the updated agent data
+                const updatedAgent = agents.find((a) => a.agentRuntimeId === agent.agentRuntimeId);
+                if (!updatedAgent) return;
+
+                const versionsResult = await apiClient.graphql({
+                    query: listAgentVersionsQuery,
+                    variables: { agentRuntimeId: agent.agentRuntimeId },
+                });
+
+                const qualifierToVersion = JSON.parse(updatedAgent.qualifierToVersion);
+                const versionToQualifiers: Record<string, string[]> = {};
+
+                // Group qualifiers by version
+                Object.entries(qualifierToVersion).forEach(([qualifier, version]) => {
+                    if (!versionToQualifiers[version as string]) {
+                        versionToQualifiers[version as string] = [];
+                    }
+                    versionToQualifiers[version as string].push(qualifier);
+                });
+
+                const versions = (versionsResult.data.listAgentVersions || [])
+                    .filter((v): v is string => v !== null)
+                    .map((version) => ({
+                        version,
+                        qualifiers: versionToQualifiers[version] || [],
+                    }));
+
+                setViewVersions(versions);
+                setShowViewModal(true);
+            } catch (error) {
+                console.error("Failed to fetch agent versions:", error);
+            }
+        }
+    };
+
+    const handleVersionSelect = async (version: string) => {
+        if (selectedItems.length === 1) {
+            const agent = selectedItems[0];
+            const result = await apiClient.graphql({
+                query: getRuntimeConfigurationByVersionQuery,
+                variables: {
+                    agentName: agent.agentName,
+                    agentVersion: version,
+                },
+            });
+            return JSON.parse(result.data.getRuntimeConfigurationByVersion);
+        }
+        throw new Error("No agent selected");
     };
 
     // Table properties
@@ -289,6 +352,14 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                     >
                                         Tag version
                                     </Button>
+                                    <Button
+                                        disabled={selectedItems.length !== 1}
+                                        iconName="zoom-in"
+                                        variant="inline-link"
+                                        onClick={handleViewAgent}
+                                    >
+                                        View
+                                    </Button>
                                 </SpaceBetween>
                             }
                         />
@@ -322,15 +393,34 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                         },
                         {
                             id: "qualifierToVersion",
-                            header: "Qualifier to Version",
-                            cell: (item) => (
-                                <div style={{ whiteSpace: "pre-line" }}>
-                                    {Object.entries(JSON.parse(item.qualifierToVersion))
-                                        .map(([key, value]) => `${key}: ${value}`)
-                                        .join("\n")}
-                                </div>
-                            ),
+                            header: "Qualifiers",
+                            cell: (item) => {
+                                const qualifierToVersion = JSON.parse(item.qualifierToVersion);
+                                const versionToQualifiers: Record<string, string[]> = {};
 
+                                // Group qualifiers by version
+                                Object.entries(qualifierToVersion).forEach(
+                                    ([qualifier, version]) => {
+                                        if (!versionToQualifiers[version as string]) {
+                                            versionToQualifiers[version as string] = [];
+                                        }
+                                        versionToQualifiers[version as string].push(qualifier);
+                                    },
+                                );
+
+                                return (
+                                    <SpaceBetween direction="vertical" size="xs">
+                                        {Object.entries(versionToQualifiers)
+                                            .sort(([a], [b]) => parseInt(b) - parseInt(a)) // Sort versions descending
+                                            .map(([version, qualifiers]) => (
+                                                <Box key={version} fontSize="body-s">
+                                                    <strong>v{version}:</strong>{" "}
+                                                    {qualifiers.join(", ")}
+                                                </Box>
+                                            ))}
+                                    </SpaceBetween>
+                                );
+                            },
                             sortingField: "qualifierToVersion",
                         },
                     ]}
@@ -352,6 +442,15 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     agentName={selectedItems[0].agentName}
                     availableVersions={availableVersions}
                     isLoading={isTagging}
+                />
+            )}
+            {showViewModal && selectedItems.length === 1 && (
+                <ViewVersionModal
+                    visible={showViewModal}
+                    onDismiss={() => setShowViewModal(false)}
+                    agentName={selectedItems[0].agentName}
+                    versions={viewVersions}
+                    onVersionSelect={handleVersionSelect}
                 />
             )}
         </>
