@@ -295,6 +295,19 @@ def tag_agent_core_runtime(
     qualifier: str,
     description: Optional[str] = None,
 ) -> str:
+    """Creates an agent runtime endpoint with a qualifier and updates version mapping.
+
+    Args:
+        agentName (str): Name of the agent
+        agentRuntimeId (str): ID of the agent runtime
+        currentQualifierToVersion (str): JSON string mapping current qualifiers to versions
+        agentVersion (str): Version of the agent runtime to tag
+        qualifier (str): Qualifier name for the endpoint
+        description (Optional[str], optional): Description for the endpoint. Defaults to None.
+
+    Returns:
+        str: The qualifier name if successful, empty string if failed
+    """
     # create the runtime endpoint
     try:
         args = {
@@ -381,6 +394,102 @@ def list_agent_versions(agentRuntimeId: str) -> list[str]:
         )
         return []
     return versions
+
+
+@app.resolver(type_name="Mutation", field_name="deleteAgentRuntime")
+def delete_agent_runtime(agentName: str, agentRuntimeId: str) -> str:
+    # Need to delete endpoints before the actual agent
+    endpoints = _list_agent_runtime_endpoints(agentRuntimeId)
+    for endpoint_name in endpoints:
+        if endpoint_name != "DEFAULT":
+            try:
+                BAC_CLIENT.delete_agent_runtime_endpoint(
+                    agentRuntimeId=agentRuntimeId, endpointName=endpoint_name
+                )
+                logger.info(
+                    f"Initialized deletion of endpoint {endpoint_name} associated with agent {agentName}"
+                )
+            except ClientError as err:
+                logger.error(
+                    "Failed to delete agent runtime endpoint",
+                    extra={"rawErrorMessage": str(err)},
+                )
+                return ""
+
+    _check_on_endpoint_deletion(agentRuntimeId)
+    logger.info("All custom endpoints have been removed")
+
+    try:
+        BAC_CLIENT.delete_agent_runtime(agentRuntimeId=agentRuntimeId)
+    except ClientError as err:
+        logger.error(
+            "Failed to delete agent runtime", extra={"rawErrorMessage": str(err)}
+        )
+        return ""
+
+    try:
+        SUMMARY_TABLE.delete_item(Key={"AgentName": agentName})
+    except ClientError as err:
+        logger.error(
+            "Failed to delete from summary table", extra={"rawErrorMessage": str(err)}
+        )
+
+    return agentRuntimeId
+
+
+@app.resolver(type_name="Mutation", field_name="deleteAgentRuntimeEndpoints")
+def delete_agent_runtime_endpoint(
+    agentName: str, agentRuntimeId: str, endpointNames: list[str]
+) -> str:
+    try:
+        for endpoint_name in endpointNames:
+            BAC_CLIENT.delete_agent_runtime_endpoint(
+                agentRuntimeId=agentRuntimeId, endpointName=endpoint_name
+            )
+            logger.info(
+                f"Initialized deletion of endpoint {endpoint_name} associated with agent {agentName}"
+            )
+    except ClientError as err:
+        logger.error(
+            "Failed to delete agent runtime endpoint",
+            extra={"rawErrorMessage": str(err)},
+        )
+        return ""
+
+    try:
+        response = SUMMARY_TABLE.query(
+            KeyConditionExpression="AgentName = :agent",
+            ExpressionAttributeValues={":agent": agentName},
+        )
+        items = response.get("Items", [])
+        if not items:
+            logger.error(f"Agent {agentName} not found")
+            return ""
+        qualifier_to_version = items[0].get("QualifierToVersion", {})
+
+        logger.info(
+            "Retrieved object that map qualifiers to versions",
+            extra={"qualifierToVersion": qualifier_to_version},
+        )
+        for endpoint_name in endpointNames:
+            if endpoint_name in qualifier_to_version:
+                del qualifier_to_version[endpoint_name]
+                logger.info(f"Removed qualifier {endpoint_name}")
+
+        SUMMARY_TABLE.update_item(
+            Key={"AgentName": agentName},
+            UpdateExpression="SET QualifierToVersion = :qtv",
+            ExpressionAttributeValues={
+                ":qtv": qualifier_to_version,
+            },
+        )
+    except ClientError as err:
+        logger.error(
+            "Failed to update qualifiers in summary table",
+            extra={"rawErrorMessage": str(err)},
+        )
+
+    return endpoint_name
 
 
 # Helpers
@@ -488,32 +597,73 @@ def _get_runtime_cfg_by_qualifier_impl(agentName: str, qualifier: str) -> str:
         return ""
 
 
+def _list_agent_runtime_endpoints(agent_runtime_id: str) -> list[str]:
+    endpoints = []
+    try:
+        response = BAC_CLIENT.list_agent_runtime_endpoints(
+            agentRuntimeId=agent_runtime_id,
+            maxResults=100,
+        )
+        endpoints.extend(
+            [elem.get("name") for elem in response.get("runtimeEndpoints", [])]
+        )
+        while response.get("nextToken"):
+            response = BAC_CLIENT.list_agent_runtime_endpoints(
+                agentRuntimeId=agent_runtime_id,
+                maxResults=100,
+                nextToken=response["nextToken"],
+            )
+    except ClientError as err:
+        logger.error(
+            f"Failed to list endpoints of runtime {agent_runtime_id}",
+            extra={"rawErrorMsg": str(err)},
+        )
+
+    logger.info("Retrieved endpoint names", extra={"endpointNames": endpoints})
+
+    return endpoints
+
+
 class OperationInProgress(Exception):
+    """Custom exception used to raise in retry function if operation hasn't reached a final state"""
+
     ...
 
 
-@retry(OperationInProgress, delay=1)
+@retry(OperationInProgress, delay=1, tries=60)
 def _check_on_agent_creation(runtime_id: str, version: str) -> str:
+    """Check on the runtime creation"""
     response = BAC_CLIENT.get_agent_runtime(
         agentRuntimeId=runtime_id, agentRuntimeVersion=version
     )
     status = response.get("status")
     if status in ("CREATING", "UPDATING", "DELETING"):
-        logger.info("Waiting...")
+        logger.info(f"Waiting for agent runtime {runtime_id} to be ready...")
         raise OperationInProgress
     return status
 
 
-@retry(OperationInProgress, delay=0.5)
+@retry(OperationInProgress, delay=0.5, tries=60)
 def _check_on_endpoint_creation(runtime_id: str, qualifier: str) -> str:
+    """Check on runtime endpoint creation"""
     response = BAC_CLIENT.get_agent_runtime_endpoint(
         agentRuntimeId=runtime_id, endpointName=qualifier
     )
     status = response.get("status")
     if status in ("CREATING", "UPDATING", "DELETING"):
-        logger.info("Waiting...")
+        logger.info(f"Waiting for endpoint {qualifier} to be ready...")
         raise OperationInProgress
     return status
+
+
+@retry(OperationInProgress, delay=0.5, tries=60)
+def _check_on_endpoint_deletion(runtime_id) -> None:
+    """Check on custom endpoint deletion to be completed"""
+    endpoints = _list_agent_runtime_endpoints(runtime_id)
+    if len(endpoints) > 1 or endpoints[0] != "DEFAULT":
+        logger.info("Waiting for all endpoints to be removed...")
+        raise OperationInProgress
+    logger.info(f"Runtime {runtime_id} has only the DEFAULT endpoint")
 
 
 # Handler

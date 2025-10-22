@@ -25,6 +25,8 @@ import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 import {
     createAgentCoreRuntime as createAgentCoreRuntimeMut,
+    deleteAgentRuntimeEndpoints as deleteAgentRuntimeEndpointsMut,
+    deleteAgentRuntime as deleteAgentRuntimeMut,
     tagAgentCoreRuntime as tagAgentCoreRuntimeMut,
 } from "../../graphql/mutations";
 import {
@@ -35,6 +37,7 @@ import {
 } from "../../graphql/queries";
 import AgentCoreRuntimeCreatorWizard from "../wizard/agent-core-runtime-wizard";
 import { AgentCoreRuntimeConfiguration } from "../wizard/types";
+import DeleteAgentModal from "./agent-core/delete-agent-modal";
 import TagVersionModal from "./agent-core/tag-version-modal";
 import ViewVersionModal from "./agent-core/view-version-modal";
 
@@ -61,6 +64,8 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
     const [viewVersions, setViewVersions] = useState<{ version: string; qualifiers: string[] }[]>(
         [],
     );
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     // functions
     const apiClient = generateClient();
@@ -82,6 +87,19 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
     useEffect(() => {
         fetchAgents();
     }, [props.toolsOpen]);
+
+    // Update selectedItems when agents data changes
+    useEffect(() => {
+        if (selectedItems.length > 0) {
+            const updatedSelectedItems = selectedItems
+                .map((selectedItem) =>
+                    agents.find((agent) => agent.agentRuntimeId === selectedItem.agentRuntimeId),
+                )
+                .filter((item): item is RuntimeSummary => item !== undefined);
+
+            setSelectedItems(updatedSelectedItems);
+        }
+    }, [agents]);
 
     const handleCreateAgent = async (config: AgentCoreRuntimeConfiguration) => {
         setIsCreating(true);
@@ -226,6 +244,42 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
         }
         throw new Error("No agent selected");
     };
+    const handleDelete = async (deleteMode: "all" | "specific", selectedQualifiers?: string[]) => {
+        setIsDeleting(true);
+        try {
+            if (selectedItems.length === 1) {
+                const agent = selectedItems[0];
+
+                if (deleteMode === "all") {
+                    // Delete entire agent
+                    await apiClient.graphql({
+                        query: deleteAgentRuntimeMut,
+                        variables: {
+                            agentName: agent.agentName,
+                            agentRuntimeId: agent.agentRuntimeId,
+                        },
+                    });
+                } else if (deleteMode === "specific" && selectedQualifiers) {
+                    // Delete specific endpoints
+                    await apiClient.graphql({
+                        query: deleteAgentRuntimeEndpointsMut,
+                        variables: {
+                            agentName: agent.agentName,
+                            agentRuntimeId: agent.agentRuntimeId,
+                            endpointNames: selectedQualifiers,
+                        },
+                    });
+                }
+            }
+
+            setShowDeleteModal(false);
+            await fetchAgents(); // Refresh the list
+        } catch (error) {
+            console.error("Failed to delete:", error);
+        } finally {
+            setIsDeleting(false);
+        }
+    };
 
     // Table properties
     const EmptyState = ({
@@ -360,6 +414,14 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                     >
                                         View
                                     </Button>
+                                    <Button
+                                        iconName="remove"
+                                        variant="inline-link"
+                                        disabled={selectedItems.length !== 1}
+                                        onClick={() => setShowDeleteModal(true)}
+                                    >
+                                        Delete
+                                    </Button>
                                 </SpaceBetween>
                             }
                         />
@@ -451,6 +513,15 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     agentName={selectedItems[0].agentName}
                     versions={viewVersions}
                     onVersionSelect={handleVersionSelect}
+                />
+            )}
+            {showDeleteModal && selectedItems.length === 1 && (
+                <DeleteAgentModal
+                    visible={showDeleteModal}
+                    onDismiss={() => setShowDeleteModal(false)}
+                    selectedItem={selectedItems[0]}
+                    onDelete={handleDelete}
+                    isDeleting={isDeleting}
                 />
             )}
         </>

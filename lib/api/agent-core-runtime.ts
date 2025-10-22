@@ -128,6 +128,14 @@ export class AgentCoreApis extends Construct {
                 type: "Query",
                 field: "listAgentVersions",
             },
+            {
+                type: "Mutation",
+                field: "deleteAgentRuntime",
+            },
+            {
+                type: "Mutation",
+                field: "deleteAgentRuntimeEndpoints",
+            },
         ].forEach((op) => {
             this.operations.push(op.field);
             props.api.createResolver(`${op.field}-resolver`, {

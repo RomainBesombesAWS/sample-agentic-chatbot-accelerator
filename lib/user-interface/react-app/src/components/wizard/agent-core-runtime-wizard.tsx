@@ -654,7 +654,7 @@ export default function AgentCoreRuntimeCreatorWizard({
                         cancelButton: "Cancel",
                         previousButton: "Previous",
                         nextButton: "Next",
-                        submitButton: isCreating ? "Creating..." : "Create Endpoint",
+                        submitButton: isCreating ? "Creating..." : "Create Runtime",
                     }}
                     onNavigate={({ detail }) => setActiveStepIndex(detail.requestedStepIndex)}
                     activeStepIndex={activeStepIndex}

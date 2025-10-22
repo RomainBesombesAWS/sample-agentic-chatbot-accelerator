@@ -145,6 +145,8 @@ type Mutation {
     # AgentCore
     createAgentCoreRuntime(agentName: String!, configValue: String!): AgentCoreRuntimeResult @aws_cognito_user_pools
     tagAgentCoreRuntime(agentName: String!, agentRuntimeId: String!, currentQualifierToVersion: String!, agentVersion: String!, qualifier: String!, description: String): String @aws_cognito_user_pools
+    deleteAgentRuntime(agentName: String!, agentRuntimeId: String!): String! @aws_cognito_user_pools
+    deleteAgentRuntimeEndpoints(agentName: String!, agentRuntimeId: String!, endpointNames: [String!]): String! @aws_cognito_user_pools
 }
 
 type Subscription {

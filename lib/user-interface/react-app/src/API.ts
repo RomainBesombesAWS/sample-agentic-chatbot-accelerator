@@ -381,6 +381,25 @@ export type TagAgentCoreRuntimeMutation = {
   tagAgentCoreRuntime?: string | null,
 };
 
+export type DeleteAgentRuntimeMutationVariables = {
+  agentName: string,
+  agentRuntimeId: string,
+};
+
+export type DeleteAgentRuntimeMutation = {
+  deleteAgentRuntime: string,
+};
+
+export type DeleteAgentRuntimeEndpointsMutationVariables = {
+  agentName: string,
+  agentRuntimeId: string,
+  endpointNames?: Array< string > | null,
+};
+
+export type DeleteAgentRuntimeEndpointsMutation = {
+  deleteAgentRuntimeEndpoints: string,
+};
+
 export type ListSessionsQueryVariables = {
 };
 

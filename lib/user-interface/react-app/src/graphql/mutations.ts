@@ -254,3 +254,25 @@ export const tagAgentCoreRuntime = /* GraphQL */ `mutation TagAgentCoreRuntime(
   APITypes.TagAgentCoreRuntimeMutationVariables,
   APITypes.TagAgentCoreRuntimeMutation
 >;
+export const deleteAgentRuntime = /* GraphQL */ `mutation DeleteAgentRuntime($agentName: String!, $agentRuntimeId: String!) {
+  deleteAgentRuntime(agentName: $agentName, agentRuntimeId: $agentRuntimeId)
+}
+` as GeneratedMutation<
+  APITypes.DeleteAgentRuntimeMutationVariables,
+  APITypes.DeleteAgentRuntimeMutation
+>;
+export const deleteAgentRuntimeEndpoints = /* GraphQL */ `mutation DeleteAgentRuntimeEndpoints(
+  $agentName: String!
+  $agentRuntimeId: String!
+  $endpointNames: [String!]
+) {
+  deleteAgentRuntimeEndpoints(
+    agentName: $agentName
+    agentRuntimeId: $agentRuntimeId
+    endpointNames: $endpointNames
+  )
+}
+` as GeneratedMutation<
+  APITypes.DeleteAgentRuntimeEndpointsMutationVariables,
+  APITypes.DeleteAgentRuntimeEndpointsMutation
+>;
