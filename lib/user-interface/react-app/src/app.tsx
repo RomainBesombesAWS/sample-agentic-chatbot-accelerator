@@ -13,8 +13,6 @@ import "./styles/app.scss";
 import AgentCoreManagerPage from "./pages/admin/agent-core-manager";
 import DocumentManagerPage from "./pages/admin/documents";
 import KnowledgeBaseManagerPage from "./pages/admin/kb-manager";
-import AgentManagerPage from "./pages/admin/strands-agent-manager";
-import ConfigurationPage from "./pages/chatbot/configurations";
 import SessionPage from "./pages/chatbot/sessions";
 
 function App() {
@@ -31,10 +29,8 @@ function App() {
                         <Route index path="/" element={<Playground />} />
                         <Route path="/:sessionId" element={<Playground />} />
                         <Route path="/sessions" element={<SessionPage />} />
-                        <Route path="/configurations" element={<ConfigurationPage />} />
                         <Route path="/documents" element={<DocumentManagerPage />} />
                         <Route path="/knowledgebase" element={<KnowledgeBaseManagerPage />} />
-                        <Route path="/agents" element={<AgentManagerPage />} />
                         <Route path="/agent-core" element={<AgentCoreManagerPage />} />
                         <Route path="*" element={<NotFound />} />
                     </Routes>

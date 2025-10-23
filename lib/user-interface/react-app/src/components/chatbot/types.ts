@@ -19,11 +19,6 @@ export enum ChatBotAction {
     ThinkingProcessToken = "on_thinking_token",
 }
 
-export enum ChatbotMode {
-    KnowledgeBase = "knowledgebase",
-    StrandsAgent = "strandsAgent",
-}
-
 export enum IngestionJobStatus {
     Checking = "checking",
     InProgress = "in_progress",
@@ -38,17 +33,6 @@ export enum Framework {
 }
 
 // -------------------------- Interfaces -----------------------------
-export interface InferenceConfiguration {
-    label: string;
-    value: string;
-    mode: ChatbotMode;
-}
-
-export interface GroupedInferenceConfiguration {
-    label: string;
-    options: InferenceConfiguration[];
-}
-
 export interface LLMToken {
     sequenceNumber: number;
     runId?: string;
@@ -114,7 +98,6 @@ export interface ChatBotRunRequest {
         text: string;
         inferenceConfig?: string;
         inferenceConfigName?: string;
-        mode?: ChatbotMode;
         agentRuntimeId?: string;
         qualifier?: string;
     };

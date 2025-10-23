@@ -21,8 +21,6 @@ export interface AppConfig {
     aws_bedrock_supported_models: Record<string, string>;
 }
 
-export type LoadingStatus = "pending" | "loading" | "finished" | "error";
-
 export interface NavigationPanelState {
     collapsed?: boolean;
     collapsedSections?: Record<number, boolean>;

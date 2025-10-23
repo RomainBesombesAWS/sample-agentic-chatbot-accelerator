@@ -3,30 +3,6 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
-export interface KnowledgeBaseConfigurationData {
-    knowledgeBaseId: string;
-    modelArn: string;
-    generationConfiguration: {
-        inferenceConfig: {
-            textInferenceConfig: {
-                maxTokens: number;
-                temperature: number;
-                topP: number;
-            };
-        };
-        promptTemplate?: {
-            textPromptTemplate: string;
-        };
-    };
-    retrievalConfiguration: {
-        vectorSearchConfiguration: {
-            numberOfResults: number;
-            overrideSearchType?: "HYBRID" | "SEMANTIC";
-        };
-    };
-    name: string;
-}
-
 export interface KnowledgeBaseCreationData {
     name: string;
     description: string;
@@ -58,40 +34,6 @@ export interface KnowledgeBaseCreationData {
             };
         };
     }>;
-}
-
-export interface RunStrandsAgentConfiguration {
-    name: string;
-    value: {
-        agentName: string;
-        agentVersion: number;
-        modelInferenceConfigurations: Record<
-            string,
-            {
-                modelId: string;
-                parameters: {
-                    temperature: number;
-                    maxTokens: number;
-                    topP: number;
-                };
-            }
-        >;
-        conversationManager: "null" | "sliding_window" | "summarizing";
-    };
-}
-
-export interface AgentTool {
-    name: string;
-    invokesSubAgent: boolean;
-}
-
-export interface AwsStrandsAgentConfiguration {
-    agentName: string;
-    instructions: string;
-    tools: AgentTool[];
-    toolParameters: {
-        [toolName: string]: any;
-    };
 }
 
 export interface AgentCoreRuntimeConfiguration {

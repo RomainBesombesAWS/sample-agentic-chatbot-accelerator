@@ -9,15 +9,6 @@ export interface BaseConfig {
     visible: boolean;
 }
 
-export enum ExecutionMode {
-    BEDROCK_KB = "BEDROCK_KB",
-    STRANDS_AGENT = "STRANDS_AGENT",
-}
-
-export interface InferenceConfig extends BaseConfig {
-    executionMode: ExecutionMode;
-}
-
 export interface KbConfig extends BaseConfig {}
 
 export interface DataSourceConfig extends BaseConfig {
@@ -28,6 +19,6 @@ export interface MetadataConfig extends BaseConfig {
     kbId: string;
 }
 
-export type ConfigType = "Inference Profile" | "Knowledge Base" | "Data Source" | "Metadata";
+export type ConfigType = "Knowledge Base" | "Data Source" | "Metadata";
 
 export type OperationStatus = "success" | "in-progress" | "failed";

@@ -1,11 +1,9 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-
-This is AWS Content subject to the terms of the Customer Agreement
-----------------------------------------------------------------------
-File:
-    ...
-*/
-import useOnFollow from "../common/hooks/use-on-follow";
+// -----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+//
+// -----------------------------------------------------------------------
 import {
     Alert,
     BreadcrumbGroup,
@@ -14,9 +12,10 @@ import {
     Header,
     SpaceBetween,
 } from "@cloudscape-design/components";
-import BaseAppLayout from "../components/base-app-layout";
-import { CHATBOT_NAME } from "../common/constants";
 import { useTranslation } from "react-i18next";
+import { CHATBOT_NAME } from "../common/constants";
+import useOnFollow from "../common/hooks/use-on-follow";
+import BaseAppLayout from "../components/base-app-layout";
 
 export default function NotFound() {
     const onFollow = useOnFollow();
