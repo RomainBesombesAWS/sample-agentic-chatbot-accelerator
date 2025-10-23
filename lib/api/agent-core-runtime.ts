@@ -62,7 +62,7 @@ export class AgentCoreApis extends Construct {
                     GRAPHQL_ENDPOINT: props.api.graphqlUrl,
                 },
                 runtime: props.shared.pythonRuntime,
-                timeout: cdk.Duration.minutes(1),
+                timeout: cdk.Duration.minutes(3),
                 tracing: lambda.Tracing.ACTIVE,
             },
         );

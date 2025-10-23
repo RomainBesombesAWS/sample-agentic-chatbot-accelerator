@@ -43,7 +43,7 @@ i18n.use(initReactI18next).init({
                 "COMMON.INFO.HOME_BUTTON.": "Home",
                 "COMMON.INFO.LOADING_MSG": "Loading",
                 "COMMON.INFO.CANCEL_BUTTON": "Cancel",
-                "COMMON.INFO.APP_DESCRIPTION": "Logos...",
+                "COMMON.INFO.APP_DESCRIPTION": "Agentic Chatbot Accelerator...",
                 "COMMON.ERRORS.LOAD_ERROR_MSG": "Error loading configuration from",
                 "COMMON.ERRORS.NOT_FOUND_MSG": "The page you are looking for does not exist.",
             },

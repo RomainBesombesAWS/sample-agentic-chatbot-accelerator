@@ -1,1 +1,1 @@
-export const CHATBOT_NAME = "Logos";
+export const CHATBOT_NAME = "Agentic Chatbot Accelerator";

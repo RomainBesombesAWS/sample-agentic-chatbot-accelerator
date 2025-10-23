@@ -12,10 +12,10 @@ import {
     Header,
     SpaceBetween,
 } from "@cloudscape-design/components";
-import useOnFollow from "../common/hooks/use-on-follow";
-import { CHATBOT_NAME } from "../common/constants";
-import RouterButton from "../components/wrappers/router-button";
 import { useTranslation } from "react-i18next";
+import { CHATBOT_NAME } from "../common/constants";
+import useOnFollow from "../common/hooks/use-on-follow";
+import RouterButton from "../components/wrappers/router-button";
 
 export default function Welcome() {
     const onFollow = useOnFollow();
@@ -40,7 +40,7 @@ export default function Welcome() {
                         <Header
                             variant="h1"
                             data-locator="welcome-header"
-                            description="Logos"
+                            description="Agentic Chatbot Accelerator"
                             actions={
                                 <RouterButton
                                     iconAlign="right"

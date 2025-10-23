@@ -663,7 +663,7 @@ class OperationInProgress(Exception):
     ...
 
 
-@retry(OperationInProgress, delay=1, tries=60)
+@retry(OperationInProgress, delay=1, tries=170)
 def _check_on_agent_creation(runtime_id: str, version: str) -> str:
     """Check on the runtime creation"""
     response = BAC_CLIENT.get_agent_runtime(
@@ -676,7 +676,7 @@ def _check_on_agent_creation(runtime_id: str, version: str) -> str:
     return status
 
 
-@retry(OperationInProgress, delay=0.5, tries=60)
+@retry(OperationInProgress, delay=0.5, tries=350)
 def _check_on_endpoint_creation(runtime_id: str, qualifier: str) -> str:
     """Check on runtime endpoint creation"""
     response = BAC_CLIENT.get_agent_runtime_endpoint(
@@ -689,7 +689,7 @@ def _check_on_endpoint_creation(runtime_id: str, qualifier: str) -> str:
     return status
 
 
-@retry(OperationInProgress, delay=0.5, tries=60)
+@retry(OperationInProgress, delay=0.5, tries=350)
 def _check_on_endpoint_deletion(runtime_id) -> None:
     """Check on custom endpoint deletion to be completed"""
     endpoints = _list_agent_runtime_endpoints(runtime_id)
