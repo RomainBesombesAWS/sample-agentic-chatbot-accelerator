@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import boto3
 from botocore.exceptions import ClientError
@@ -82,7 +82,7 @@ class DocumentStore:
             WriteToDynamoError: If DynamoDB operation fails
         """
         try:
-            self.update_field(document_id, "DocumentStatus", status)
+            self.update_field(document_id, "DocumentStatus", status.value)
         except ClientError as err:
             raise WriteToDynamoError(self._table.table_name) from err
 
@@ -119,7 +119,7 @@ class ChatHistoryHandler:
         _logger: Logger instance for recording operations
     """
 
-    def __init__(self, table_name: str, session_id: str, user_id: str, logger):
+    def __init__(self, table_name: str, session_id: str, user_id: str, logger: Logger):
         self._table = DYNAMO_RESOURCE.Table(table_name)  # type: ignore
         self._session_id = session_id
         self._user_id = user_id
@@ -136,7 +136,7 @@ class ChatHistoryHandler:
             Optional[List[ChatbotMessage]]: List of chat messages in chronological order,
                 or None if no history exists for the session.
         """
-        items = self._get_items()
+        items = self._get_attributes()
         if items and "History" in items:
             return self._items_to_messages(items["History"])
 
@@ -144,7 +144,7 @@ class ChatHistoryHandler:
         return None
 
     def load_bedrock_session(self) -> Optional[str]:
-        items = self._get_items()
+        items = self._get_attributes()
         if items and "BedrockSessionId" in items:
             return items["BedrockSessionId"]
 
@@ -157,7 +157,7 @@ class ChatHistoryHandler:
         Returns:
             Dict: Combined dictionary of all references from AI messages
         """
-        items = self._get_items()
+        items = self._get_attributes()
         if items is None:
             return None
 
@@ -180,8 +180,14 @@ class ChatHistoryHandler:
         configuration_name: Optional[str] = None,
         inference_config_as_str: Optional[str] = None,
         configuration_agent_mode: Optional[EChatbotMode] = None,
+        runtime_id: Optional[str] = None,
+        runtime_version: Optional[str] = None,
+        endpoint_name: Optional[str] = None,
+        rationale: Optional[str] = None,
     ) -> None:
         """Adds a new message to the chat history.
+
+        # TODO simplify this function after code cleanup
 
         Args:
             message (ChatbotMessage): The message to add to history
@@ -192,15 +198,17 @@ class ChatHistoryHandler:
         Returns:
             None
         """
-        message_data = {"content": message.get_message()}
+        message_data: dict[str, Any] = {"content": message.get_message()}
         if references:
-            self._logger.info(references)
+            self._logger.debug(references)
             message_data["references"] = references
         if inferenceConfig:
-            self._logger.info(inferenceConfig)
+            self._logger.debug(inferenceConfig)
             message_data["inferenceConfig"] = self._convert_floats_to_strings(
                 inferenceConfig
             )
+        if rationale:
+            message_data["rationale"] = rationale
 
         to_add = [
             {
@@ -235,12 +243,18 @@ class ChatHistoryHandler:
                 new_item_attributes["ConfigurationValue"] = inference_config_as_str
             if configuration_agent_mode:
                 new_item_attributes["ExecutionMode"] = configuration_agent_mode.value
+            if runtime_id:
+                new_item_attributes["RuntimeId"] = runtime_id
+            if runtime_version:
+                new_item_attributes["RuntimeVersion"] = runtime_version
+            if endpoint_name:
+                new_item_attributes["Endpoint"] = endpoint_name
             self._table.put_item(Item=new_item_attributes)
             self._logger.info(
                 f"New chat history created for session {self._session_id} - user {self._user_id}"
             )
 
-    def _get_items(self) -> Optional[List]:
+    def _get_attributes(self) -> Optional[dict]:
         response = None
         try:
             response = self._table.get_item(

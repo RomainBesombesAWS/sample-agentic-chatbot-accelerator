@@ -29,8 +29,8 @@ def get_sessions(user_id: str):
             "title": _initialize_title(session),
             "startTime": f'{session.get("StartTime")}',
             "configuration": {
-                "id": session.get("ConfigurationName", "???"),
-                "value": session.get("ConfigurationValue"),
+                "id": session.get("ConfigurationName", "Placeholder"),
+                "value": session.get("ConfigurationValue", "Placeholder"),
             },
         }
         for session in sessions
@@ -69,9 +69,9 @@ def get_session(user_id: str, id: str):
         "startTime": f'{session.get("StartTime")}',
         "history": history,
         "configuration": {
-            "id": session.get("ConfigurationName", "???"),
-            "value": session.get("ConfigurationValue"),
-            "executionMode": session.get("ExecutionMode", "???"),
+            "id": session.get("ConfigurationName", "Placeholder"),
+            "value": session.get("ConfigurationValue", "Placeholder"),
+            "executionMode": session.get("ExecutionMode", "Placeholder"),
         },
     }
 

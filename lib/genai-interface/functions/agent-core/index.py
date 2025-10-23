@@ -46,6 +46,7 @@ ACCOUNT_ID = os.environ["ACCOUNT_ID"]
 
 # --------------------------- AWS CLIENTS ---------------------------- #
 AC_CLIENT = boto3.client("bedrock-agentcore")
+ACR_CLIENT = boto3.client("bedrock-agentcore-control")
 # -------------------------------------------------------------------- #
 
 
@@ -107,11 +108,18 @@ def handle_run(record: InputModel) -> None:
             }
         },
     )
+
+    runtime_version = ACR_CLIENT.get_agent_runtime_endpoint(
+        agentRuntimeId=record.data.agentRuntimeId,
+        endpointName=record.data.qualifier,
+    ).get("liveVersion", "??")
+
     logger.info(
         "Agent Configuration",
         extra={
             "agentConfig": {
                 "runtimeId": record.data.agentRuntimeId,
+                "runtimeVersion": runtime_version,
                 "qualifier": record.data.qualifier,
             }
         },
@@ -150,6 +158,9 @@ def handle_run(record: InputModel) -> None:
         ai_response=response_data.get("content", ""),
         rationale=response_data.get("rationale", ""),
         references=response_data.get("references"),
+        runtime_id=record.data.agentRuntimeId,
+        runtime_version=runtime_version,
+        endpoint_name=record.data.qualifier,
     )
 
     send_to_client(
@@ -170,6 +181,9 @@ def save_conversation_exchange(
     record: InputModel,
     rationale: str,
     references: Optional[str],
+    runtime_id: str,
+    runtime_version: str,
+    endpoint_name: str,
 ) -> None:
     if record.data.messageId is None:
         raise AssertionError(
@@ -193,6 +207,9 @@ def save_conversation_exchange(
     history_handler.add_message_to_chat(
         message=user_prompt,  # type: ignore
         render=True,
+        runtime_id=runtime_id,
+        runtime_version=runtime_version,
+        endpoint_name=endpoint_name,
     )
 
     parsed_refs = json.loads(references) if references else None
@@ -200,8 +217,8 @@ def save_conversation_exchange(
         message=assistant_response,  # type: ignore
         render=True,
         references=parsed_refs,
+        rationale=rationale,
         # TODO refactor to metadata here
-        # TODO add rationale here
     )
 
 

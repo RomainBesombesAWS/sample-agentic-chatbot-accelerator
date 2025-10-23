@@ -235,6 +235,7 @@ export class GenAIInterface extends Construct {
                 actions: [
                     "bedrock-agentcore:InvokeAgentRuntime",
                     "bedrock-agentcore:InvokeAgentRuntimeForUser",
+                    "bedrock-agentcore:GetAgentRuntimeEndpoint",
                 ],
                 resources: [
                     `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,
