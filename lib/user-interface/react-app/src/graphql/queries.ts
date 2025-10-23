@@ -286,3 +286,10 @@ export const listAgentVersions = /* GraphQL */ `query ListAgentVersions($agentRu
   APITypes.ListAgentVersionsQueryVariables,
   APITypes.ListAgentVersionsQuery
 >;
+export const listAgentEndpoints = /* GraphQL */ `query ListAgentEndpoints($agentRuntimeId: String!) {
+  listAgentEndpoints(agentRuntimeId: $agentRuntimeId)
+}
+` as GeneratedQuery<
+  APITypes.ListAgentEndpointsQueryVariables,
+  APITypes.ListAgentEndpointsQuery
+>;

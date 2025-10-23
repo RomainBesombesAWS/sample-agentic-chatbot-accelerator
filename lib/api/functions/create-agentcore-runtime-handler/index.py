@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Callable, Optional
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
@@ -363,37 +363,38 @@ def tag_agent_core_runtime(
 
 @app.resolver(type_name="Query", field_name="listAgentVersions")
 def list_agent_versions(agentRuntimeId: str) -> list[str]:
-    versions = []
-    try:
-        response = BAC_CLIENT.list_agent_runtime_versions(
-            agentRuntimeId=agentRuntimeId, maxResults=100
-        )
-        versions.extend(
-            [
-                elem.get("agentRuntimeVersion", "")
-                for elem in response.get("agentRuntimes", [])
-                if elem.get("status", "") == "READY"
-            ]
-        )
+    """Lists all available versions for a specific agent runtime.
 
-        while response.get("nextToken"):
-            response = BAC_CLIENT.list_agent_runtime_versions(
-                agentRuntimeId=agentRuntimeId, maxResults=100
-            )
-            versions.extend(
-                [
-                    elem.get("agentRuntimeVersion", "")
-                    for elem in response.get("agentRuntimes", [])
-                    if elem.get("status", "") == "READY"
-                ]
-            )
+    Args:
+        agentRuntimeId (str): The unique identifier of the agent runtime
 
-    except ClientError as err:
-        logger.error(
-            "Failed to retrieve agent versions", extra={"rawErrorMessage": str(err)}
-        )
-        return []
-    return versions
+    Returns:
+        list[str]: List of agent runtime version strings
+    """
+    return _explore_agent_property(
+        agentRuntimeId,
+        "agentRuntimeVersion",
+        BAC_CLIENT.list_agent_runtime_versions,
+        root_key="agentRuntimes",
+    )
+
+
+@app.resolver(type_name="Query", field_name="listAgentEndpoints")
+def list_agent_endpoints(agentRuntimeId: str) -> list[str]:
+    """Lists all endpoint names for a specific agent runtime.
+
+    Args:
+        agentRuntimeId (str): The unique identifier of the agent runtime
+
+    Returns:
+        list[str]: List of endpoint names
+    """
+    return _explore_agent_property(
+        agentRuntimeId,
+        "name",
+        BAC_CLIENT.list_agent_runtime_endpoints,
+        root_key="runtimeEndpoints",
+    )
 
 
 @app.resolver(type_name="Mutation", field_name="deleteAgentRuntime")
@@ -622,6 +623,38 @@ def _list_agent_runtime_endpoints(agent_runtime_id: str) -> list[str]:
     logger.info("Retrieved endpoint names", extra={"endpointNames": endpoints})
 
     return endpoints
+
+
+def _explore_agent_property(
+    runtime_id: str, prop_name: str, func: Callable, root_key: str
+) -> list[str]:
+    props = []
+    try:
+        response = func(agentRuntimeId=runtime_id, maxResults=100)
+        props.extend(
+            [
+                elem.get(prop_name, "")
+                for elem in response.get(root_key, [])
+                if elem.get("status", "") == "READY"
+            ]
+        )
+
+        while response.get("nextToken"):
+            response = func(agentRuntimeId=runtime_id, maxResults=100)
+            props.extend(
+                [
+                    elem.get(prop_name, "")
+                    for elem in response.get("agentRuntimes", [])
+                    if elem.get("status", "") == "READY"
+                ]
+            )
+
+    except ClientError as err:
+        logger.error(
+            "Failed to retrieve agent properties", extra={"rawErrorMessage": str(err)}
+        )
+        return []
+    return props
 
 
 class OperationInProgress(Exception):

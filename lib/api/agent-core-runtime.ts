@@ -137,6 +137,10 @@ export class AgentCoreApis extends Construct {
                 field: "listAgentVersions",
             },
             {
+                type: "Query",
+                field: "listAgentEndpoints",
+            },
+            {
                 type: "Mutation",
                 field: "deleteAgentRuntime",
             },

@@ -17,6 +17,7 @@ import {
     Table,
     TextFilter,
 } from "@cloudscape-design/components";
+import CopyToClipboard from "@cloudscape-design/components/copy-to-clipboard";
 import { useCallback, useContext, useEffect, useState } from "react";
 
 import { generateClient } from "aws-amplify/api";
@@ -437,14 +438,28 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                         {
                             id: "agentName",
                             header: "Agent Name",
-                            cell: (item) => item.agentName,
+                            cell: (item) => (
+                                <CopyToClipboard
+                                    textToCopy={item.agentName}
+                                    variant="inline"
+                                    copySuccessText="Agent name copied"
+                                    copyErrorText="Failed to copy agent name"
+                                />
+                            ),
                             isRowHeader: true,
                             sortingField: "agentName",
                         },
                         {
                             id: "agentRuntimeId",
                             header: "Runtime ID",
-                            cell: (item) => item.agentRuntimeId,
+                            cell: (item) => (
+                                <CopyToClipboard
+                                    textToCopy={item.agentRuntimeId}
+                                    variant="inline"
+                                    copySuccessText="Runtime ID copied"
+                                    copyErrorText="Failed to copy runtime ID"
+                                />
+                            ),
                             sortingField: "agentRuntimeId",
                         },
                         {

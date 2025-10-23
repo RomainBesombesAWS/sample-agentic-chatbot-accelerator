@@ -685,6 +685,14 @@ export type ListAgentVersionsQuery = {
   listAgentVersions?: Array< string | null > | null,
 };
 
+export type ListAgentEndpointsQueryVariables = {
+  agentRuntimeId: string,
+};
+
+export type ListAgentEndpointsQuery = {
+  listAgentEndpoints?: Array< string | null > | null,
+};
+
 export type ReceiveMessagesSubscriptionVariables = {
   sessionId?: string | null,
 };
