@@ -1,23 +1,21 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-
-This is AWS Content subject to the terms of the Customer Agreement
-----------------------------------------------------------------------
-
-*/
-import { Alert, Button, FormField, Select, SpaceBetween } from "@cloudscape-design/components";
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
+import { Button, FormField, Select, SpaceBetween } from "@cloudscape-design/components";
 import PromptInput from "@cloudscape-design/components/prompt-input";
 import { generateClient } from "aws-amplify/api";
 import { Dispatch, SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReadyState } from "react-use-websocket";
 
-import { useTranslation } from "react-i18next";
 import { Utils } from "../../common/utils";
 import { sendQuery } from "../../graphql/mutations";
 import {
-    checkOnSyncInProgress as checkOnSyncInProgressQuery,
-    getFavoriteConfiguration as getFavoriteConfigurationQuery,
-    listConfigurations,
+    listAgentEndpoints as listAgentEndpointsQuery,
+    listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
+
 import { receiveMessages } from "../../graphql/subscriptions";
 
 import {
@@ -26,46 +24,26 @@ import {
     ChatBotHistoryItem,
     ChatBotMessageResponse,
     ChatBotMessageType,
-    ChatbotMode,
     ChatBotRunRequest,
     ChatInputState,
     Framework,
-    GroupedInferenceConfiguration,
-    InferenceConfiguration,
-    IngestionJobStatus,
     LLMToken,
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
-import { ExecutionMode } from "../admin/configure/types";
-import PredefinedQuestions from "./predefined-questions";
 import SpeechToText from "./speech-to-text";
 
-/**
- * Interface representing the props for the ChatInputPanel component
- *
- * @interface ChatInputPanelProps
- * @property {boolean} running - Flag indicating if the chat is currently processing a request
- * @property {Dispatch<SetStateAction<boolean>>} setRunning - Function to update the running state
- * @property {Object} session - Object containing session information
- * @property {string} session.id - Unique identifier for the chat session
- * @property {boolean} session.loading - Flag indicating if the session is loading
- * @property {ChatBotHistoryItem[]} messageHistory - Array containing the chat conversation history
- * @property {Function} setMessageHistory - Function to update the message history
- * @property {InferenceConfiguration | null} configuration - Configuration settings for inference
- * @property {Dispatch<SetStateAction<InferenceConfiguration | null>>} setConfiguration - Function to update the configuration
- * @property {Function} [setInitErrorMessage] - Optional function to set initialization error messages
- * @property {void} [handleNewChat] - Handles new Chat
- */
 export interface ChatInputPanelProps {
     running: boolean;
     setRunning: Dispatch<SetStateAction<boolean>>;
-    session: { id: string; loading: boolean };
+    session: {
+        id: string;
+        loading: boolean;
+        runtimeId?: string;
+        endpoint?: string;
+    };
     messageHistory: ChatBotHistoryItem[];
     setMessageHistory: (history: ChatBotHistoryItem[]) => void;
-    configuration: InferenceConfiguration | null;
-    setConfiguration: Dispatch<SetStateAction<InferenceConfiguration | null>>;
-    setInitErrorMessage?: (error?: string) => void;
     handleNewChat: () => void;
 }
 
@@ -75,59 +53,95 @@ export abstract class ChatScrollState {
     static skipNextHistoryUpdate = false;
 }
 
-/**
- * ChatInputPanel Component
- *
- * This component represents the input panel for a chat interface in a React application.
- * It manages the state of the chat input, handles message sending, and subscribes to
- * real-time updates from an AppSync GraphQL API.
- *
- * Props:
- * @param {ChatInputPanelProps} props - The properties passed to the component
- *
- * State:
- * - value: The current input value
- * - selectedModel: The currently selected AI model
- * - selectedModelMetadata: Metadata for the selected model
- * - modelStatus: Status of model loading ('loading', 'finished', 'error')
- * - configDialogVisible: Visibility state of the configuration dialog
- * - readyState: The current state of the WebSocket connection
- *
- * Key Features:
- * 1. Real-time message subscription using AppSync GraphQL API
- * 2. Handling of different types of incoming messages (heartbeat, final response, error)
- * 3. Model initialization and data fetching
- * 4. Scroll management for the chat interface
- * 5. Message sending functionality
- */
 export default function ChatInputPanel(props: ChatInputPanelProps) {
-    const { t } = useTranslation("LOGOS");
-
     const [state, setState] = useState<ChatInputState>({
         value: "",
     });
     const [readyState, setReadyState] = useState<ReadyState>(ReadyState.UNINSTANTIATED);
-    const [options, setOptions] = useState<GroupedInferenceConfiguration[]>([]);
-    const [ingestionStatus, setIngestionStatus] = useState<IngestionJobStatus>(
-        IngestionJobStatus.Checking,
-    );
-    const [configLoading, setConfigLoading] = useState(true);
+    const [agentRuntimeId, setAgentRuntimeId] = useState<string>("");
+    const [qualifier, setQualifier] = useState<string>("DEFAULT");
+    const [availableAgents, setAvailableAgents] = useState<{ label: string; value: string }[]>([]);
+    const [agentsLoading, setAgentsLoading] = useState(true);
+    const [availableEndpoints, setAvailableEndpoints] = useState<
+        Array<{ label: string; value: string }>
+    >([]);
+    const [endpointsLoading, setEndpointsLoading] = useState(false);
 
     const messageHistoryRef = useRef<ChatBotHistoryItem[]>([]);
-
     const client = generateClient();
 
     useEffect(() => {
         messageHistoryRef.current = props.messageHistory;
-        props.setConfiguration(props.configuration);
     }, [props.messageHistory]);
 
-    /*  sets up a subscription to receive messages from an AppSync GraphQL API
-        When a message comes in, the code decides what to do with it
-            whether to just acknowledge it (like a heartbeat),
-            add it to a conversation history,
-            or mark the conversation as finished.
-    */
+    useEffect(() => {
+        console.log(props.session);
+        if (props.session.runtimeId && !agentRuntimeId && props.messageHistory.length > 0) {
+            setAgentRuntimeId(props.session.runtimeId);
+        }
+        if (props.session.endpoint && props.messageHistory.length > 0) {
+            setQualifier(props.session.endpoint);
+        }
+    }, [
+        props.session.runtimeId,
+        props.session.endpoint,
+        props.messageHistory.length,
+        agentRuntimeId,
+    ]);
+
+    // Load available runtime agents
+    useEffect(() => {
+        const loadRuntimeAgents = async () => {
+            try {
+                setAgentsLoading(true);
+                const response = await client.graphql({
+                    query: listRuntimeAgentsQuery,
+                });
+
+                const agents =
+                    response.data.listRuntimeAgents?.map((agent) => ({
+                        label: `${agent.agentName} (${agent.agentRuntimeId})`,
+                        value: agent.agentRuntimeId,
+                    })) || [];
+
+                setAvailableAgents(agents);
+            } catch (error) {
+                console.error("Error fetching runtime agents:", error);
+            } finally {
+                setAgentsLoading(false);
+            }
+        };
+
+        loadRuntimeAgents();
+    }, []);
+
+    useEffect(() => {
+        if (!agentRuntimeId) {
+            setAvailableEndpoints([{ label: "DEFAULT", value: "DEFAULT" }]);
+            return;
+        }
+
+        setEndpointsLoading(true);
+        client
+            .graphql({
+                query: listAgentEndpointsQuery,
+                variables: { agentRuntimeId },
+            })
+            .then((result) => {
+                const endpoints = result.data?.listAgentEndpoints || [];
+                setAvailableEndpoints(
+                    endpoints
+                        .filter((endpoint): endpoint is string => endpoint !== null)
+                        .map((endpoint) => ({ label: endpoint, value: endpoint })),
+                );
+            })
+            .catch((err) => {
+                console.error("Failed to load endpoints:", err);
+                setAvailableEndpoints([{ label: "DEFAULT", value: "DEFAULT" }]);
+            })
+            .finally(() => setEndpointsLoading(false));
+    }, [agentRuntimeId]);
+
     useEffect(() => {
         async function subscribe() {
             console.log("Subscribing to AppSync");
@@ -160,6 +174,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                 messageTokens,
                             );
 
+                            props.setMessageHistory([...messageHistoryRef.current]);
+
                             if (
                                 response.action === ChatBotAction.FinalResponse ||
                                 response.action === ChatBotAction.Error
@@ -167,7 +183,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                 console.log("Final message received");
                                 props.setRunning(false);
                             }
-                            props.setMessageHistory([...messageHistoryRef.current]);
                         }
                     },
                     error: (error) => console.warn(error),
@@ -193,16 +208,12 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         };
     }, [props.session.id]);
 
-    // Send heartbeat only when configuration is selected or changes
     useEffect(() => {
-        if (!props.configuration || readyState !== ReadyState.OPEN) return;
+        if (!agentRuntimeId || readyState !== ReadyState.OPEN) return;
 
         const request: ChatBotHeartbeatRequest = {
             action: ChatBotAction.Heartbeat,
-            framework:
-                props.configuration.mode === ChatbotMode.StrandsAgent
-                    ? Framework.STRANDS
-                    : Framework.BEDROCK_MANAGED,
+            framework: Framework.AGENT_CORE,
             data: {
                 sessionId: props.session.id,
             },
@@ -217,9 +228,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             })
             .then((x) => console.log("Heartbeat sent", x))
             .catch((err) => console.log(Utils.getErrorMessage(err)));
-    }, [props.configuration, readyState]);
+    }, [agentRuntimeId, readyState]);
 
-    /* handles window scroll events */
     useEffect(() => {
         const onWindowScroll = () => {
             if (ChatScrollState.skipNextScrollEvent) {
@@ -246,44 +256,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         };
     }, []);
 
-    useEffect(() => {
-        if (
-            props.configuration ||
-            props.messageHistory.length > 0 ||
-            configLoading ||
-            options.length === 0
-        )
-            return;
-
-        const initializeFavoriteConfig = async () => {
-            try {
-                const result = await client.graphql({
-                    query: getFavoriteConfigurationQuery,
-                });
-
-                if (result.data?.getFavoriteConfiguration) {
-                    const favoriteConfigId = result.data.getFavoriteConfiguration;
-
-                    // Find the favorite configuration in the loaded options
-                    for (const group of options) {
-                        const favoriteConfig = group.options.find(
-                            (config) => config.label === favoriteConfigId,
-                        );
-                        if (favoriteConfig) {
-                            props.setConfiguration(favoriteConfig);
-                            break;
-                        }
-                    }
-                }
-            } catch (error) {
-                console.log("Error fetching favorite configuration:", error);
-            }
-        };
-
-        initializeFavoriteConfig();
-    }, [props.configuration, props.messageHistory.length, configLoading, options]);
-
-    /* manages scrolling behavior in a chat interface */
     useLayoutEffect(() => {
         if (ChatScrollState.skipNextHistoryUpdate) {
             ChatScrollState.skipNextHistoryUpdate = false;
@@ -299,38 +271,29 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         }
     }, [props.messageHistory]);
 
-    /* Generate messageId */
     const generateMessageId = (messageNumber: number): string => {
-        // Generate a UUID using the crypto API
         const uuid = crypto.randomUUID();
-
-        // Combine message number with UUID
         return `msg-${messageNumber}-${uuid}`;
     };
 
-    /* Responsible for sending a message in the chat application */
     const handleSendMessage = async (value: string): Promise<void> => {
         if (props.running) return;
         if (readyState !== ReadyState.OPEN) return;
+        if (!agentRuntimeId) return;
+
         ChatScrollState.userHasScrolled = false;
 
         const message_id = generateMessageId(messageHistoryRef.current.length);
 
-        console.info("Mode = ", props.configuration?.mode);
-
         const request: ChatBotRunRequest = {
             action: ChatBotAction.Run,
-            framework:
-                props.configuration?.mode === ChatbotMode.StrandsAgent
-                    ? Framework.STRANDS
-                    : Framework.BEDROCK_MANAGED,
+            framework: Framework.AGENT_CORE,
             data: {
-                text: value,
                 sessionId: props.session.id,
                 messageId: message_id,
-                inferenceConfig: props.configuration?.value,
-                inferenceConfigName: props.configuration?.label,
-                mode: props.configuration?.mode,
+                text: value,
+                agentRuntimeId: agentRuntimeId,
+                qualifier: qualifier,
             },
         };
 
@@ -372,122 +335,12 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         }
     };
 
-    const fetchConfigurations = async () => {
-        try {
-            const response = await client.graphql({
-                query: listConfigurations,
-            });
-            return response.data.listConfigurations;
-        } catch (error) {
-            console.error("Error fetching configurations:", error);
-            return [];
-        }
-    };
-
-    useEffect(() => {
-        const loadOptions = async () => {
-            setConfigLoading(true);
-            const configurations = await fetchConfigurations();
-            console.log(configurations);
-
-            const kbConfigs = configurations.filter(
-                (config) => config.executionMode === ExecutionMode.BEDROCK_KB,
-            );
-            const strandsAgentConfig = configurations.filter(
-                (config) => config.executionMode === ExecutionMode.STRANDS_AGENT,
-            );
-
-            setOptions([
-                {
-                    label: "Bedrock Knowledge Base Configurations",
-                    options: kbConfigs.map((config) => ({
-                        label: config.id,
-                        value: config.value,
-                        mode: ChatbotMode.KnowledgeBase,
-                    })),
-                },
-                {
-                    label: "Strands Agent Configurations",
-                    options: strandsAgentConfig.map((config) => ({
-                        label: config.id,
-                        value: config.value,
-                        mode: ChatbotMode.StrandsAgent,
-                    })),
-                },
-            ]);
-            setConfigLoading(false);
-        };
-        loadOptions();
-    }, []);
-
     const stt = (transcript: string): void => {
         setState((state) => ({
             ...state,
             value: `${state.value} ${transcript}`.trim(),
         }));
     };
-
-    // Verify that for selected configuration the KB is the middle of a sync
-    const pollForSyncStatus = async (
-        selectedConfiguration: InferenceConfiguration,
-    ): Promise<void> => {
-        const POLLING_INTERVAL = 3000;
-        const TIMEOUT = 10 * 60 * 1000;
-        const startTime = Date.now();
-
-        setIngestionStatus(IngestionJobStatus.Checking);
-
-        while (true) {
-            try {
-                const configValues = JSON.parse(selectedConfiguration.value);
-                let knowledgeBaseIds: string[] = [];
-                if (selectedConfiguration.mode === ChatbotMode.KnowledgeBase) {
-                    knowledgeBaseIds.push(configValues.knowledgeBaseId);
-                } else if (selectedConfiguration.mode === ChatbotMode.StrandsAgent) {
-                    // STRANDS agents may not need KB sync checking, set ready immediately
-                    // TODO check if there is agent has KB
-                    setIngestionStatus(IngestionJobStatus.Ready);
-                    return;
-                } else {
-                    throw new Error("Unexpected value: " + selectedConfiguration.mode);
-                }
-
-                const results = await Promise.all(
-                    knowledgeBaseIds.map((kbId) =>
-                        client.graphql({
-                            query: checkOnSyncInProgressQuery,
-                            variables: { kbId: kbId },
-                        }),
-                    ),
-                );
-
-                const noneInProgress = results.every(
-                    (result) => !result.data.checkOnSyncInProgress,
-                );
-                if (noneInProgress === true) {
-                    setIngestionStatus(IngestionJobStatus.Ready);
-                    return;
-                }
-
-                if (Date.now() - startTime >= TIMEOUT) {
-                    throw new Error("Polling timed out");
-                }
-
-                setIngestionStatus(IngestionJobStatus.InProgress);
-                await new Promise((resolve) => setTimeout(resolve, POLLING_INTERVAL));
-            } catch (error) {
-                console.log(error);
-                setIngestionStatus(IngestionJobStatus.Broken);
-                throw new Error("This should not happen");
-                // todo set sync status to failed
-            }
-        }
-    };
-    useEffect(() => {
-        if (!props.configuration) return;
-        setIngestionStatus(IngestionJobStatus.Checking);
-        pollForSyncStatus(props.configuration);
-    }, [props.configuration]);
 
     return (
         <SpaceBetween direction="vertical" size="l">
@@ -509,78 +362,72 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 }}
                 value={state.value}
                 actionButtonIconName="send"
-                placeholder={"Ask a question"}
+                placeholder="Ask a question"
                 ariaLabel={
-                    props.running || props.configuration === null
-                        ? "Prompt input - suppressed"
-                        : "Prompt input"
+                    props.running || !agentRuntimeId ? "Prompt input - suppressed" : "Prompt input"
                 }
                 actionButtonAriaLabel={
-                    props.running || props.configuration === null
+                    props.running || !agentRuntimeId
                         ? "Send message button - suppressed"
                         : "Send message"
                 }
                 disableActionButton={state.value.trim() === ""}
-                disabled={
-                    props.running ||
-                    props.configuration === null ||
-                    ingestionStatus !== IngestionJobStatus.Ready
-                }
+                disabled={props.running || !agentRuntimeId}
             />
 
-            {/* description="Select the inference configuration for this thread" */}
-            {/* <div className={styles.input_controls}> */}
             <SpaceBetween direction="vertical" size="s" alignItems="end">
                 <SpaceBetween direction="horizontal" size="s" alignItems="end">
-                    {!(
-                        props.configuration && ingestionStatus === IngestionJobStatus.InProgress
-                    ) && (
-                        <>
-                            {props.running === false && props.configuration != null && (
-                                <PredefinedQuestions handleSendMessage={handleSendMessage} />
-                            )}
-                            <SpeechToText callback={stt} />
-                            <SpaceBetween direction="vertical" size="s" alignItems="start">
-                                <Button onClick={props.handleNewChat} iconName={"refresh"}>
-                                    {t("CHATBOT.PLAYGROUND.NEW_THREAD_MSG")}
-                                </Button>
-                            </SpaceBetween>
-                            <FormField label={undefined}>
-                                <Select
-                                    data-locator="select-configuration"
-                                    disabled={
-                                        props.running ||
-                                        props.messageHistory.length > 0 ||
-                                        configLoading
-                                    }
-                                    placeholder={
-                                        configLoading
-                                            ? "Loading configurations..."
-                                            : "Select an inference configuration"
-                                    }
-                                    filteringType="auto"
-                                    selectedOption={props.configuration}
-                                    onChange={({ detail }) =>
-                                        props.setConfiguration(
-                                            detail.selectedOption as InferenceConfiguration,
-                                        )
-                                    }
-                                    options={options}
-                                    statusType={configLoading ? "loading" : "finished"}
-                                    loadingText="Loading configurations..."
-                                    data-testid="configuration-select"
-                                />
-                            </FormField>
-                        </>
-                    )}
+                    <SpeechToText callback={stt} />
+                    <SpaceBetween direction="vertical" size="s" alignItems="start">
+                        <Button onClick={props.handleNewChat} iconName="refresh">
+                            {"New Thread"}
+                        </Button>
+                    </SpaceBetween>
+                    <FormField label="Agent Runtime">
+                        <Select
+                            disabled={
+                                props.running || props.messageHistory.length > 0 || agentsLoading
+                            }
+                            placeholder={
+                                agentsLoading ? "Loading agents..." : "Select agent runtime"
+                            }
+                            selectedOption={
+                                agentRuntimeId
+                                    ? availableAgents.find((a) => a.value === agentRuntimeId) ||
+                                      null
+                                    : null
+                            }
+                            onChange={({ detail }) =>
+                                setAgentRuntimeId(detail.selectedOption?.value || "")
+                            }
+                            options={availableAgents}
+                            statusType={agentsLoading ? "loading" : "finished"}
+                            loadingText="Loading agents..."
+                        />
+                    </FormField>
+                    <FormField label="Endpoint">
+                        <Select
+                            disabled={
+                                props.running || props.messageHistory.length > 0 || endpointsLoading
+                            }
+                            placeholder={
+                                endpointsLoading ? "Loading endpoints..." : "Select endpoint"
+                            }
+                            selectedOption={
+                                qualifier
+                                    ? availableEndpoints.find((e) => e.value === qualifier) || null
+                                    : null
+                            }
+                            onChange={({ detail }) =>
+                                setQualifier(detail.selectedOption?.value || "DEFAULT")
+                            }
+                            options={availableEndpoints}
+                            statusType={endpointsLoading ? "loading" : "finished"}
+                            loadingText="Loading endpoints..."
+                        />
+                    </FormField>
                 </SpaceBetween>
             </SpaceBetween>
-            {props.configuration && ingestionStatus === IngestionJobStatus.InProgress && (
-                <Alert statusIconAriaLabel="Info" header="Knowledge Base Update in Progress">
-                    The chatbot will be available once the knowledge base finishes updating. This
-                    process may take a few minutes depending on the size of your content.
-                </Alert>
-            )}
         </SpaceBetween>
     );
 }

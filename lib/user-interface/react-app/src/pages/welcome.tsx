@@ -46,7 +46,7 @@ export default function Welcome() {
                                     iconAlign="right"
                                     iconName="contact"
                                     variant="primary"
-                                    href="/chatbot/playground"
+                                    href="/chatbot/agent-chat"
                                 >
                                     {t("COMMON.INFO.GET_STARTED_MSG")}
                                 </RouterButton>

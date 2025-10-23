@@ -56,8 +56,10 @@ export type Session = {
   id: string,
   title?: string | null,
   startTime: string,
+  runtimeId: string,
+  runtimeVersion: string,
+  endpoint: string,
   history?:  Array<SessionHistoryItem | null > | null,
-  configuration?: Configuration | null,
 };
 
 export type SessionHistoryItem = {
@@ -67,6 +69,7 @@ export type SessionHistoryItem = {
   messageId: string,
   references?: string | null,
   feedback?: string | null,
+  rationale?: string | null,
 };
 
 export type Configuration = {
@@ -409,6 +412,9 @@ export type ListSessionsQuery = {
     id: string,
     title?: string | null,
     startTime: string,
+    runtimeId: string,
+    runtimeVersion: string,
+    endpoint: string,
     history?:  Array< {
       __typename: "SessionHistoryItem",
       type: string,
@@ -416,15 +422,8 @@ export type ListSessionsQuery = {
       messageId: string,
       references?: string | null,
       feedback?: string | null,
+      rationale?: string | null,
     } | null > | null,
-    configuration?:  {
-      __typename: "Configuration",
-      id: string,
-      isCustom?: boolean | null,
-      value: string,
-      executionMode?: string | null,
-      isFavorite?: boolean | null,
-    } | null,
   } >,
 };
 
@@ -438,6 +437,9 @@ export type GetSessionQuery = {
     id: string,
     title?: string | null,
     startTime: string,
+    runtimeId: string,
+    runtimeVersion: string,
+    endpoint: string,
     history?:  Array< {
       __typename: "SessionHistoryItem",
       type: string,
@@ -445,15 +447,8 @@ export type GetSessionQuery = {
       messageId: string,
       references?: string | null,
       feedback?: string | null,
+      rationale?: string | null,
     } | null > | null,
-    configuration?:  {
-      __typename: "Configuration",
-      id: string,
-      isCustom?: boolean | null,
-      value: string,
-      executionMode?: string | null,
-      isFavorite?: boolean | null,
-    } | null,
   } | null,
 };
 

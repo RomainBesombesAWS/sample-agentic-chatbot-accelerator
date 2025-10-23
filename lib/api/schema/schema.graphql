@@ -10,6 +10,7 @@ type SessionHistoryItem @aws_cognito_user_pools {
     messageId: String!
     references: String
     feedback: String
+    rationale: String
 }
 
 type Configuration @aws_cognito_user_pools {
@@ -24,8 +25,10 @@ type Session @aws_cognito_user_pools {
     id: String!
     title: String
     startTime: AWSDateTime!
+    runtimeId: String!
+    runtimeVersion: String!
+    endpoint: String!
     history: [SessionHistoryItem]
-    configuration: Configuration
 }
 
 

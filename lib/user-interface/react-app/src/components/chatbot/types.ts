@@ -32,8 +32,9 @@ export enum IngestionJobStatus {
 }
 
 export enum Framework {
-    BEDROCK_MANAGED = "BEDROCK_MANAGED",
-    STRANDS = "STRANDS",
+    BEDROCK_MANAGED = "BEDROCK_MANAGED", // unused - legacy code
+    STRANDS = "STRANDS", // unused - legacy code
+    AGENT_CORE = "AGENT_CORE",
 }
 
 // -------------------------- Interfaces -----------------------------
@@ -114,5 +115,7 @@ export interface ChatBotRunRequest {
         inferenceConfig?: string;
         inferenceConfigName?: string;
         mode?: ChatbotMode;
+        agentRuntimeId?: string;
+        qualifier?: string;
     };
 }

@@ -18,28 +18,20 @@ export default function NavigationPanel() {
     const [navigationPanelState, setNavigationPanelState] = useNavigationPanelState();
     const [items] = useState<SideNavigationProps.Item[]>(() => {
         const items: SideNavigationProps.Item[] = [
-            { type: "link", text: "Playground", href: "/", info: <Icon name="gen-ai" /> },
-            { type: "link", text: "Sessions", href: "/sessions", info: <Icon name="list-view" /> },
+            { type: "link", text: "Agent Chat", href: "/", info: <Icon name="gen-ai" /> },
+            {
+                type: "link",
+                text: "User Sessions",
+                href: "/sessions",
+                info: <Icon name="list-view" />,
+            },
             { type: "divider" },
-            {
-                type: "link",
-                text: "Configurations",
-                href: "/configurations",
-                info: <Icon name="settings" />,
-            },
-            {
-                type: "link",
-                text: "Strands Agent Manager",
-                href: "/agents",
-                info: <Icon name="user-profile" />,
-            },
             {
                 type: "link",
                 text: "AgentCore Endpoint Manager",
                 href: "/agent-core",
                 info: <Icon name="user-profile" />,
             },
-            { type: "divider" },
             {
                 type: "link",
                 text: "Document Manager",

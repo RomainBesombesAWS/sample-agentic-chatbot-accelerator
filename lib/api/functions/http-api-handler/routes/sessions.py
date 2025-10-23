@@ -28,10 +28,9 @@ def get_sessions(user_id: str):
             "id": session.get("SessionId"),
             "title": _initialize_title(session),
             "startTime": f'{session.get("StartTime")}',
-            "configuration": {
-                "id": session.get("ConfigurationName", "Placeholder"),
-                "value": session.get("ConfigurationValue", "Placeholder"),
-            },
+            "runtimeId": session.get("RuntimeId", ""),
+            "runtimeVersion": session.get("RuntimeVersion", ""),
+            "endpoint": session.get("Endpoint"),
         }
         for session in sessions
     ]
@@ -61,6 +60,8 @@ def get_session(user_id: str, id: str):
         if "feedback" in data:
             logger.info(data.get("feedback"))
             history_item["feedback"] = json.dumps(data.get("feedback"))
+        if "rationale" in data:
+            history_item["rationale"] = data["rationale"]
         history.append(history_item)
 
     return {
@@ -68,11 +69,9 @@ def get_session(user_id: str, id: str):
         "title": _initialize_title(session),
         "startTime": f'{session.get("StartTime")}',
         "history": history,
-        "configuration": {
-            "id": session.get("ConfigurationName", "Placeholder"),
-            "value": session.get("ConfigurationValue", "Placeholder"),
-            "executionMode": session.get("ExecutionMode", "Placeholder"),
-        },
+        "runtimeId": session.get("RuntimeId", ""),
+        "runtimeVersion": session.get("RuntimeVersion", ""),
+        "endpoint": session.get("Endpoint"),
     }
 
 

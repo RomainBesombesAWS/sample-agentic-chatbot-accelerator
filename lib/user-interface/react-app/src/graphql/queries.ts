@@ -13,20 +13,16 @@ export const listSessions = /* GraphQL */ `query ListSessions {
     id
     title
     startTime
+    runtimeId
+    runtimeVersion
+    endpoint
     history {
       type
       content
       messageId
       references
       feedback
-      __typename
-    }
-    configuration {
-      id
-      isCustom
-      value
-      executionMode
-      isFavorite
+      rationale
       __typename
     }
     __typename
@@ -41,20 +37,16 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
     id
     title
     startTime
+    runtimeId
+    runtimeVersion
+    endpoint
     history {
       type
       content
       messageId
       references
       feedback
-      __typename
-    }
-    configuration {
-      id
-      isCustom
-      value
-      executionMode
-      isFavorite
+      rationale
       __typename
     }
     __typename

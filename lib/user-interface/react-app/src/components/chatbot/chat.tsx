@@ -16,32 +16,63 @@ import { getSession } from "../../graphql/queries";
 import styles from "../../styles/chat.module.scss";
 import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
-import {
-    ChatBotHistoryItem,
-    ChatBotMessageType,
-    ChatbotMode,
-    Feedback,
-    InferenceConfiguration,
-} from "./types";
+import { ChatBotHistoryItem, ChatBotMessageType, Feedback } from "./types";
 
 /**
  * Chat Component
  *
- * This component renders a chat interface with message history and input panel.
- * It manages the chat session, message history, and configuration.
+ * A React component that provides a complete chat interface for the Logos chatbot application.
+ * Manages chat sessions, message history, and real-time communication with the backend.
  *
- * @param {Object} props - Component props
- * @param {string} [props.sessionId] - Optional session ID for loading an existing chat session
+ * Features:
+ * - Session management with optional session restoration
+ * - Message history display with feedback support
+ * - Dynamic layout with optional annex panel
+ * - Error handling and loading states
+ * - Internationalization support
+ * - Auto-scroll management for chat history
+ *
+ * @component
+ * @param {Object} props - Component properties
+ * @param {string} [props.sessionId] - Optional session ID to restore an existing chat session.
+ *                                     If provided, loads message history from backend.
+ *                                     If not provided, creates a new session with UUID.
+ *
+ * @returns {JSX.Element} A grid-based chat interface with message history and input panel
+ *
+ * @example
+ * // New chat session
+ * <Chat />
+ *
+ * @example
+ * // Restore existing session
+ * <Chat sessionId="existing-session-uuid" />
+ *
+ * State Management:
+ * - `running`: Boolean indicating if a message is being processed
+ * - `session`: Object containing session ID, loading state, runtime ID, and endpoint
+ * - `messageHistory`: Array of ChatBotHistoryItem objects representing conversation
+ * - `initError`: String for initialization error messages
+ * - `annex`: React element for optional side panel content
+ *
+ * Layout:
+ * - Uses CSS Grid with dynamic columns (1fr or 1fr 2fr based on annex presence)
+ * - Main chat area contains message history and input panel
+ * - Optional annex panel for additional content (documents, references, etc.)
  */
 export default function Chat(props: { sessionId?: string }) {
     const appContext = useContext(AppContext);
     const [running, setRunning] = useState<boolean>(false);
-    const [session, setSession] = useState<{ id: string; loading: boolean }>({
+    const [session, setSession] = useState<{
+        id: string;
+        loading: boolean;
+        runtimeId?: string;
+        endpoint?: string;
+    }>({
         id: props.sessionId ?? uuidv4(),
         loading: typeof props.sessionId !== "undefined",
     });
     const [initError, setInitError] = useState<string | undefined>(undefined);
-    const [configuration, setConfiguration] = useState<InferenceConfiguration | null>(null);
     const [messageHistory, setMessageHistory] = useState<ChatBotHistoryItem[]>([]);
     const { t } = useTranslation("LOGOS");
 
@@ -86,45 +117,38 @@ export default function Chat(props: { sessionId?: string }) {
                                 complete: true,
                             })),
                     );
-                    console.log("Configuration", result.data.getSession.configuration);
 
-                    setConfiguration({
-                        label: result.data.getSession.configuration
-                            ? result.data.getSession.configuration.id
-                            : "",
-                        value: result.data.getSession.configuration
-                            ? result.data.getSession.configuration.value
-                            : "",
-                        mode: result.data.getSession.configuration
-                            ? (result.data.getSession.configuration.executionMode as ChatbotMode) ||
-                              ChatbotMode.KnowledgeBase
-                            : ChatbotMode.KnowledgeBase,
+                    setSession({
+                        id: props.sessionId,
+                        loading: false,
+                        runtimeId: result.data.getSession.runtimeId,
+                        endpoint: result.data.getSession.endpoint,
                     });
+
                     window.scrollTo({
                         top: 0,
                         behavior: "instant",
                     });
+                } else {
+                    setSession({ id: props.sessionId, loading: false });
                 }
             } catch (error) {
                 console.log(error);
+                setSession({ id: props.sessionId, loading: false });
             }
 
-            setSession({ id: props.sessionId, loading: false });
             setRunning(false);
         })();
-    }, [appContext, props.sessionId]); // will activate only if app context or sessionId change
+    }, [appContext, props.sessionId]);
 
     const handleNewChat = () => {
-        // Generate a new UUID for the session
         const newSessionId = uuidv4();
-        // Reset the message history
-        setMessageHistory([]);
-        // Update the session state
-        setSession({ id: newSessionId, loading: false });
-        // Reset any errors
-        setInitError(undefined);
 
-        setConfiguration(null);
+        setMessageHistory([]);
+
+        setSession({ id: newSessionId, loading: false });
+
+        setInitError(undefined);
     };
 
     return (
@@ -175,9 +199,6 @@ export default function Chat(props: { sessionId?: string }) {
                             setRunning={setRunning}
                             messageHistory={messageHistory}
                             setMessageHistory={(history) => setMessageHistory(history)}
-                            setInitErrorMessage={(error) => setInitError(error)}
-                            configuration={configuration}
-                            setConfiguration={setConfiguration}
                             handleNewChat={handleNewChat}
                         />
                     </div>

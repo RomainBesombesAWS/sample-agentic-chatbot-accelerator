@@ -380,9 +380,22 @@ export default function Sessions(props: SessionsProps) {
                             },
                         },
                         {
-                            id: "configurationName",
-                            header: "Configuration",
-                            cell: (e) => e.configuration?.id,
+                            id: "agentName",
+                            header: "AgentName",
+                            width: 200,
+                            cell: (e) => e.runtimeId.split("-")[0],
+                        },
+                        {
+                            id: "runtimeVersion",
+                            header: "RuntimeVersion",
+                            width: 200,
+                            cell: (e) => e.runtimeVersion,
+                        },
+                        {
+                            id: "endpoint",
+                            header: "Endpoint",
+                            width: 200,
+                            cell: (e) => e.endpoint,
                         },
                     ] as TableProps.ColumnDefinition<Session>[]
                 }
