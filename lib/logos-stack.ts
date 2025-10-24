@@ -4,7 +4,7 @@ import * as sns from "aws-cdk-lib/aws-sns";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
-import { LogosAgentCoreContainer } from "./agent-core-temp";
+import { LogosAgentCoreContainer } from "./agent-core";
 import { ChatbotApi } from "./api";
 import { Authentication } from "./authentication";
 import { Cleanup } from "./cleanup";
