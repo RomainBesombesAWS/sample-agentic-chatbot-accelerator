@@ -1,13 +1,7 @@
 init-python-env:
 	uv venv
-install-main:
-	uv sync --no-group dev
-install-all:
+install-python-packages:
 	uv sync
-build-doc:
-	mkdocs build
-serve-doc:
-	mkdocs serve
 precommit-run:
 	pre-commit run --all-files
 deploy-finch:
