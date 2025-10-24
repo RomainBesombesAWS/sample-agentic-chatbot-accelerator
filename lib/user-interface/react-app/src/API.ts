@@ -92,14 +92,6 @@ export type S3Document = {
   inputPrefix: string,
 };
 
-export type StrandsAgent = {
-  __typename: "StrandsAgent",
-  agentName: string,
-  isPrivate: boolean,
-  numberOfVersions: number,
-  latestVersion: number,
-};
-
 export type Tool = {
   __typename: "Tool",
   name: string,
@@ -290,19 +282,6 @@ export type BatchUpdateMetadataMutation = {
   } | null,
 };
 
-export type CreateStrandsAgentConfigMutationVariables = {
-  agentName: string,
-  configValue: string,
-};
-
-export type CreateStrandsAgentConfigMutation = {
-  createStrandsAgentConfig?:  {
-    __typename: "AdminOpsResult",
-    id?: string | null,
-    status: ResponseStatus,
-  } | null,
-};
-
 export type CreateAgentCoreRuntimeMutationVariables = {
   agentName: string,
   configValue: string,
@@ -399,6 +378,13 @@ export type GetSessionQuery = {
   } | null,
 };
 
+export type GetFavoriteConfigurationQueryVariables = {
+};
+
+export type GetFavoriteConfigurationQuery = {
+  getFavoriteConfiguration?: string | null,
+};
+
 export type GetPresignedUrlQueryVariables = {
   s3Uri: string,
   pageNumber?: number | null,
@@ -406,13 +392,6 @@ export type GetPresignedUrlQueryVariables = {
 
 export type GetPresignedUrlQuery = {
   getPresignedUrl?: string | null,
-};
-
-export type GetFavoriteConfigurationQueryVariables = {
-};
-
-export type GetFavoriteConfigurationQuery = {
-  getFavoriteConfiguration?: string | null,
 };
 
 export type ListKnowledgeBasesQueryVariables = {
@@ -505,36 +484,6 @@ export type GetDocumentMetadataQueryVariables = {
 
 export type GetDocumentMetadataQuery = {
   getDocumentMetadata: string,
-};
-
-export type ListStrandsAgentsQueryVariables = {
-};
-
-export type ListStrandsAgentsQuery = {
-  listStrandsAgents:  Array< {
-    __typename: "StrandsAgent",
-    agentName: string,
-    isPrivate: boolean,
-    numberOfVersions: number,
-    latestVersion: number,
-  } >,
-};
-
-export type ListStrandAgentVersionQueryVariables = {
-  agentName: string,
-};
-
-export type ListStrandAgentVersionQuery = {
-  listStrandAgentVersion: Array< number >,
-};
-
-export type GetStrandsAgentConfigQueryVariables = {
-  agentName: string,
-  agentVersion: number,
-};
-
-export type GetStrandsAgentConfigQuery = {
-  getStrandsAgentConfig: string,
 };
 
 export type ListAvailableToolsQueryVariables = {

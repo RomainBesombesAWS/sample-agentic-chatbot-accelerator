@@ -70,13 +70,6 @@ type AdminOpsResult @aws_cognito_user_pools {
     status: ResponseStatus!
 }
 
-type StrandsAgent @aws_cognito_user_pools {
-    agentName: String!
-    isPrivate: Boolean!
-    numberOfVersions: Int!
-    latestVersion: Int!
-}
-
 type Tool @aws_cognito_user_pools {
     name: String!
     description: String!
@@ -105,7 +98,7 @@ type Mutation {
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
     deleteSession(id: String!): DeleteSessionResult @aws_cognito_user_pools
     renameSession(id: String!, title: String!): Boolean @aws_cognito_user_pools
-    # Favorite Runtime
+    # TODO refactor to fetch favorite runtime
     updateFavoriteConfiguration(configName: String!): String @aws_cognito_user_pools
     # Feedback
     publishFeedback(feedback: String!, messageId: String!, messageType:String!, sessionId: String!): Boolean @aws_cognito_user_pools
@@ -119,8 +112,6 @@ type Mutation {
     # Metadata
     updateMetadata(documentId: String!, metadata: String!): AdminOpsResult @aws_cognito_user_pools
     batchUpdateMetadata(metadataFile: String!): AdminOpsResult @aws_cognito_user_pools
-    # Strands
-    createStrandsAgentConfig(agentName: String!, configValue: String!): AdminOpsResult @aws_cognito_user_pools
     # AgentCore
     createAgentCoreRuntime(agentName: String!, configValue: String!): AgentCoreRuntimeResult @aws_cognito_user_pools
     tagAgentCoreRuntime(agentName: String!, agentRuntimeId: String!, currentQualifierToVersion: String!, agentVersion: String!, qualifier: String!, description: String): String @aws_cognito_user_pools
@@ -135,12 +126,13 @@ type Subscription {
 }
 
 type Query {
+    # Sessions
     listSessions: [Session!]! @aws_cognito_user_pools
     getSession(id: String!): Session @aws_cognito_user_pools
-    getPresignedUrl(s3Uri: String!, pageNumber: Int): String @aws_cognito_user_pools
-    # Configurations
+    # TODO use to fetch favorite endpoint
     getFavoriteConfiguration: String @aws_cognito_user_pools
     # Knowledge bases
+    getPresignedUrl(s3Uri: String!, pageNumber: Int): String @aws_cognito_user_pools
     listKnowledgeBases: [KnowledgeBase!]! @aws_cognito_user_pools
     listDataSources(kbId: String!): [S3DataSource!]! @aws_cognito_user_pools
     listDocuments(prefixes: [String!]!): [S3Document!]! @aws_cognito_user_pools
@@ -151,12 +143,8 @@ type Query {
     checkOnSyncInProgress(kbId: String!): Boolean @aws_cognito_user_pools
     # Metadata
     getDocumentMetadata(documentId: String!): String! @aws_cognito_user_pools
-    # Strands
-    listStrandsAgents: [StrandsAgent!]! @aws_cognito_user_pools
-    listStrandAgentVersion(agentName: String!): [Int!]! @aws_cognito_user_pools
-    getStrandsAgentConfig(agentName: String!, agentVersion: Int!): String!
-    listAvailableTools: [Tool!] @aws_cognito_user_pools
     # AgentCore
+    listAvailableTools: [Tool!] @aws_cognito_user_pools
     listRuntimeAgents: [RuntimeSummary!] @aws_cognito_user_pools
     getRuntimeConfigurationByVersion(agentName: String!, agentVersion: String!): String! @aws_cognito_user_pools
     getRuntimeConfigurationByQualifier(agentName: String!, qualifier: String!): String! @aws_cognito_user_pools

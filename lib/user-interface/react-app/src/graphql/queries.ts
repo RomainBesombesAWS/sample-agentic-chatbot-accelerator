@@ -56,19 +56,19 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
   APITypes.GetSessionQueryVariables,
   APITypes.GetSessionQuery
 >;
-export const getPresignedUrl = /* GraphQL */ `query GetPresignedUrl($s3Uri: String!, $pageNumber: Int) {
-  getPresignedUrl(s3Uri: $s3Uri, pageNumber: $pageNumber)
-}
-` as GeneratedQuery<
-  APITypes.GetPresignedUrlQueryVariables,
-  APITypes.GetPresignedUrlQuery
->;
 export const getFavoriteConfiguration = /* GraphQL */ `query GetFavoriteConfiguration {
   getFavoriteConfiguration
 }
 ` as GeneratedQuery<
   APITypes.GetFavoriteConfigurationQueryVariables,
   APITypes.GetFavoriteConfigurationQuery
+>;
+export const getPresignedUrl = /* GraphQL */ `query GetPresignedUrl($s3Uri: String!, $pageNumber: Int) {
+  getPresignedUrl(s3Uri: $s3Uri, pageNumber: $pageNumber)
+}
+` as GeneratedQuery<
+  APITypes.GetPresignedUrlQueryVariables,
+  APITypes.GetPresignedUrlQuery
 >;
 export const listKnowledgeBases = /* GraphQL */ `query ListKnowledgeBases {
   listKnowledgeBases {
@@ -152,33 +152,6 @@ export const getDocumentMetadata = /* GraphQL */ `query GetDocumentMetadata($doc
 ` as GeneratedQuery<
   APITypes.GetDocumentMetadataQueryVariables,
   APITypes.GetDocumentMetadataQuery
->;
-export const listStrandsAgents = /* GraphQL */ `query ListStrandsAgents {
-  listStrandsAgents {
-    agentName
-    isPrivate
-    numberOfVersions
-    latestVersion
-    __typename
-  }
-}
-` as GeneratedQuery<
-  APITypes.ListStrandsAgentsQueryVariables,
-  APITypes.ListStrandsAgentsQuery
->;
-export const listStrandAgentVersion = /* GraphQL */ `query ListStrandAgentVersion($agentName: String!) {
-  listStrandAgentVersion(agentName: $agentName)
-}
-` as GeneratedQuery<
-  APITypes.ListStrandAgentVersionQueryVariables,
-  APITypes.ListStrandAgentVersionQuery
->;
-export const getStrandsAgentConfig = /* GraphQL */ `query GetStrandsAgentConfig($agentName: String!, $agentVersion: Int!) {
-  getStrandsAgentConfig(agentName: $agentName, agentVersion: $agentVersion)
-}
-` as GeneratedQuery<
-  APITypes.GetStrandsAgentConfigQueryVariables,
-  APITypes.GetStrandsAgentConfigQuery
 >;
 export const listAvailableTools = /* GraphQL */ `query ListAvailableTools {
   listAvailableTools {
