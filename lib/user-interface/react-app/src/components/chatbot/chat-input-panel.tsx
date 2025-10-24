@@ -12,6 +12,7 @@ import { ReadyState } from "react-use-websocket";
 import { Utils } from "../../common/utils";
 import { sendQuery } from "../../graphql/mutations";
 import {
+    getFavoriteRuntime as getFavoriteRuntimeQuery,
     listAgentEndpoints as listAgentEndpointsQuery,
     listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
@@ -74,6 +75,25 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     useEffect(() => {
         messageHistoryRef.current = props.messageHistory;
     }, [props.messageHistory]);
+
+    // Load favorite runtime for new sessions
+    useEffect(() => {
+        if (props.messageHistory.length === 0 && !agentRuntimeId) {
+            const loadFavoriteRuntime = async () => {
+                try {
+                    const result = await client.graphql({ query: getFavoriteRuntimeQuery });
+                    const favorite = result.data.getFavoriteRuntime;
+                    if (favorite) {
+                        setAgentRuntimeId(favorite.agentRuntimeId);
+                        setQualifier(favorite.endpointName);
+                    }
+                } catch (error) {
+                    // No favorite set, continue with defaults
+                }
+            };
+            loadFavoriteRuntime();
+        }
+    }, [props.messageHistory.length, agentRuntimeId]);
 
     useEffect(() => {
         console.log(props.session);
