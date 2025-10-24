@@ -81,12 +81,6 @@ export function getConfig(): SystemConfig {
             languageCode: "en-US",
         },
 
-        predefinedQuestions: [
-            "What are your capabilities ?",
-            "What databases do you have access to?",
-            "What is the time in Paris ?",
-        ],
-
         supportedModels: {
             "Claude 3.5 Haiku": "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0",
             "Claude 3.5 Sonnet": "[REGION-PREFIX].anthropic.claude-3-5-sonnet-20240620-v1:0",

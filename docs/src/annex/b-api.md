@@ -38,7 +38,6 @@ The following write operations are available through the GraphQL API:
 - `publishFeedback`: Submits feedback for a specific message within a session. The target message must exist in the DynamoDB sessions table
 - `deleteDocument`: Removes a specified document from a Knowledge Base
 
-- `getPredefinedQuestions`: Get a list of predefined questions.
 - `updateMetadata` Update metadata associated with a document.
 - `batchUpdateMetadata` Update metadata associated to multiple documents at the same time by parsing those from a JSONL file.
 

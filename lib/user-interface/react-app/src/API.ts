@@ -576,13 +576,6 @@ export type GetDataQuery = {
   getData: string,
 };
 
-export type GetPredefinedQuestionsQueryVariables = {
-};
-
-export type GetPredefinedQuestionsQuery = {
-  getPredefinedQuestions?: Array< string > | null,
-};
-
 export type GetDocumentMetadataQueryVariables = {
   documentId: string,
 };

@@ -98,10 +98,6 @@ Here is an example of `config.json` file where we filter on the `services` metad
     "transcribeDefaultParameters": {
         "languageCode": "en-US"
     },
-    "predefinedQuestions": [
-        "What is Amazon Bedrock?",
-        "What is async inference in SageMaker?",
-    ],
     "supportedModels": {
         "Claude 3.5 Haiku": "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0",
         "Claude 3.5 Sonnet": "[REGION-PREFIX].anthropic.claude-3-5-sonnet-20240620-v1:0",

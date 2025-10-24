@@ -35,7 +35,6 @@ export interface HttpApiBackendProps {
     readonly api: appsync.GraphqlApi;
     readonly dataBucket: s3.Bucket;
     readonly configTable: dynamodb.Table;
-    readonly predefinedQuestionsTable: dynamodb.Table;
     readonly dataPrivateBucket: s3.Bucket;
     readonly dataPrivateBucketAccessRole: iam.Role;
     readonly documentTable: dynamodb.Table;
@@ -88,7 +87,6 @@ export class HttpApiBackend extends Construct {
                 KB_ROLE_ARN: props.kbRole.roleArn,
                 COLLECTION_ID: props.vectorCollection.collectionId,
                 DATA_BUCKET_ARN: props.dataBucket.bucketArn,
-                PREDEFINED_QUESTIONS_TABLE_NAME: props.predefinedQuestionsTable.tableName,
                 PRIVATE_DATA_BUCKET_ROLE_ARN: props.dataPrivateBucketAccessRole.roleArn,
                 REGION_NAME: cdk.Aws.REGION,
                 START_PIPELINE_QUEUE_ARN: props.queueStartPipeline.queueArn,
@@ -168,7 +166,6 @@ export class HttpApiBackend extends Construct {
         props.agentsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
         props.favoriteCfgTable.grantReadWriteData(lambdaResolver);
-        props.predefinedQuestionsTable.grantReadData(lambdaResolver);
         props.documentTable.grantReadWriteData(lambdaResolver);
         props.kbInventoryTable.grantReadWriteData(lambdaResolver);
         lambdaResolver.addToRolePolicy(

@@ -172,13 +172,6 @@ export const getData = /* GraphQL */ `query GetData($s3Uri: String!, $privateDat
   getData(s3Uri: $s3Uri, privateDataRole: $privateDataRole)
 }
 ` as GeneratedQuery<APITypes.GetDataQueryVariables, APITypes.GetDataQuery>;
-export const getPredefinedQuestions = /* GraphQL */ `query GetPredefinedQuestions {
-  getPredefinedQuestions
-}
-` as GeneratedQuery<
-  APITypes.GetPredefinedQuestionsQueryVariables,
-  APITypes.GetPredefinedQuestionsQuery
->;
 export const getDocumentMetadata = /* GraphQL */ `query GetDocumentMetadata($documentId: String!) {
   getDocumentMetadata(documentId: $documentId)
 }

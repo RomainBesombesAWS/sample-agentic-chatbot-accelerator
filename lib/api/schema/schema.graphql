@@ -176,8 +176,6 @@ type Query {
     checkOnSyncInProgress(kbId: String!): Boolean @aws_cognito_user_pools
     # Data
     getData(s3Uri: String!, privateDataRole: Boolean): String! @aws_cognito_user_pools
-    # predefined questions
-    getPredefinedQuestions: [String!] @aws_cognito_user_pools
     # Metadata
     getDocumentMetadata(documentId: String!): String! @aws_cognito_user_pools
     # Strands

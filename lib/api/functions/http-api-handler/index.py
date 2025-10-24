@@ -14,7 +14,6 @@ from routes.configs import router as configs_router
 from routes.feedback import router as feedback_router
 from routes.knowledge_bases import router as kb_router
 from routes.metadata import router as metadata_router
-from routes.questions import router as questions_router
 from routes.s3access import router as s3access_router
 from routes.sessions import router as sessions_router
 from routes.strands import router as strands_router
@@ -35,7 +34,6 @@ app.include_router(s3access_router)
 app.include_router(configs_router)
 app.include_router(feedback_router)
 app.include_router(kb_router)
-app.include_router(questions_router)
 app.include_router(metadata_router)
 app.include_router(strands_router)
 # -------------------------------------------- #

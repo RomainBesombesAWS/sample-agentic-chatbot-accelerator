@@ -228,7 +228,6 @@ export interface DataProcessingParameters {
  *   - engine: Engine type
  * @property transcribeDefaultParameters - Default parameters for Amazon Transcribe
  *   - languageCode: Language code
- * @property predefinedQuestions - List of predefined questions
  */
 
 export interface SystemConfig {
@@ -267,8 +266,6 @@ export interface SystemConfig {
     transcribeDefaultParameters: {
         languageCode: string;
     };
-
-    predefinedQuestions: string[];
 
     supportedModels: Record<string, string>;
 }

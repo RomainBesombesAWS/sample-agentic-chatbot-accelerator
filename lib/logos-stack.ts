@@ -14,7 +14,6 @@ import { GenAIInterface } from "./genai-interface";
 import { Guardrail } from "./guardrail";
 import { InferenceConfiguration } from "./inference-configurations";
 import { VectorKnowledgeBase } from "./knowledge-base";
-import { PredefinedQuestions } from "./predefined-questions";
 import { Shared } from "./shared";
 import { Direction, Framework, SystemConfig } from "./shared/types";
 import { UserInterface } from "./user-interface";
@@ -101,10 +100,6 @@ export class LogosStack extends cdk.Stack {
             guardrails: guardrails,
         }).table;
 
-        const predefinedQuestionsTable = new PredefinedQuestions(this, "PredefinedQuestionsTable", {
-            config: props.config,
-        }).table;
-
         const auth = new Authentication(this, "Authentication", props.config);
 
         // temp below
@@ -120,7 +115,6 @@ export class LogosStack extends cdk.Stack {
             kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
             vectorCollection: VectorKnowledgeBase.getOssVectorStore(),
             kbRole: VectorKnowledgeBase.getKbRole(),
-            predefinedQuestionsTable: predefinedQuestionsTable,
             dataPrivateBucket: dataPrivateBucket.dataPrivateBucket,
             dataPrivateBucketAccessRole: dataPrivateBucket.dataPrivateBucketAccessRole,
             queueStartPipeline: DataProcessing._queueStartPipeline,
