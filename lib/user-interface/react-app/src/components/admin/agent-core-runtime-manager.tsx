@@ -11,8 +11,11 @@ import {
     Button,
     CollectionPreferences,
     Container,
+    FormField,
     Header,
+    Modal,
     Pagination,
+    Select,
     SpaceBetween,
     Table,
     TextFilter,
@@ -28,10 +31,13 @@ import {
     createAgentCoreRuntime as createAgentCoreRuntimeMut,
     deleteAgentRuntimeEndpoints as deleteAgentRuntimeEndpointsMut,
     deleteAgentRuntime as deleteAgentRuntimeMut,
+    resetFavoriteRuntime as resetFavoriteRuntimeMut,
     tagAgentCoreRuntime as tagAgentCoreRuntimeMut,
+    updateFavoriteRuntime as updateFavoriteRuntimeMut,
 } from "../../graphql/mutations";
 import {
     getDefaultRuntimeConfiguration as getDefaultRuntimeConfigurationQuery,
+    getFavoriteRuntime as getFavoriteRuntimeQuery,
     getRuntimeConfigurationByVersion as getRuntimeConfigurationByVersionQuery,
     listAgentVersions as listAgentVersionsQuery,
     listRuntimeAgents as listRuntimeAgentsQuery,
@@ -67,6 +73,13 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
     );
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [showFavoriteModal, setShowFavoriteModal] = useState(false);
+    const [availableEndpoints, setAvailableEndpoints] = useState<string[]>([]);
+    const [isSettingFavorite, setIsSettingFavorite] = useState(false);
+    const [favoriteRuntime, setFavoriteRuntime] = useState<{
+        agentRuntimeId: string;
+        endpointName: string;
+    } | null>(null);
 
     // functions
     const apiClient = generateClient();
@@ -101,6 +114,73 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
             setSelectedItems(updatedSelectedItems);
         }
     }, [agents]);
+
+    const fetchFavoriteRuntime = useCallback(async () => {
+        try {
+            const result = await apiClient.graphql({ query: getFavoriteRuntimeQuery });
+            const favorite = result.data.getFavoriteRuntime;
+            setFavoriteRuntime(
+                favorite
+                    ? {
+                          agentRuntimeId: favorite.agentRuntimeId,
+                          endpointName: favorite.endpointName,
+                      }
+                    : null,
+            );
+        } catch (error) {
+            console.log("No favorite runtime set or error fetching:", Utils.getErrorMessage(error));
+            setFavoriteRuntime(null);
+        }
+    }, [apiClient]);
+
+    // Update useEffect to fetch favorite runtime
+    useEffect(() => {
+        fetchAgents();
+        fetchFavoriteRuntime();
+    }, [props.toolsOpen]);
+
+    const handleSetFavorite = async () => {
+        if (selectedItems.length === 1) {
+            const agent = selectedItems[0];
+            const qualifierToVersion = JSON.parse(agent.qualifierToVersion);
+            const endpoints = Object.keys(qualifierToVersion);
+
+            if (endpoints.length === 1) {
+                // Only one endpoint, set it as favorite directly
+                await defineFavoriteRuntime(agent.agentRuntimeId, endpoints[0]);
+            } else {
+                // Multiple endpoints, show modal to select
+                setAvailableEndpoints(endpoints);
+                setShowFavoriteModal(true);
+            }
+        }
+    };
+
+    const defineFavoriteRuntime = async (agentRuntimeId: string, endpointName: string) => {
+        setIsSettingFavorite(true);
+        try {
+            await apiClient.graphql({
+                query: updateFavoriteRuntimeMut,
+                variables: {
+                    agentRuntimeId,
+                    endpointName,
+                },
+            });
+            await fetchFavoriteRuntime(); // Refresh favorite runtime
+            console.log(`Set ${endpointName} as favorite for runtime ${agentRuntimeId}`);
+        } catch (error) {
+            console.error("Failed to set favorite runtime:", error);
+        } finally {
+            setIsSettingFavorite(false);
+        }
+    };
+
+    const handleFavoriteSubmit = async (endpointName: string) => {
+        if (selectedItems.length === 1) {
+            await defineFavoriteRuntime(selectedItems[0].agentRuntimeId, endpointName);
+            setShowFavoriteModal(false);
+        }
+    };
 
     const handleCreateAgent = async (config: AgentCoreRuntimeConfiguration) => {
         setIsCreating(true);
@@ -251,6 +331,22 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
             if (selectedItems.length === 1) {
                 const agent = selectedItems[0];
 
+                const favoriteResult = await apiClient.graphql({ query: getFavoriteRuntimeQuery });
+                const currentFavorite = favoriteResult.data.getFavoriteRuntime;
+
+                let shouldResetFavorite = false;
+
+                if (currentFavorite && currentFavorite.agentRuntimeId === agent.agentRuntimeId) {
+                    if (deleteMode === "all") {
+                        shouldResetFavorite = true;
+                    } else if (
+                        deleteMode === "specific" &&
+                        selectedQualifiers?.includes(currentFavorite.endpointName)
+                    ) {
+                        shouldResetFavorite = true;
+                    }
+                }
+
                 if (deleteMode === "all") {
                     // Delete entire agent
                     await apiClient.graphql({
@@ -270,6 +366,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                             endpointNames: selectedQualifiers,
                         },
                     });
+                }
+
+                if (shouldResetFavorite) {
+                    await apiClient.graphql({ query: resetFavoriteRuntimeMut });
                 }
             }
 
@@ -409,6 +509,15 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                     </Button>
                                     <Button
                                         disabled={selectedItems.length !== 1}
+                                        iconName="star"
+                                        variant="inline-link"
+                                        onClick={handleSetFavorite}
+                                        loading={isSettingFavorite}
+                                    >
+                                        Set as Favorite
+                                    </Button>
+                                    <Button
+                                        disabled={selectedItems.length !== 1}
                                         iconName="zoom-in"
                                         variant="inline-link"
                                         onClick={handleViewAgent}
@@ -488,11 +597,24 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                 return (
                                     <SpaceBetween direction="vertical" size="xs">
                                         {Object.entries(versionToQualifiers)
-                                            .sort(([a], [b]) => parseInt(b) - parseInt(a)) // Sort versions descending
+                                            .sort(([a], [b]) => parseInt(b) - parseInt(a))
                                             .map(([version, qualifiers]) => (
                                                 <Box key={version} fontSize="body-s">
                                                     <strong>v{version}:</strong>{" "}
-                                                    {qualifiers.join(", ")}
+                                                    {qualifiers.map((qualifier, index) => (
+                                                        <span key={qualifier}>
+                                                            {qualifier}
+                                                            {favoriteRuntime?.agentRuntimeId ===
+                                                                item.agentRuntimeId &&
+                                                            favoriteRuntime?.endpointName ===
+                                                                qualifier
+                                                                ? " ⭐"
+                                                                : ""}
+                                                            {index < qualifiers.length - 1
+                                                                ? ", "
+                                                                : ""}
+                                                        </span>
+                                                    ))}
                                                 </Box>
                                             ))}
                                     </SpaceBetween>
@@ -539,6 +661,89 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     isDeleting={isDeleting}
                 />
             )}
+            {showFavoriteModal && selectedItems.length === 1 && (
+                <SetFavoriteModal
+                    visible={showFavoriteModal}
+                    onDismiss={() => setShowFavoriteModal(false)}
+                    onSubmit={handleFavoriteSubmit}
+                    agentName={selectedItems[0].agentName}
+                    availableEndpoints={availableEndpoints}
+                    isLoading={isSettingFavorite}
+                />
+            )}
         </>
+    );
+}
+
+// Simple modal component for selecting endpoint
+function SetFavoriteModal({
+    visible,
+    onDismiss,
+    onSubmit,
+    agentName,
+    availableEndpoints,
+    isLoading,
+}: {
+    visible: boolean;
+    onDismiss: () => void;
+    onSubmit: (endpointName: string) => void;
+    agentName: string;
+    availableEndpoints: string[];
+    isLoading: boolean;
+}) {
+    const [selectedEndpoint, setSelectedEndpoint] = useState<string>("");
+
+    const handleSubmit = () => {
+        if (selectedEndpoint) {
+            onSubmit(selectedEndpoint);
+        }
+    };
+
+    return (
+        <Modal
+            visible={visible}
+            onDismiss={onDismiss}
+            header="Set as Favorite"
+            footer={
+                <Box float="right">
+                    <SpaceBetween direction="horizontal" size="xs">
+                        <Button variant="link" onClick={onDismiss}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleSubmit}
+                            disabled={!selectedEndpoint}
+                            loading={isLoading}
+                        >
+                            Set as Favorite
+                        </Button>
+                    </SpaceBetween>
+                </Box>
+            }
+        >
+            <SpaceBetween direction="vertical" size="l">
+                <Box>
+                    Select which endpoint to set as favorite for agent <strong>{agentName}</strong>:
+                </Box>
+                <FormField label="Endpoint">
+                    <Select
+                        selectedOption={
+                            selectedEndpoint
+                                ? { label: selectedEndpoint, value: selectedEndpoint }
+                                : null
+                        }
+                        onChange={({ detail }) =>
+                            setSelectedEndpoint(detail.selectedOption?.value || "")
+                        }
+                        options={availableEndpoints.map((endpoint) => ({
+                            label: endpoint,
+                            value: endpoint,
+                        }))}
+                        placeholder="Select endpoint"
+                    />
+                </FormField>
+            </SpaceBetween>
+        </Modal>
     );
 }

@@ -90,6 +90,11 @@ type RuntimeSummary @aws_cognito_user_pools {
     qualifierToVersion: String!
 }
 
+type FavoriteRuntime @aws_cognito_user_pools {
+    agentRuntimeId: String!
+    endpointName: String!
+}
+
 type Mutation {
     # Messages
     sendQuery(data: String): String @aws_cognito_user_pools
@@ -98,8 +103,6 @@ type Mutation {
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
     deleteSession(id: String!): DeleteSessionResult @aws_cognito_user_pools
     renameSession(id: String!, title: String!): Boolean @aws_cognito_user_pools
-    # TODO refactor to fetch favorite runtime
-    updateFavoriteConfiguration(configName: String!): String @aws_cognito_user_pools
     # Feedback
     publishFeedback(feedback: String!, messageId: String!, messageType:String!, sessionId: String!): Boolean @aws_cognito_user_pools
     # Knowledge bases
@@ -117,6 +120,8 @@ type Mutation {
     tagAgentCoreRuntime(agentName: String!, agentRuntimeId: String!, currentQualifierToVersion: String!, agentVersion: String!, qualifier: String!, description: String): String @aws_cognito_user_pools
     deleteAgentRuntime(agentName: String!, agentRuntimeId: String!): String! @aws_cognito_user_pools
     deleteAgentRuntimeEndpoints(agentName: String!, agentRuntimeId: String!, endpointNames: [String!]): String! @aws_cognito_user_pools
+    updateFavoriteRuntime(agentRuntimeId: String!, endpointName: String!): String @aws_cognito_user_pools
+    resetFavoriteRuntime: String @aws_cognito_user_pools
 }
 
 type Subscription {
@@ -129,8 +134,6 @@ type Query {
     # Sessions
     listSessions: [Session!]! @aws_cognito_user_pools
     getSession(id: String!): Session @aws_cognito_user_pools
-    # TODO use to fetch favorite endpoint
-    getFavoriteConfiguration: String @aws_cognito_user_pools
     # Knowledge bases
     getPresignedUrl(s3Uri: String!, pageNumber: Int): String @aws_cognito_user_pools
     listKnowledgeBases: [KnowledgeBase!]! @aws_cognito_user_pools
@@ -151,6 +154,7 @@ type Query {
     getDefaultRuntimeConfiguration(agentName: String!): String! @aws_cognito_user_pools
     listAgentVersions(agentRuntimeId: String!): [String] @aws_cognito_user_pools
     listAgentEndpoints(agentRuntimeId: String!): [String] @aws_cognito_user_pools
+    getFavoriteRuntime: FavoriteRuntime @aws_cognito_user_pools
 }
 
 schema {

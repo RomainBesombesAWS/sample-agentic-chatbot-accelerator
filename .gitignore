@@ -18,7 +18,7 @@ cache
 
 # Include Resolvers JS code
 !lib/api/functions/resolvers/*.js
-!lib/api/functions/resolvers/favorite-configuration-resolvers/*.js
+!lib/api/functions/resolvers/favorite-runtime-resolvers/*.js
 
 # User interface
 lib/user-interface/react-app/dist

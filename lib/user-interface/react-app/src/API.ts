@@ -107,6 +107,12 @@ export type RuntimeSummary = {
   qualifierToVersion: string,
 };
 
+export type FavoriteRuntime = {
+  __typename: "FavoriteRuntime",
+  agentRuntimeId: string,
+  endpointName: string,
+};
+
 export type SendQueryMutationVariables = {
   data?: string | null,
 };
@@ -160,14 +166,6 @@ export type RenameSessionMutationVariables = {
 
 export type RenameSessionMutation = {
   renameSession?: boolean | null,
-};
-
-export type UpdateFavoriteConfigurationMutationVariables = {
-  configName: string,
-};
-
-export type UpdateFavoriteConfigurationMutation = {
-  updateFavoriteConfiguration?: string | null,
 };
 
 export type PublishFeedbackMutationVariables = {
@@ -329,6 +327,22 @@ export type DeleteAgentRuntimeEndpointsMutation = {
   deleteAgentRuntimeEndpoints: string,
 };
 
+export type UpdateFavoriteRuntimeMutationVariables = {
+  agentRuntimeId: string,
+  endpointName: string,
+};
+
+export type UpdateFavoriteRuntimeMutation = {
+  updateFavoriteRuntime?: string | null,
+};
+
+export type ResetFavoriteRuntimeMutationVariables = {
+};
+
+export type ResetFavoriteRuntimeMutation = {
+  resetFavoriteRuntime?: string | null,
+};
+
 export type ListSessionsQueryVariables = {
 };
 
@@ -376,13 +390,6 @@ export type GetSessionQuery = {
       rationale?: string | null,
     } | null > | null,
   } | null,
-};
-
-export type GetFavoriteConfigurationQueryVariables = {
-};
-
-export type GetFavoriteConfigurationQuery = {
-  getFavoriteConfiguration?: string | null,
 };
 
 export type GetPresignedUrlQueryVariables = {
@@ -551,6 +558,17 @@ export type ListAgentEndpointsQueryVariables = {
 
 export type ListAgentEndpointsQuery = {
   listAgentEndpoints?: Array< string | null > | null,
+};
+
+export type GetFavoriteRuntimeQueryVariables = {
+};
+
+export type GetFavoriteRuntimeQuery = {
+  getFavoriteRuntime?:  {
+    __typename: "FavoriteRuntime",
+    agentRuntimeId: string,
+    endpointName: string,
+  } | null,
 };
 
 export type ReceiveMessagesSubscriptionVariables = {

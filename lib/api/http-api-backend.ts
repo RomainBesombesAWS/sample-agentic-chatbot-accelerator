@@ -30,7 +30,7 @@ export interface HttpApiBackendProps {
     readonly userPool: cognito.UserPool;
     readonly sessionsTable: dynamodb.Table;
     readonly agentsTable: dynamodb.Table;
-    readonly favoriteCfgTable: dynamodb.Table;
+    readonly favoriteRuntimeTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly api: appsync.GraphqlApi;
     readonly dataBucket: s3.Bucket;
@@ -43,13 +43,6 @@ export interface HttpApiBackendProps {
     readonly operationToExclude: string[];
 }
 
-/**
- * HttpApiBackend class creates and manages the HTTP API infrastructure using AWS AppSync and Lambda.
-
- * This class sets up a Lambda function that serves as direct resolver for AppSync operations that use the Http protocol
-
- * @property appSyncLambdaResolver - The Lambda function that handles API requests
- */
 export class HttpApiBackend extends Construct {
     readonly appSyncLambdaResolver: lambda.Function;
 
@@ -78,7 +71,7 @@ export class HttpApiBackend extends Construct {
                 AGENTS_TABLE_NAME: props.agentsTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 CONFIGURATION_TABLE_NAME: props.configTable.tableName,
-                FAVORITE_CONFIGURATION_TABLE_NAME: props.favoriteCfgTable.tableName,
+                FAVORITE_CONFIGURATION_TABLE_NAME: props.favoriteRuntimeTable.tableName,
                 ENV_PREFIX: props.config.prefix,
                 DOCUMENT_TABLE_NAME: props.documentTable.tableName,
                 KB_INVENTORY_TABLE_NAME: props.kbInventoryTable.tableName,
@@ -154,7 +147,7 @@ export class HttpApiBackend extends Construct {
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.agentsTable.grantReadWriteData(lambdaResolver);
         props.configTable.grantReadWriteData(lambdaResolver);
-        props.favoriteCfgTable.grantReadWriteData(lambdaResolver);
+        props.favoriteRuntimeTable.grantReadWriteData(lambdaResolver);
         props.documentTable.grantReadWriteData(lambdaResolver);
         props.kbInventoryTable.grantReadWriteData(lambdaResolver);
         lambdaResolver.addToRolePolicy(
@@ -207,8 +200,9 @@ export class HttpApiBackend extends Construct {
                 }
                 // These resolvers are directly added to DynamoDB data source
                 if (
-                    fieldName == "updateFavoriteConfiguration" ||
-                    fieldName == "getFavoriteConfiguration"
+                    fieldName == "updateFavoriteRuntime" ||
+                    fieldName == "getFavoriteRuntime" ||
+                    fieldName == "resetFavoriteRuntime"
                 ) {
                     continue;
                 }
@@ -229,24 +223,29 @@ export class HttpApiBackend extends Construct {
 
         const dynamoDataSource = props.api.addDynamoDbDataSource(
             "FavoriteCfgDataSource",
-            props.favoriteCfgTable,
+            props.favoriteRuntimeTable,
         );
-        dynamoDataSource.createResolver("UpdateFavoriteCfgResolver", {
+        dynamoDataSource.createResolver("UpdateFavoriteRuntimeResolver", {
             typeName: "Mutation",
-            fieldName: "updateFavoriteConfiguration",
+            fieldName: "updateFavoriteRuntime",
             code: appsync.Code.fromAsset(
-                path.join(
-                    __dirname,
-                    "functions/resolvers/favorite-configuration-resolvers/update.js",
-                ),
+                path.join(__dirname, "functions/resolvers/favorite-runtime-resolvers/update.js"),
             ),
             runtime: appsync.FunctionRuntime.JS_1_0_0,
         });
-        dynamoDataSource.createResolver("GetFavoriteCfgResolver", {
-            typeName: "Query",
-            fieldName: "getFavoriteConfiguration",
+        dynamoDataSource.createResolver("ResetFavoriteRuntimeResolver", {
+            typeName: "Mutation",
+            fieldName: "resetFavoriteRuntime",
             code: appsync.Code.fromAsset(
-                path.join(__dirname, "functions/resolvers/favorite-configuration-resolvers/get.js"),
+                path.join(__dirname, "functions/resolvers/favorite-runtime-resolvers/delete.js"),
+            ),
+            runtime: appsync.FunctionRuntime.JS_1_0_0,
+        });
+        dynamoDataSource.createResolver("GetFavoriteRuntimeResolver", {
+            typeName: "Query",
+            fieldName: "getFavoriteRuntime",
+            code: appsync.Code.fromAsset(
+                path.join(__dirname, "functions/resolvers/favorite-runtime-resolvers/get.js"),
             ),
             runtime: appsync.FunctionRuntime.JS_1_0_0,
         });

@@ -125,7 +125,7 @@ export class ChatbotApi extends Construct {
             api: api,
             sessionsTable: chatTables.sessionsTable,
             agentsTable: chatTables.agentsTable,
-            favoriteCfgTable: chatTables.favoriteConfigurationTable,
+            favoriteRuntimeTable: chatTables.favoriteRuntimeTable,
             byUserIdIndex: chatTables.byUserIdIndex,
             dataBucket: props.dataBucket,
             queueStartPipeline: props.queueStartPipeline,

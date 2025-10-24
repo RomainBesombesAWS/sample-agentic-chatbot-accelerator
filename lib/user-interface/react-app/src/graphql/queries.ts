@@ -56,13 +56,6 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
   APITypes.GetSessionQueryVariables,
   APITypes.GetSessionQuery
 >;
-export const getFavoriteConfiguration = /* GraphQL */ `query GetFavoriteConfiguration {
-  getFavoriteConfiguration
-}
-` as GeneratedQuery<
-  APITypes.GetFavoriteConfigurationQueryVariables,
-  APITypes.GetFavoriteConfigurationQuery
->;
 export const getPresignedUrl = /* GraphQL */ `query GetPresignedUrl($s3Uri: String!, $pageNumber: Int) {
   getPresignedUrl(s3Uri: $s3Uri, pageNumber: $pageNumber)
 }
@@ -224,4 +217,15 @@ export const listAgentEndpoints = /* GraphQL */ `query ListAgentEndpoints($agent
 ` as GeneratedQuery<
   APITypes.ListAgentEndpointsQueryVariables,
   APITypes.ListAgentEndpointsQuery
+>;
+export const getFavoriteRuntime = /* GraphQL */ `query GetFavoriteRuntime {
+  getFavoriteRuntime {
+    agentRuntimeId
+    endpointName
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.GetFavoriteRuntimeQueryVariables,
+  APITypes.GetFavoriteRuntimeQuery
 >;

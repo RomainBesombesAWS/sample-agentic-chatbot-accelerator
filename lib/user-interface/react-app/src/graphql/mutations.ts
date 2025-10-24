@@ -56,13 +56,6 @@ export const renameSession = /* GraphQL */ `mutation RenameSession($id: String!,
   APITypes.RenameSessionMutationVariables,
   APITypes.RenameSessionMutation
 >;
-export const updateFavoriteConfiguration = /* GraphQL */ `mutation UpdateFavoriteConfiguration($configName: String!) {
-  updateFavoriteConfiguration(configName: $configName)
-}
-` as GeneratedMutation<
-  APITypes.UpdateFavoriteConfigurationMutationVariables,
-  APITypes.UpdateFavoriteConfigurationMutation
->;
 export const publishFeedback = /* GraphQL */ `mutation PublishFeedback(
   $feedback: String!
   $messageId: String!
@@ -223,4 +216,24 @@ export const deleteAgentRuntimeEndpoints = /* GraphQL */ `mutation DeleteAgentRu
 ` as GeneratedMutation<
   APITypes.DeleteAgentRuntimeEndpointsMutationVariables,
   APITypes.DeleteAgentRuntimeEndpointsMutation
+>;
+export const updateFavoriteRuntime = /* GraphQL */ `mutation UpdateFavoriteRuntime(
+  $agentRuntimeId: String!
+  $endpointName: String!
+) {
+  updateFavoriteRuntime(
+    agentRuntimeId: $agentRuntimeId
+    endpointName: $endpointName
+  )
+}
+` as GeneratedMutation<
+  APITypes.UpdateFavoriteRuntimeMutationVariables,
+  APITypes.UpdateFavoriteRuntimeMutation
+>;
+export const resetFavoriteRuntime = /* GraphQL */ `mutation ResetFavoriteRuntime {
+  resetFavoriteRuntime
+}
+` as GeneratedMutation<
+  APITypes.ResetFavoriteRuntimeMutationVariables,
+  APITypes.ResetFavoriteRuntimeMutation
 >;
