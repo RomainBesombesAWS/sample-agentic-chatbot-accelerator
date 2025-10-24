@@ -24,11 +24,12 @@ import {
     Wizard,
 } from "@cloudscape-design/components";
 import ReactMarkdown from "react-markdown";
-import { KnowledgeBase, Tool } from "../../API";
+import { KnowledgeBase, RuntimeSummary, Tool } from "../../API";
 import { AppContext } from "../../common/app-context";
 import {
     listAvailableTools as listAvailableToolsQuery,
     listKnowledgeBases as listKnowledgeBasesQuery,
+    listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
 import { AgentCoreRuntimeConfiguration } from "./types";
 
@@ -50,9 +51,11 @@ export default function AgentCoreRuntimeCreatorWizard({
     const [activeStepIndex, setActiveStepIndex] = useState(0);
     const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
     const [availableTools, setAvailableTools] = useState<Tool[]>([]);
+    const [availableAgents, setAvailableAgents] = useState<RuntimeSummary[]>([]);
     const [modelOptions, setModelOptions] = useState<{ label: string; value: string }[]>([]);
     const [configureModalVisible, setConfigureModalVisible] = useState(false);
     const [selectedKbForConfig, setSelectedKbForConfig] = useState<string | null>(null);
+    const [selectedToolForConfig, setSelectedToolForConfig] = useState<string | null>(null);
 
     const [config, setConfig] = useState<AgentCoreRuntimeConfiguration>({
         agentName: initialData?.agentName || "",
@@ -81,14 +84,18 @@ export default function AgentCoreRuntimeCreatorWizard({
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [kbResult, toolsResult] = await Promise.all([
+                const [kbResult, toolsResult, agentsResult] = await Promise.all([
                     apiClient.graphql({ query: listKnowledgeBasesQuery }),
                     apiClient.graphql({ query: listAvailableToolsQuery }),
+                    apiClient.graphql({ query: listRuntimeAgentsQuery }),
                 ]);
 
                 setKnowledgeBases(kbResult.data!.listKnowledgeBases);
                 if (toolsResult.data?.listAvailableTools) {
                     setAvailableTools(toolsResult.data.listAvailableTools);
+                }
+                if (agentsResult.data?.listRuntimeAgents) {
+                    setAvailableAgents(agentsResult.data.listRuntimeAgents);
                 }
             } catch (error) {
                 console.error("Failed to fetch data:", error);
@@ -200,14 +207,19 @@ export default function AgentCoreRuntimeCreatorWizard({
         });
     };
 
-    const openConfigureModal = (kbToolName: string) => {
-        setSelectedKbForConfig(kbToolName);
+    const openConfigureModal = (toolName: string) => {
+        if (toolName.startsWith("retrieve_from_kb_")) {
+            setSelectedKbForConfig(toolName);
+        } else {
+            setSelectedToolForConfig(toolName);
+        }
         setConfigureModalVisible(true);
     };
 
     const closeConfigureModal = () => {
         setConfigureModalVisible(false);
         setSelectedKbForConfig(null);
+        setSelectedToolForConfig(null);
     };
 
     const isStepValid = (stepIndex: number) => {
@@ -218,6 +230,12 @@ export default function AgentCoreRuntimeCreatorWizard({
                 config.agentName.trim() !== "" &&
                 agentNamePattern.test(config.agentName)
             );
+        }
+        if (stepIndex === 2) {
+            return !config.tools.some((tool) => {
+                const toolInfo = availableTools.find((t) => t.name === tool);
+                return toolInfo?.invokesSubAgent && !config.toolParameters[tool]?.agentName;
+            });
         }
         return true;
     };
@@ -241,9 +259,14 @@ export default function AgentCoreRuntimeCreatorWizard({
         .filter((tool) => !tool.startsWith("retrieve_from_kb_"))
         .map((toolName) => {
             const toolInfo = availableTools.find((t) => t.name === toolName);
+            const invokesSubAgent = toolInfo?.invokesSubAgent || false;
+            const params = config.toolParameters[toolName];
+
             return {
                 name: toolName,
                 description: toolInfo?.description || "No description available",
+                invokesSubAgent,
+                params,
             };
         });
 
@@ -263,6 +286,9 @@ export default function AgentCoreRuntimeCreatorWizard({
         });
 
     const currentKbParams = selectedKbForConfig ? config.toolParameters[selectedKbForConfig] : null;
+    const currentToolParams = selectedToolForConfig
+        ? config.toolParameters[selectedToolForConfig]
+        : null;
 
     const steps = [
         {
@@ -482,6 +508,28 @@ export default function AgentCoreRuntimeCreatorWizard({
                                             ),
                                         },
                                         {
+                                            id: "parameters",
+                                            header: "Parameters",
+                                            cell: (item) => {
+                                                if (!item.invokesSubAgent) return "-";
+
+                                                const isConfigured =
+                                                    item.params?.agentName &&
+                                                    item.params?.qualifier;
+
+                                                return (
+                                                    <Button
+                                                        variant="normal"
+                                                        onClick={() =>
+                                                            openConfigureModal(item.name)
+                                                        }
+                                                    >
+                                                        {isConfigured ? "Configured" : "Configure"}
+                                                    </Button>
+                                                );
+                                            },
+                                        },
+                                        {
                                             id: "actions",
                                             header: "Actions",
                                             cell: (item) => (
@@ -671,7 +719,11 @@ export default function AgentCoreRuntimeCreatorWizard({
             <Modal
                 visible={configureModalVisible}
                 onDismiss={closeConfigureModal}
-                header={`Configure Knowledge Base`}
+                header={
+                    selectedKbForConfig
+                        ? "Configure Knowledge Base"
+                        : `Configure ${selectedToolForConfig}`
+                }
                 footer={
                     <Box float="right">
                         <SpaceBetween direction="horizontal" size="xs">
@@ -705,6 +757,73 @@ export default function AgentCoreRuntimeCreatorWizard({
                                     )
                                 }
                                 placeholder="5"
+                            />
+                        </FormField>
+                    </SpaceBetween>
+                )}
+                {selectedToolForConfig && (
+                    <SpaceBetween direction="vertical" size="l">
+                        <FormField
+                            label="Agent Name"
+                            description="Select the sub-agent to invoke"
+                            errorText={
+                                !currentToolParams?.agentName ? "Agent name is required" : ""
+                            }
+                        >
+                            <Select
+                                placeholder="Select an agent..."
+                                options={availableAgents
+                                    .filter((agent) => agent.agentName !== config.agentName)
+                                    .map((agent) => ({
+                                        label: agent.agentName,
+                                        value: agent.agentName,
+                                    }))}
+                                selectedOption={
+                                    currentToolParams?.agentName
+                                        ? {
+                                              label: currentToolParams.agentName,
+                                              value: currentToolParams.agentName,
+                                          }
+                                        : null
+                                }
+                                onChange={({ detail }) => {
+                                    if (detail.selectedOption?.value) {
+                                        updateToolParameter(
+                                            selectedToolForConfig,
+                                            "agentName",
+                                            detail.selectedOption.value,
+                                        );
+                                    }
+                                }}
+                            />
+                        </FormField>
+                        <FormField
+                            label="Qualifier"
+                            description="Select the qualifier for the sub-agent"
+                        >
+                            <Input
+                                value={currentToolParams?.qualifier || "DEFAULT"}
+                                onChange={({ detail }) =>
+                                    updateToolParameter(
+                                        selectedToolForConfig,
+                                        "qualifier",
+                                        detail.value,
+                                    )
+                                }
+                                placeholder="DEFAULT"
+                            />
+                        </FormField>
+                        <FormField
+                            label="Role"
+                            description="Describe the role of this sub-agent for the orchestrator"
+                        >
+                            <Textarea
+                                value={currentToolParams?.role || ""}
+                                onChange={({ detail }) =>
+                                    updateToolParameter(selectedToolForConfig, "role", detail.value)
+                                }
+                                placeholder="Enter the role of this sub-agent..."
+                                rows={4}
                             />
                         </FormField>
                     </SpaceBetween>
