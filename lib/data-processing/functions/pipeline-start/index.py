@@ -21,7 +21,6 @@ from aws_lambda_powertools.utilities.parser import BaseModel, parse
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from genai_core.processing.types import (
     BEDROCK_KB_SUPPORTED_OFFICE_EXTENSIONS,
-    PRESENTATION_EXTENSIONS,
     VIDEO_EXTENSIONS,
 )
 from genai_core.processing.utils import generate_doc_hash
@@ -43,7 +42,6 @@ STATE_MACHINE_ARN = os.environ.get("STATE_MACHINE_ARN", "my-state-machine")
 DOCUMENT_TYPE_MAPPING = {
     **dict.fromkeys(VIDEO_EXTENSIONS, "VIDEO"),
     **dict.fromkeys(BEDROCK_KB_SUPPORTED_OFFICE_EXTENSIONS, "KB_OFFICE"),
-    **dict.fromkeys(PRESENTATION_EXTENSIONS, "PRESENTATION"),
     ".txt": "TEXT",
     ".md": "MARKDOWN",
     ".html": "HTML",

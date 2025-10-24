@@ -22,13 +22,13 @@ BEDROCK_KB_SUPPORTED_OFFICE_EXTENSIONS = (
     ".xls",
     ".xlsx",
 )
-PRESENTATION_EXTENSIONS = (
-    ".ppt",
-    ".pptx",
-    ".pps",
-    ".ppsx",
-    ".odp",
-)
+# PRESENTATION_EXTENSIONS = (
+#     ".ppt",
+#     ".pptx",
+#     ".pps",
+#     ".ppsx",
+#     ".odp",
+# )
 # ------------------------------------------------------------- #
 
 

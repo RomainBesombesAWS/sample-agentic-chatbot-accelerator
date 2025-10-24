@@ -350,11 +350,6 @@
                                 "Condition": "{% $documentType = 'KB_OFFICE' %}",
                                 "Comment": "KB_OFFICE",
                                 "Next": "Update Text Extraction Status"
-                            },
-                            {
-                                "Condition": "{% $documentType = 'PRESENTATION' %}",
-                                "Comment": "PRESENTATION",
-                                "Next": "Presentation to PDF"
                             }
                         ],
                         "Default": "Update Status - Extension not supported"
@@ -597,36 +592,6 @@
                             "keyKb": "{% $join([$prefixDataSource, $documentId], '/') & '.txt' %}",
                             "metadataExtension": ".txt"
                         }
-                    },
-                    "Presentation to PDF": {
-                        "Type": "Task",
-                        "Resource": "arn:aws:states:::lambda:invoke",
-                        "Arguments": {
-                            "FunctionName": "${lambdaPresentation2Pdf}",
-                            "Payload": {
-                                "bucket": "{% $bucket %}",
-                                "keyIn": "{% $keyStaging %}",
-                                "keyOut": "{% $join([$prefixProcessing, $documentId, $documentId], '/') & '.pdf' %}"
-                            }
-                        },
-                        "Retry": [
-                            {
-                                "ErrorEquals": [
-                                    "Lambda.ServiceException",
-                                    "Lambda.AWSLambdaException",
-                                    "Lambda.SdkClientException",
-                                    "Lambda.TooManyRequestsException"
-                                ],
-                                "IntervalSeconds": 1,
-                                "MaxAttempts": 3,
-                                "BackoffRate": 2
-                            }
-                        ],
-                        "Assign": {
-                            "keyStaging": "{% $join([$prefixProcessing, $documentId, $documentId], '/') & '.pdf' %}",
-                            "documentExtension": ".pdf"
-                        },
-                        "Next": "Update Text Extraction Status"
                     },
                     "Update Status - Extension not supported": {
                         "Type": "Task",
