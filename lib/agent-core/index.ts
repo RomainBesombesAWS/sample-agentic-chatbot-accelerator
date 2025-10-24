@@ -13,7 +13,7 @@ import { Construct } from "constructs";
 import { Shared } from "../shared";
 
 import * as path from "path";
-import { createLambda, generatePrefix, getTagConditions } from "../shared/utils";
+import { generatePrefix, getTagConditions } from "../shared/utils";
 
 interface LogosAgentCoreContainerProps {
     readonly shared: Shared;
@@ -132,28 +132,6 @@ export class LogosAgentCoreContainer extends Construct {
             },
         });
 
-        // todo move this Lambda somewhere else
-        const invokeRuntimeEndpointFunc = createLambda(this, {
-            name: `${prefix}-invoke-bar-endpoint`,
-            asset: "invoke-bedrock-agent-runtime-endpoint",
-            handler: "index.handler",
-            timeout: 3,
-            memorySize: 256,
-            shared: props.shared,
-            envs: {
-                ...props.shared.defaultEnvironmentVariables,
-            },
-            dir: __dirname,
-        });
-        invokeRuntimeEndpointFunc.addToRolePolicy(
-            new iam.PolicyStatement({
-                actions: ["bedrock-agentcore:InvokeAgentRuntime"],
-                resources: [
-                    `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,
-                ],
-            }),
-        );
-
         this.imageAsset = imageAsset;
         this.executionRole = executionRole;
 
@@ -172,20 +150,6 @@ export class LogosAgentCoreContainer extends Construct {
                 {
                     id: "AwsSolutions-IAM5",
                     reason: "Wildcard permissions required for Bedrock AgentCore role management across accounts and regions",
-                },
-            ],
-            true,
-        );
-        NagSuppressions.addResourceSuppressions(
-            invokeRuntimeEndpointFunc,
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-                {
-                    id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
                 },
             ],
             true,
