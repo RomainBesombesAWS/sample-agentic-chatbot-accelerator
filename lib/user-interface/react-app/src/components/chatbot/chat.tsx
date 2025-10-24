@@ -1,15 +1,15 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-
-This is AWS Content subject to the terms of the Customer Agreement
-----------------------------------------------------------------------
-
-*/
-import { Alert, SpaceBetween, StatusIndicator } from "@cloudscape-design/components";
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
+import { Alert, Button, SpaceBetween, StatusIndicator } from "@cloudscape-design/components";
 import { generateClient } from "aws-amplify/api";
 import { useContext, useEffect, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { AppContext } from "../../common/app-context";
 import { CHATBOT_NAME } from "../../common/constants";
 import { getSession } from "../../graphql/queries";
@@ -77,6 +77,9 @@ export default function Chat(props: { sessionId?: string }) {
     const { t } = useTranslation("LOGOS");
 
     const [annex, setAnnex] = useState<React.ReactElement | null>(null);
+
+    const [agentsAvailable, setAgentsAvailable] = useState<boolean>(true);
+    const navigate = useNavigate();
 
     useEffect(() => {
         if (!appContext) return;
@@ -171,6 +174,19 @@ export default function Chat(props: { sessionId?: string }) {
                             {initError}
                         </Alert>
                     )}
+                    {!agentsAvailable && (
+                        <Alert type="info" header="No Agent Runtime Available">
+                            You need to create an agent runtime before you can start chatting.{" "}
+                            <Button
+                                external
+                                variant="inline-link"
+                                onClick={() => navigate("/agent-core")}
+                            >
+                                Create one now
+                            </Button>
+                        </Alert>
+                    )}
+
                     <SpaceBetween direction="vertical" size="m">
                         {messageHistory.map((message, idx) => (
                             <ChatMessage
@@ -200,6 +216,7 @@ export default function Chat(props: { sessionId?: string }) {
                             messageHistory={messageHistory}
                             setMessageHistory={(history) => setMessageHistory(history)}
                             handleNewChat={handleNewChat}
+                            onAgentsAvailable={setAgentsAvailable}
                         />
                     </div>
                 </div>

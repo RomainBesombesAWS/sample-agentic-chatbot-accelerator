@@ -45,6 +45,7 @@ export interface ChatInputPanelProps {
     messageHistory: ChatBotHistoryItem[];
     setMessageHistory: (history: ChatBotHistoryItem[]) => void;
     handleNewChat: () => void;
+    onAgentsAvailable?: (available: boolean) => void;
 }
 
 export abstract class ChatScrollState {
@@ -100,7 +101,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
                 const agents =
                     response.data.listRuntimeAgents?.map((agent) => ({
-                        label: `${agent.agentName} (${agent.agentRuntimeId})`,
+                        label: agent.agentName,
                         value: agent.agentRuntimeId,
                     })) || [];
 
@@ -114,6 +115,12 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
         loadRuntimeAgents();
     }, []);
+
+    useEffect(() => {
+        if (!agentsLoading) {
+            props.onAgentsAvailable?.(availableAgents.length > 0);
+        }
+    }, [agentsLoading, availableAgents.length, props.onAgentsAvailable]);
 
     useEffect(() => {
         if (!agentRuntimeId) {
@@ -383,49 +390,62 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                             {"New Thread"}
                         </Button>
                     </SpaceBetween>
-                    <FormField label="Agent Runtime">
-                        <Select
-                            disabled={
-                                props.running || props.messageHistory.length > 0 || agentsLoading
-                            }
-                            placeholder={
-                                agentsLoading ? "Loading agents..." : "Select agent runtime"
-                            }
-                            selectedOption={
-                                agentRuntimeId
-                                    ? availableAgents.find((a) => a.value === agentRuntimeId) ||
-                                      null
-                                    : null
-                            }
-                            onChange={({ detail }) =>
-                                setAgentRuntimeId(detail.selectedOption?.value || "")
-                            }
-                            options={availableAgents}
-                            statusType={agentsLoading ? "loading" : "finished"}
-                            loadingText="Loading agents..."
-                        />
-                    </FormField>
-                    <FormField label="Endpoint">
-                        <Select
-                            disabled={
-                                props.running || props.messageHistory.length > 0 || endpointsLoading
-                            }
-                            placeholder={
-                                endpointsLoading ? "Loading endpoints..." : "Select endpoint"
-                            }
-                            selectedOption={
-                                qualifier
-                                    ? availableEndpoints.find((e) => e.value === qualifier) || null
-                                    : null
-                            }
-                            onChange={({ detail }) =>
-                                setQualifier(detail.selectedOption?.value || "DEFAULT")
-                            }
-                            options={availableEndpoints}
-                            statusType={endpointsLoading ? "loading" : "finished"}
-                            loadingText="Loading endpoints..."
-                        />
-                    </FormField>
+                    {!agentsLoading && availableAgents.length > 0 && (
+                        <>
+                            <FormField label="Agent Runtime">
+                                <Select
+                                    disabled={
+                                        props.running ||
+                                        props.messageHistory.length > 0 ||
+                                        agentsLoading
+                                    }
+                                    placeholder={
+                                        agentsLoading ? "Loading agents..." : "Select agent runtime"
+                                    }
+                                    selectedOption={
+                                        agentRuntimeId
+                                            ? availableAgents.find(
+                                                  (a) => a.value === agentRuntimeId,
+                                              ) || null
+                                            : null
+                                    }
+                                    onChange={({ detail }) =>
+                                        setAgentRuntimeId(detail.selectedOption?.value || "")
+                                    }
+                                    options={availableAgents}
+                                    statusType={agentsLoading ? "loading" : "finished"}
+                                    loadingText="Loading agents..."
+                                />
+                            </FormField>
+                            <FormField label="Endpoint">
+                                <Select
+                                    disabled={
+                                        props.running ||
+                                        props.messageHistory.length > 0 ||
+                                        endpointsLoading
+                                    }
+                                    placeholder={
+                                        endpointsLoading
+                                            ? "Loading endpoints..."
+                                            : "Select endpoint"
+                                    }
+                                    selectedOption={
+                                        qualifier
+                                            ? availableEndpoints.find(
+                                                  (e) => e.value === qualifier,
+                                              ) || null
+                                            : null
+                                    }
+                                    onChange={({ detail }) =>
+                                        setQualifier(detail.selectedOption?.value || "DEFAULT")
+                                    }
+                                    options={availableEndpoints}
+                                    statusType={endpointsLoading ? "loading" : "finished"}
+                                    loadingText="Loading endpoints..."
+                                />
+                            </FormField>
+                        </>
+                    )}
                 </SpaceBetween>
             </SpaceBetween>
         </SpaceBetween>
