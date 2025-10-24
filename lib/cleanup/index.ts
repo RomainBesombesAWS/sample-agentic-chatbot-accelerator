@@ -14,6 +14,7 @@ import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 import * as path from "path";
 import { Shared } from "../shared";
+import { generatePrefix, getTagConditions } from "../shared/utils";
 
 export interface CleanupProps {
     shared: Shared;
@@ -26,6 +27,8 @@ export class Cleanup extends Construct {
 
     constructor(scope: Construct, id: string, props: CleanupProps) {
         super(scope, id);
+
+        const prefix = generatePrefix(this);
 
         // Extract CDK knowledge base IDs to preserve them during cleanup
         const cdkKnowledgeBaseIds = Object.values(props.knowledgeBases)
@@ -47,8 +50,17 @@ export class Cleanup extends Construct {
         const cdkRuleNamesStr = cdkRuleNames.join(",");
 
         // Lambda function that runs cleanup logic on stack deletion
+        const tags = getTagConditions(this);
+        const transformedTags = Object.fromEntries(
+            Object.entries(tags).map(([key, value]) => [
+                key.replace("aws:ResourceTag/", ""),
+                value,
+            ]),
+        );
+
         const cleanupLambda = new lambda.Function(this, "CleanupLambda", {
             runtime: props.shared.pythonRuntime,
+            functionName: `${prefix}-cleanCustomResources`,
             handler: "index.handler",
             code: lambda.Code.fromAsset(path.join(__dirname, "functions", "cleanup-handler")),
             timeout: Duration.minutes(15),
@@ -56,6 +68,8 @@ export class Cleanup extends Construct {
                 KB_INVENTORY_TABLE: props.kbInventoryTable.tableName,
                 CDK_KNOWLEDGE_BASE_IDS: cdkKnowledgeBaseIds,
                 CDK_RULE_NAMES: cdkRuleNamesStr,
+                STACK_TAG: transformedTags.Stack || "_logos",
+                ENVIRONMENT_TAG: transformedTags.Environment || "_tag",
             },
             layers: [props.shared.boto3Layer, props.shared.powerToolsLayer],
             tracing: lambda.Tracing.ACTIVE,
@@ -74,14 +88,34 @@ export class Cleanup extends Construct {
                     "bedrock:GetKnowledgeBase",
                     "bedrock:ListDataSources",
                 ],
-                resources: [`arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:*`], // TODO: Add prefix filtering for multi-stack scenarios
+                resources: [`arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:*`],
                 conditions: {
-                    "ForAnyValue:StringEquals": {
-                        "aws:ResourceTag/Stack": "Logos",
-                    },
+                    StringEquals: getTagConditions(this),
                 },
             }),
         );
+
+        cleanupLambda.role!.addManagedPolicy(
+            iam.ManagedPolicy.fromAwsManagedPolicyName("BedrockAgentCoreFullAccess"),
+        );
+
+        // cleanupLambda.addToRolePolicy(
+        //     new iam.PolicyStatement({
+        //         effect: iam.Effect.ALLOW,
+        //         actions: [
+        //             "bedrock-agentcore:ListAgentRuntimes",
+        //             "bedrock-agentcore:ListTagsForResource",
+        //             "bedrock-agentcore:DeleteAgentRuntime",
+        //             "bedrock-agentcore:DeleteAgentRuntimeEndpoint",
+        //         ],
+        //         resources: [
+        //             `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,
+        //         ],
+        //         conditions: {
+        //             StringEquals: getTagConditions(this),
+        //         },
+        //     }),
+        // );
 
         // Add permissions for EventBridge rule cleanup
         // Restricted to resources tagged with "Logos"
@@ -96,9 +130,7 @@ export class Cleanup extends Construct {
                 ],
                 resources: [`arn:aws:events:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:rule/*`],
                 conditions: {
-                    "ForAnyValue:StringEquals": {
-                        "aws:ResourceTag/Stack": "Logos",
-                    },
+                    StringEquals: getTagConditions(this),
                 },
             }),
         );

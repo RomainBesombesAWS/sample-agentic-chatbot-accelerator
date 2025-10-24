@@ -7,6 +7,7 @@
 
 
 import os
+from dataclasses import dataclass
 from typing import Any, Dict
 
 import boto3
@@ -20,8 +21,8 @@ from botocore.client import BaseClient
 from botocore.exceptions import ClientError
 
 # ------------------------- Lambda Powertools ------------------------ #
-logger = Logger(service="Logos-CleanUp-resources")
-tracer = Tracer()
+logger = Logger(service="logos-cleanUpResources")
+tracer = Tracer(service="logos-cleanUpResources")
 
 
 # ----------------------- Environment Variables ---------------------- #
@@ -39,17 +40,23 @@ CDK_RULE_NAMES = (
 
 KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE")
 
+STACK_TAG = os.environ.get("STACK_TAG", "")
+ENVIRONMENT_TAG = os.environ.get("ENVIRONMENT_TAG", "")
+
 # -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #
 DYNAMODB_RESOURCE = boto3.resource("dynamodb")
 BEDROCK_AGENT_CLIENT = boto3.client("bedrock-agent")
 EVENTS_CLIENT = boto3.client("events")
+BAC_CLIENT = boto3.client("bedrock-agentcore-control")
 
-KB_TABLE = DYNAMODB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+
+KB_TABLE = DYNAMODB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)  # type: ignore
 # -------------------------------------------------------------------- #
 
 
+@tracer.capture_method
 def _process_kb_item(
     item: Dict[str, Any],
     cdk_kb_ids: set,
@@ -187,7 +194,86 @@ def _process_kb_item(
     return True  # Increment cleanup count, no preserved count increment
 
 
-def on_delete(event: CloudFormationCustomResourceEvent):
+@tracer.capture_method
+def _remove_runtimes() -> None:
+    @dataclass
+    class Runtime:
+        arn: str
+        identifier: str
+
+    try:
+        agent_runtimes: list[Runtime] = []
+
+        response = BAC_CLIENT.list_agent_runtimes(maxResults=100)
+        agent_runtimes.extend(
+            [
+                Runtime(
+                    arn=elem.get("agentRuntimeArn", ""),
+                    identifier=elem.get("agentRuntimeId", ""),
+                )
+                for elem in response.get("agentRuntimes", [])
+            ]
+        )
+        while response.get("nextToken"):
+            response = BAC_CLIENT.list_agent_runtimes(maxResults=100)
+            agent_runtimes.extend(
+                [
+                    Runtime(
+                        arn=elem.get("agentRuntimeArn", ""),
+                        identifier=elem.get("agentRuntimeId", ""),
+                    )
+                    for elem in response.get("agentRuntimes", [])
+                ]
+            )
+    except ClientError as err:
+        logger.error(
+            "Failed to fetch AgentCore Runtimes", extra={"rawErrorMessage": str(err)}
+        )
+        logger.warning("Continuing with stack deletion despite cleanup errors")
+        return
+
+    logger.info(f"Retrieved {len(agent_runtimes)} AgentCore runtimes")
+
+    for runtime in agent_runtimes:
+        try:
+            response = BAC_CLIENT.list_tags_for_resource(resourceArn=runtime.arn)
+            tags = response.get("tags", {})
+        except ClientError as err:
+            logger.error(
+                f"Failed to get tags of {runtime.identifier} to check if needs to be deleted",
+                extra={"rawErrorMessage": str(err)},
+            )
+            logger.warning("Continuing with stack deletion despite cleanup errors")
+            continue
+
+        try:
+            if (
+                tags.get("Environment", "_logos") == ENVIRONMENT_TAG
+                and tags.get("Stack", "_tag") == STACK_TAG
+            ):
+                logger.info(
+                    f"Runtime {runtime.identifier} was created by this stack and need to go"
+                )
+                # TODO - think about if/how to handle the following
+                # ! the following will fail if runtimes has custom endpoints attached
+                BAC_CLIENT.delete_agent_runtime(agentRuntimeId=runtime.identifier)
+                logger.info(
+                    f"Deletion of runtime {runtime.identifier} correctly started"
+                )
+
+            # Environment: dev
+            # Stack: logos
+        except ClientError as err:
+            logger.error(
+                f"Failed to delete {runtime.identifier}",
+                extra={"rawErrorMessage": str(err)},
+            )
+            logger.warning("Continuing with stack deletion despite cleanup errors")
+            continue
+
+
+@tracer.capture_method
+def on_delete():
     logger.info("Running cleanup during stack deletion")
 
     try:
@@ -271,6 +357,8 @@ def on_delete(event: CloudFormationCustomResourceEvent):
         # Continue with stack deletion even if cleanup fails
         logger.warning("Continuing with stack deletion despite cleanup errors")
 
+    _remove_runtimes()
+
     # Return success response
     return {
         "status": 200,
@@ -295,7 +383,7 @@ def handler(
     request_type = event.request_type
 
     if request_type == "Delete":
-        return on_delete(event)
+        return on_delete()
 
     msg = f"No action needed for RequestType: {request_type}"
     logger.info(msg)

@@ -33,8 +33,8 @@ app = AppSyncResolver()
 AGENT_TABLE_NAME = None
 CONTAINER_URI = os.environ["CONTAINER_URI"]
 AGENT_CORE_RUNTIME_ROLE_ARN = os.environ["AGENT_CORE_RUNTIME_ROLE_ARN"]
-ENV_PREFIX = os.environ.get("ENV_PREFIX", "dev")
-STACK_ID = os.environ.get("STACK_ID", "logos")
+ENVIRONMENT_TAG = os.environ.get("ENVIRONMENT_TAG")
+STACK_TAG = os.environ.get("STACK_TAG", "logos")
 AGENT_CORE_RUNTIME_TABLE = os.environ["AGENT_CORE_RUNTIME_TABLE"]
 AGENT_CORE_SUMMARY_TABLE = os.environ["AGENT_CORE_SUMMARY_TABLE"]
 GRAPHQL_ENDPOINT = os.environ["GRAPHQL_ENDPOINT"]
@@ -126,9 +126,10 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
         logger.info(f"Creating a new AgentCore runtime for agent {agentName}")
         api_args["agentRuntimeName"] = agentName
         api_args["tags"] = {
-            "Stack": STACK_ID,
-            "Environment": ENV_PREFIX,
+            "Stack": STACK_TAG,
         }
+        if ENVIRONMENT_TAG:
+            api_args["tags"]["Environment"] = ENVIRONMENT_TAG
 
     api_func = (
         BAC_CLIENT.update_agent_runtime
@@ -317,8 +318,8 @@ def tag_agent_core_runtime(
             "name": qualifier,
             "agentRuntimeVersion": agentVersion,
             "tags": {
-                "Stack": STACK_ID,
-                "Environment": ENV_PREFIX,
+                "Stack": STACK_TAG,
+                "Environment": ENVIRONMENT_TAG,
             },
         }
         if description:

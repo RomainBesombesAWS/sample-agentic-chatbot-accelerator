@@ -17,7 +17,7 @@ import { NagSuppressions } from "cdk-nag";
 import * as path from "path";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
-import { generatePrefix } from "../shared/utils";
+import { generatePrefix, getTagConditions } from "../shared/utils";
 
 export interface AgentCoreApisProps {
     readonly api: appsync.GraphqlApi;
@@ -40,6 +40,13 @@ export class AgentCoreApis extends Construct {
         this.operations = [];
 
         // Lambda resolver for AgentCore Runtime Endpoint creation
+        const tags = getTagConditions(this);
+        const transformedTags = Object.fromEntries(
+            Object.entries(tags).map(([key, value]) => [
+                key.replace("aws:ResourceTag/", ""),
+                value,
+            ]),
+        );
         const agentCoreRuntimeCreationResolver = new lambda.Function(
             this,
             "AgentCoreRuntimeCreationResolver",
@@ -61,6 +68,8 @@ export class AgentCoreApis extends Construct {
                     AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
                     GRAPHQL_ENDPOINT: props.api.graphqlUrl,
                     ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
+                    STACK_TAG: transformedTags.Stack || "logos",
+                    ENVIRONMENT_TAG: transformedTags.Environment || "",
                 },
                 runtime: props.shared.pythonRuntime,
                 timeout: cdk.Duration.minutes(3),
