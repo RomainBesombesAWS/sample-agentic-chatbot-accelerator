@@ -42,7 +42,7 @@ AC_CLIENT = boto3.client("bedrock-agentcore", region_name=os.environ.get("AWS_RE
 ACC_CLIENT = boto3.client(
     "bedrock-agentcore-control", region_name=os.environ.get("AWS_REGION")
 )
-
+ACCOUNT_ID = os.environ.get("accountId")
 # -------------------------------------------------------------------- #
 
 
@@ -263,14 +263,11 @@ class InvokeSubAgentTool(AbstractToolObject):
         session_id = tool_context.invocation_state.get("sessionId", str(uuid.uuid4()))
         session_id += f"-sa-{self._agent_name}"
 
-        print(f"[Sub-agent {self._agent_name}] User id: {user_id}")
-        print(f"[Sub-agent {self._agent_name}] Session id: {session_id}")
-
         try:
             payload = json.dumps(
                 {
                     "prompt": query,
-                    "userId": tool_context,
+                    "userId": user_id,
                 }
             ).encode()
 
@@ -280,6 +277,7 @@ class InvokeSubAgentTool(AbstractToolObject):
                 runtimeUserId=user_id,
                 payload=payload,
                 qualifier=self._qualifier,
+                accountId=ACCOUNT_ID,
             )
             response_body = response["response"].read()
             sub_agent_response = json.loads(response_body)

@@ -38,6 +38,7 @@ STACK_ID = os.environ.get("STACK_ID", "logos")
 AGENT_CORE_RUNTIME_TABLE = os.environ["AGENT_CORE_RUNTIME_TABLE"]
 AGENT_CORE_SUMMARY_TABLE = os.environ["AGENT_CORE_SUMMARY_TABLE"]
 GRAPHQL_ENDPOINT = os.environ["GRAPHQL_ENDPOINT"]
+ACCOUNT_ID = os.environ["ACCOUNT_ID"]
 # ---------------------------------------------------------- #
 
 # --------------- Boto3 Clients/Resource ------------------- #
@@ -115,6 +116,7 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
             "agentName": agentName,
             "createdAt": str(created_at),
             "apiEndpoint": GRAPHQL_ENDPOINT,
+            "accountId": ACCOUNT_ID,
         },
     }
     if agent_runtime_id:

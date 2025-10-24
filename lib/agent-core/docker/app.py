@@ -57,7 +57,7 @@ def invoke(payload, context: RequestContext):
             "The agent returned an answer",
             extra={
                 "result": {
-                    "finalAnswer": generated_answer,
+                    "finalAnswerPreview": generated_answer[:100],
                     "thinkingProcess": rationale,
                 }
             },

@@ -60,6 +60,7 @@ export class AgentCoreApis extends Construct {
                     AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
                     AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
                     GRAPHQL_ENDPOINT: props.api.graphqlUrl,
+                    ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
                 },
                 runtime: props.shared.pythonRuntime,
                 timeout: cdk.Duration.minutes(3),
