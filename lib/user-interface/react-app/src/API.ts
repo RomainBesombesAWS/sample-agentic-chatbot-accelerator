@@ -15,8 +15,8 @@ export type DeleteSessionResult = {
   deleted: boolean,
 };
 
-export type DeleteConfigurationResult = {
-  __typename: "DeleteConfigurationResult",
+export type DeleteDocumentResult = {
+  __typename: "DeleteDocumentResult",
   id?: string | null,
   deleted: boolean,
 };
@@ -36,12 +36,6 @@ export enum ResponseStatus {
   ALREADY_EXISTS = "ALREADY_EXISTS",
 }
 
-
-export type DeleteDocumentResult = {
-  __typename: "DeleteDocumentResult",
-  id?: string | null,
-  deleted: boolean,
-};
 
 export type AgentCoreRuntimeResult = {
   __typename: "AgentCoreRuntimeResult",
@@ -70,15 +64,6 @@ export type SessionHistoryItem = {
   references?: string | null,
   feedback?: string | null,
   rationale?: string | null,
-};
-
-export type Configuration = {
-  __typename: "Configuration",
-  id: string,
-  isCustom?: boolean | null,
-  value: string,
-  executionMode?: string | null,
-  isFavorite?: boolean | null,
 };
 
 export type KnowledgeBase = {
@@ -183,44 +168,6 @@ export type RenameSessionMutationVariables = {
 
 export type RenameSessionMutation = {
   renameSession?: boolean | null,
-};
-
-export type DeleteConfigurationMutationVariables = {
-  configName: string,
-};
-
-export type DeleteConfigurationMutation = {
-  deleteConfiguration?:  {
-    __typename: "DeleteConfigurationResult",
-    id?: string | null,
-    deleted: boolean,
-  } | null,
-};
-
-export type CreateConfigurationMutationVariables = {
-  configName: string,
-  configValue: string,
-  executionMode: string,
-};
-
-export type CreateConfigurationMutation = {
-  createConfiguration?:  {
-    __typename: "AdminOpsResult",
-    id?: string | null,
-    status: ResponseStatus,
-  } | null,
-};
-
-export type ShareConfigurationMutationVariables = {
-  configName: string,
-};
-
-export type ShareConfigurationMutation = {
-  shareConfiguration?:  {
-    __typename: "AdminOpsResult",
-    id?: string | null,
-    status: ResponseStatus,
-  } | null,
 };
 
 export type UpdateFavoriteConfigurationMutationVariables = {
@@ -460,20 +407,6 @@ export type GetPresignedUrlQueryVariables = {
 
 export type GetPresignedUrlQuery = {
   getPresignedUrl?: string | null,
-};
-
-export type ListConfigurationsQueryVariables = {
-};
-
-export type ListConfigurationsQuery = {
-  listConfigurations:  Array< {
-    __typename: "Configuration",
-    id: string,
-    isCustom?: boolean | null,
-    value: string,
-    executionMode?: string | null,
-    isFavorite?: boolean | null,
-  } >,
 };
 
 export type GetFavoriteConfigurationQueryVariables = {

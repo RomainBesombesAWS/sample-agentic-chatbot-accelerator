@@ -44,11 +44,6 @@ type DeleteSessionResult @aws_cognito_user_pools {
     deleted: Boolean!
 }
 
-type DeleteConfigurationResult @aws_cognito_user_pools {
-    id: String,
-    deleted: Boolean!
-}
-
 enum ResponseStatus {
     SUCCESSFUL
     INVALID_CONFIG
@@ -126,10 +121,7 @@ type Mutation {
     deleteUserSessions: [DeleteSessionResult!] @aws_cognito_user_pools
     deleteSession(id: String!): DeleteSessionResult @aws_cognito_user_pools
     renameSession(id: String!, title: String!): Boolean @aws_cognito_user_pools
-    # Configurations
-    deleteConfiguration(configName: String!): DeleteConfigurationResult @aws_cognito_user_pools
-    createConfiguration(configName: String!, configValue: String!, executionMode: String!): AdminOpsResult @aws_cognito_user_pools
-    shareConfiguration(configName: String!): AdminOpsResult @aws_cognito_user_pools
+    # Favorite Runtime
     updateFavoriteConfiguration(configName: String!): String @aws_cognito_user_pools
     # Feedback
     publishFeedback(feedback: String!, messageId: String!, messageType:String!, sessionId: String!): Boolean @aws_cognito_user_pools
@@ -163,7 +155,6 @@ type Query {
     getSession(id: String!): Session @aws_cognito_user_pools
     getPresignedUrl(s3Uri: String!, pageNumber: Int, privateDataRole: Boolean): String @aws_cognito_user_pools
     # Configurations
-    listConfigurations: [Configuration!]! @aws_cognito_user_pools
     getFavoriteConfiguration: String @aws_cognito_user_pools
     # Knowledge bases
     listKnowledgeBases: [KnowledgeBase!]! @aws_cognito_user_pools

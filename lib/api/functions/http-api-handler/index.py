@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, Dict
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import AppSyncResolver
 from aws_lambda_powertools.logging import correlation_paths
-from routes.configs import router as configs_router
+from genai_core.exceptions import LogosException
+from pydantic import ValidationError
 from routes.feedback import router as feedback_router
 from routes.knowledge_bases import router as kb_router
 from routes.metadata import router as metadata_router
@@ -31,7 +32,6 @@ logger = Logger(service="graphQL-staticAPI")
 app = AppSyncResolver()
 app.include_router(sessions_router)
 app.include_router(s3access_router)
-app.include_router(configs_router)
 app.include_router(feedback_router)
 app.include_router(kb_router)
 app.include_router(metadata_router)
@@ -44,10 +44,25 @@ app.include_router(strands_router)
 )
 @tracer.capture_method
 def handler(event: Dict, context: LambdaContext):
-    logger.info(
-        "Incoming request for {}".format(event["info"]["fieldName"]),
-        arguments=event["arguments"],
-        identify=event["identity"],
-    )
-    # TODO add error handling
-    return app.resolve(event, context)
+    try:
+        logger.info(
+            "Incoming API request",
+            extra={
+                "payload": {
+                    "fieldName": event.get("info", {}).get("fieldName"),
+                    "arguments": event.get("arguments"),
+                    "identity": event.get("identity"),
+                }
+            },
+        )
+        return app.resolve(event, context)
+    except ValidationError as e:
+        errors = e.errors(include_url=False, include_context=False, include_input=False)
+        logger.warning("Validation error", errors=errors)
+        raise ValueError(f"Invalid request. Details: {errors}")
+    except LogosException as e:
+        logger.warning(str(e))
+        raise e
+    except Exception as e:
+        logger.exception(e)
+        raise RuntimeError("Something went wrong")

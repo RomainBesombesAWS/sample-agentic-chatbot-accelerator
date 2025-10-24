@@ -56,47 +56,6 @@ export const renameSession = /* GraphQL */ `mutation RenameSession($id: String!,
   APITypes.RenameSessionMutationVariables,
   APITypes.RenameSessionMutation
 >;
-export const deleteConfiguration = /* GraphQL */ `mutation DeleteConfiguration($configName: String!) {
-  deleteConfiguration(configName: $configName) {
-    id
-    deleted
-    __typename
-  }
-}
-` as GeneratedMutation<
-  APITypes.DeleteConfigurationMutationVariables,
-  APITypes.DeleteConfigurationMutation
->;
-export const createConfiguration = /* GraphQL */ `mutation CreateConfiguration(
-  $configName: String!
-  $configValue: String!
-  $executionMode: String!
-) {
-  createConfiguration(
-    configName: $configName
-    configValue: $configValue
-    executionMode: $executionMode
-  ) {
-    id
-    status
-    __typename
-  }
-}
-` as GeneratedMutation<
-  APITypes.CreateConfigurationMutationVariables,
-  APITypes.CreateConfigurationMutation
->;
-export const shareConfiguration = /* GraphQL */ `mutation ShareConfiguration($configName: String!) {
-  shareConfiguration(configName: $configName) {
-    id
-    status
-    __typename
-  }
-}
-` as GeneratedMutation<
-  APITypes.ShareConfigurationMutationVariables,
-  APITypes.ShareConfigurationMutation
->;
 export const updateFavoriteConfiguration = /* GraphQL */ `mutation UpdateFavoriteConfiguration($configName: String!) {
   updateFavoriteConfiguration(configName: $configName)
 }

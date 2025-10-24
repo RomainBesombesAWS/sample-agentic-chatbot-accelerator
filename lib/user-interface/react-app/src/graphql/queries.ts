@@ -71,20 +71,6 @@ export const getPresignedUrl = /* GraphQL */ `query GetPresignedUrl(
   APITypes.GetPresignedUrlQueryVariables,
   APITypes.GetPresignedUrlQuery
 >;
-export const listConfigurations = /* GraphQL */ `query ListConfigurations {
-  listConfigurations {
-    id
-    isCustom
-    value
-    executionMode
-    isFavorite
-    __typename
-  }
-}
-` as GeneratedQuery<
-  APITypes.ListConfigurationsQueryVariables,
-  APITypes.ListConfigurationsQuery
->;
 export const getFavoriteConfiguration = /* GraphQL */ `query GetFavoriteConfiguration {
   getFavoriteConfiguration
 }

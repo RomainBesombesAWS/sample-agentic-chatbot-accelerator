@@ -10,7 +10,6 @@ The following read operations are available through the GraphQL API:
 - `getSession`: Fetches detailed information for a single conversation session by its unique identifier.
 - `getPresignedUrl`: Generates temporary authenticated access URLs for S3 objects. Parameters include: S3 URI of the object (required), and the page number for paginated content (optional). The presigned URLs expire after 10 minutes and are regenerated on-demand when users access source links.
 - `getData` Get data from file on S3.
-- `listConfigurations`: Returns both user-specific custom configurations and globally shared configurations available across all users.
 - `listKnowledgeBases`: Retrieves all Knowledge Bases associated with the Logos stack
 - `listDataSources`: Retrieves all S3 Data Sources connected to a specified Knowledge Base
 - `listDocuments`: Retrieves all documents within a specified S3 Data Source
@@ -33,8 +32,6 @@ The following write operations are available through the GraphQL API:
 - `deleteUserSessions`: Performs a bulk deletion of all sessions associated with a specific user from the DynamoDB sessions table.
 - `deleteSession`: Removes a single specified session from the system.
 - `publishResponse`: Handles the publication of model-generated content in two modes: 1) **Streaming Tokens**: Directly published to the API for real-time streaming; 2) **Complete Responses**: Routed through the message broker and outbound queue for guaranteed delivery. This mutation uses `aws_iam` authorization and is exclusively called by backend Lambda functions. The dual-path approach ensures optimal streaming performance while maintaining fault tolerance for final responses.
-- `createConfiguration`: Establishes user-specific custom configurations for Bedrock Knowledge Base. These configurations are private and accessible only to the creating user.
-- `deleteConfiguration`: Removes custom configurations. Protected shared configurations cannot be deleted through this mutation.
 - `publishFeedback`: Submits feedback for a specific message within a session. The target message must exist in the DynamoDB sessions table
 - `deleteDocument`: Removes a specified document from a Knowledge Base
 
