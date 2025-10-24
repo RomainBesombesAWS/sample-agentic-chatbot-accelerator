@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Callable, Optional
 from genai_core.exceptions import UserNotFoundException
 
 if TYPE_CHECKING:
-    from aws_lambda_powertools.event_handler.appsync import Router
+    from aws_lambda_powertools.event_handler.graphql_appsync.router import Router
 
 
 def get_user_id(router: Router) -> Optional[str]:

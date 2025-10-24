@@ -8,7 +8,6 @@ import { LogosAgentCoreContainer } from "./agent-core";
 import { ChatbotApi } from "./api";
 import { Authentication } from "./authentication";
 import { Cleanup } from "./cleanup";
-import { DataPrivateBucket } from "./data-private";
 import { DataProcessing } from "./data-processing";
 import { GenAIInterface } from "./genai-interface";
 import { Guardrail } from "./guardrail";
@@ -78,10 +77,6 @@ export class LogosStack extends cdk.Stack {
             ]),
         );
 
-        const dataPrivateBucket = new DataPrivateBucket(this, "DataPrivateBucketConstruct", {
-            config: props.config,
-        });
-
         const guardrails: { [key: string]: Guardrail } = Object.fromEntries(
             Object.entries(props.config.guardrailParameters ?? {}).map(([_name, _config]) => [
                 _name,
@@ -115,8 +110,6 @@ export class LogosStack extends cdk.Stack {
             kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
             vectorCollection: VectorKnowledgeBase.getOssVectorStore(),
             kbRole: VectorKnowledgeBase.getKbRole(),
-            dataPrivateBucket: dataPrivateBucket.dataPrivateBucket,
-            dataPrivateBucketAccessRole: dataPrivateBucket.dataPrivateBucketAccessRole,
             queueStartPipeline: DataProcessing._queueStartPipeline,
             agentCoreContainer: agentCoreInfra.imageAsset,
             agentCoreExecutionRole: agentCoreInfra.executionRole,

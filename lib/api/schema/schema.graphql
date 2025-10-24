@@ -13,14 +13,6 @@ type SessionHistoryItem @aws_cognito_user_pools {
     rationale: String
 }
 
-type Configuration @aws_cognito_user_pools {
-    id: String!
-    isCustom: Boolean
-    value: String!
-    executionMode: String
-    isFavorite: Boolean
-}
-
 type Session @aws_cognito_user_pools {
     id: String!
     title: String
@@ -29,14 +21,6 @@ type Session @aws_cognito_user_pools {
     runtimeVersion: String!
     endpoint: String!
     history: [SessionHistoryItem]
-}
-
-
-type Model @aws_cognito_user_pools {
-    name: String!
-    provider: String!
-    inputModalities: [String!]!
-    outputModalities: [String!]!
 }
 
 type DeleteSessionResult @aws_cognito_user_pools {
@@ -153,7 +137,7 @@ type Subscription {
 type Query {
     listSessions: [Session!]! @aws_cognito_user_pools
     getSession(id: String!): Session @aws_cognito_user_pools
-    getPresignedUrl(s3Uri: String!, pageNumber: Int, privateDataRole: Boolean): String @aws_cognito_user_pools
+    getPresignedUrl(s3Uri: String!, pageNumber: Int): String @aws_cognito_user_pools
     # Configurations
     getFavoriteConfiguration: String @aws_cognito_user_pools
     # Knowledge bases
@@ -165,8 +149,6 @@ type Query {
     checkOnProcessCompleted(s3ObjectNames: [String!]!): Boolean @aws_cognito_user_pools
     checkOnDocumentsRemoved(s3ObjectNames: [String!]!): Boolean @aws_cognito_user_pools
     checkOnSyncInProgress(kbId: String!): Boolean @aws_cognito_user_pools
-    # Data
-    getData(s3Uri: String!, privateDataRole: Boolean): String! @aws_cognito_user_pools
     # Metadata
     getDocumentMetadata(documentId: String!): String! @aws_cognito_user_pools
     # Strands

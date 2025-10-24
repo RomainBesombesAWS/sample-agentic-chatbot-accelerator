@@ -402,7 +402,6 @@ export type GetSessionQuery = {
 export type GetPresignedUrlQueryVariables = {
   s3Uri: string,
   pageNumber?: number | null,
-  privateDataRole?: boolean | null,
 };
 
 export type GetPresignedUrlQuery = {
@@ -498,15 +497,6 @@ export type CheckOnSyncInProgressQueryVariables = {
 
 export type CheckOnSyncInProgressQuery = {
   checkOnSyncInProgress?: boolean | null,
-};
-
-export type GetDataQueryVariables = {
-  s3Uri: string,
-  privateDataRole?: boolean | null,
-};
-
-export type GetDataQuery = {
-  getData: string,
 };
 
 export type GetDocumentMetadataQueryVariables = {

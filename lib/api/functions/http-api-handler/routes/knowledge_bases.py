@@ -13,7 +13,7 @@ from typing import Any, Dict, Mapping, Optional, Sequence
 import boto3
 import pydantic
 from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.event_handler.appsync import Router
+from aws_lambda_powertools.event_handler.graphql_appsync.router import Router
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 from genai_core.aoss.index_ops import IndexManager

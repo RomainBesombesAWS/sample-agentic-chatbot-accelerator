@@ -9,7 +9,6 @@ The following read operations are available through the GraphQL API:
 - `listSessions`: Retrieves all conversation threads associated with a specific user from the DynamoDB sessions table. Each session represents a distinct conversation context.
 - `getSession`: Fetches detailed information for a single conversation session by its unique identifier.
 - `getPresignedUrl`: Generates temporary authenticated access URLs for S3 objects. Parameters include: S3 URI of the object (required), and the page number for paginated content (optional). The presigned URLs expire after 10 minutes and are regenerated on-demand when users access source links.
-- `getData` Get data from file on S3.
 - `listKnowledgeBases`: Retrieves all Knowledge Bases associated with the Logos stack
 - `listDataSources`: Retrieves all S3 Data Sources connected to a specified Knowledge Base
 - `listDocuments`: Retrieves all documents within a specified S3 Data Source

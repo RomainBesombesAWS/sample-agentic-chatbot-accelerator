@@ -38,8 +38,6 @@ export interface ChatbotApiProps {
     readonly kbInventoryTable: dynamodb.Table;
     readonly vectorCollection: VectorCollection;
     readonly kbRole: iam.IRole;
-    readonly dataPrivateBucket: s3.Bucket;
-    readonly dataPrivateBucketAccessRole: iam.Role;
     readonly queueStartPipeline: cdk.aws_sqs.Queue;
     readonly agentCoreContainer: DockerImageAsset;
     agentCoreExecutionRole: iam.Role; // not readonly because execution role expanded to read from DynamoDB
