@@ -78,7 +78,7 @@ export class Cleanup extends Construct {
         props.kbInventoryTable.grantReadData(cleanupLambda);
 
         // Add permissions for Bedrock knowledge base cleanup
-        // Restricted to resources tagged with "Logos"
+        // Restricted to resources tagged with "logos"
         cleanupLambda.addToRolePolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,

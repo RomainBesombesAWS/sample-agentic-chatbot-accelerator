@@ -22,7 +22,7 @@ import * as path from "path";
 
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
-import { generatePrefix } from "../shared/utils";
+import { generatePrefix, getTagConditions } from "../shared/utils";
 
 export interface HttpApiBackendProps {
     readonly shared: Shared;
@@ -51,6 +51,14 @@ export class HttpApiBackend extends Construct {
 
         const prefix = generatePrefix(this);
 
+        const tags = getTagConditions(this);
+        const transformedTags = Object.fromEntries(
+            Object.entries(tags).map(([key, value]) => [
+                key.replace("aws:ResourceTag/", ""),
+                value,
+            ]),
+        );
+
         const lambdaResolver = new lambda.Function(this, "HttpApiHandler", {
             functionName: `${prefix}-httpApiHandler`,
             code: props.shared.sharedCode.bundleWithLambdaAsset(
@@ -72,7 +80,8 @@ export class HttpApiBackend extends Construct {
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 CONFIGURATION_TABLE_NAME: props.configTable.tableName,
                 FAVORITE_CONFIGURATION_TABLE_NAME: props.favoriteRuntimeTable.tableName,
-                ENV_PREFIX: props.config.prefix,
+                STACK_NAME: transformedTags.Stack || "logos",
+                ENV_PREFIX: transformedTags.Environment || "_tag",
                 DOCUMENT_TABLE_NAME: props.documentTable.tableName,
                 KB_INVENTORY_TABLE_NAME: props.kbInventoryTable.tableName,
                 KB_ROLE_ARN: props.kbRole.roleArn,

@@ -55,7 +55,7 @@ DOCUMENT_TABLE_NAME = os.environ.get("DOCUMENT_TABLE_NAME")
 KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE_NAME")
 KB_ROLE_ARN = os.environ.get("KB_ROLE_ARN")
 COLLECTION_ID = os.environ.get("COLLECTION_ID")
-STACK_NAME = os.environ.get("STACK_NAME", "Logos")
+STACK_NAME = os.environ.get("STACK_NAME", "logos")
 DATA_BUCKET_ARN = os.environ.get("DATA_BUCKET_ARN")
 START_PIPELINE_QUEUE_ARN = os.environ["START_PIPELINE_QUEUE_ARN"]
 # ------------------------------------------------------------------------ #
@@ -919,6 +919,12 @@ def _create_kb_with_retry(
     opensearchServerlessConfiguration: Dict,
 ) -> Mapping:
     """Helper function to create a knowledge base with retry logic."""
+    tags = {
+        "Stack": STACK_NAME.lower(),
+        "CreatedBy": user_id,
+    }
+    if ENV_PREFIX:
+        tags["Environment"] = ENV_PREFIX.lower()
     args = {
         "name": kb_props.name,
         "roleArn": KB_ROLE_ARN,
@@ -938,11 +944,7 @@ def _create_kb_with_retry(
             "type": "OPENSEARCH_SERVERLESS",
             "opensearchServerlessConfiguration": opensearchServerlessConfiguration,
         },
-        "tags": {
-            "Stack": STACK_NAME,
-            "Environment": ENV_PREFIX,
-            "CreatedBy": user_id,
-        },
+        "tags": tags,
     }
     if kb_props.description:
         args["description"] = kb_props.description
