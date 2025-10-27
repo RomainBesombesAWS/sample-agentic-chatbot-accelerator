@@ -12,12 +12,12 @@ from aws_lambda_powertools.event_handler import AppSyncResolver
 from aws_lambda_powertools.logging import correlation_paths
 from genai_core.exceptions import LogosException
 from pydantic import ValidationError
+from routes.ai_tools import router as ai_tools_router
 from routes.feedback import router as feedback_router
 from routes.knowledge_bases import router as kb_router
 from routes.metadata import router as metadata_router
 from routes.s3access import router as s3access_router
 from routes.sessions import router as sessions_router
-from routes.strands import router as strands_router
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -35,7 +35,7 @@ app.include_router(s3access_router)
 app.include_router(feedback_router)
 app.include_router(kb_router)
 app.include_router(metadata_router)
-app.include_router(strands_router)
+app.include_router(ai_tools_router)
 # -------------------------------------------- #
 
 

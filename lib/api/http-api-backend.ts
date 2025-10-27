@@ -30,6 +30,7 @@ export interface HttpApiBackendProps {
     readonly userPool: cognito.UserPool;
     readonly sessionsTable: dynamodb.Table;
     readonly favoriteRuntimeTable: dynamodb.Table;
+    readonly toolRegistryTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly api: appsync.GraphqlApi;
     readonly dataBucket: s3.Bucket;
@@ -76,6 +77,7 @@ export class HttpApiBackend extends Construct {
                 SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
                 FAVORITE_CONFIGURATION_TABLE_NAME: props.favoriteRuntimeTable.tableName,
+                TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
                 STACK_NAME: transformedTags.Stack || "logos",
                 ENV_PREFIX: transformedTags.Environment || "_tag",
                 DOCUMENT_TABLE_NAME: props.documentTable.tableName,
@@ -151,6 +153,7 @@ export class HttpApiBackend extends Construct {
         props.dataBucket.grantReadWrite(lambdaResolver);
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.favoriteRuntimeTable.grantReadWriteData(lambdaResolver);
+        props.toolRegistryTable.grantReadData(lambdaResolver);
         props.documentTable.grantReadWriteData(lambdaResolver);
         props.kbInventoryTable.grantReadWriteData(lambdaResolver);
         lambdaResolver.addToRolePolicy(

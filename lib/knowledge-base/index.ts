@@ -411,6 +411,9 @@ export class VectorKnowledgeBase extends Construct {
                 sortKey: { name: "DataSourceId", type: dynamodb.AttributeType.STRING },
                 billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
                 removalPolicy: cdk.RemovalPolicy.DESTROY,
+                pointInTimeRecoverySpecification: {
+                    pointInTimeRecoveryEnabled: true,
+                },
             });
         }
         return this._kbInventoryTable;

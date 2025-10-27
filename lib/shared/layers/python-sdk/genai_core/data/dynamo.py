@@ -12,9 +12,8 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import boto3
 from botocore.exceptions import ClientError
-from genai_core.bedrock.types import ChatbotMessage, ERole
 from genai_core.exceptions import ReadFromDynamoError, WriteToDynamoError
-from genai_core.types import EChatbotMode
+from genai_core.types import ChatbotMessage, EChatbotMode, ERole
 
 if TYPE_CHECKING:
     from aws_lambda_powertools import Logger

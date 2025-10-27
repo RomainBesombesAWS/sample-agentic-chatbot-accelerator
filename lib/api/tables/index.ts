@@ -3,6 +3,7 @@
 This is AWS Content subject to the terms of the Customer Agreement
 */
 
+import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { Construct } from "constructs";
@@ -21,6 +22,7 @@ export class ChatbotDynamoDBTables extends Construct {
     public readonly agentCoreRuntimeTable: dynamodb.Table;
     public readonly agentCoreSummaryTable: dynamodb.Table;
     public readonly favoriteRuntimeTable: dynamodb.Table;
+    public readonly toolRegistryTable: dynamodb.Table;
     public readonly byUserIdIndex: string = "byUserId";
 
     constructor(scope: Construct, id: string, config: SystemConfig) {
@@ -108,9 +110,35 @@ export class ChatbotDynamoDBTables extends Construct {
             },
         });
 
+        // Tool registry table
+        const toolRegistry = new dynamodb.Table(this, "ToolRegistry", {
+            tableName: `${prefix}-toolRegistryTable`,
+            partitionKey: {
+                name: "ToolName",
+                type: dynamodb.AttributeType.STRING,
+            },
+            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+            encryption: dynamodb.TableEncryption.AWS_MANAGED,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            pointInTimeRecoverySpecification: {
+                pointInTimeRecoveryEnabled: true,
+            },
+        });
+        new DynamoDBSeeder(this, "ToolRegistrySeeder", {
+            table: toolRegistry,
+            seeds: Seeds.fromInline(
+                config.toolRegistry.map((tool) => ({
+                    ToolName: tool.name,
+                    ToolDescription: tool.description,
+                    InvokesSubAgent: tool.invokesSubAgent,
+                })),
+            ),
+        });
+
         this.sessionsTable = sessionsTable;
         this.favoriteRuntimeTable = favoriteTable;
         this.agentCoreRuntimeTable = agentCoreRuntimeTable;
         this.agentCoreSummaryTable = agentCoreSummaryTable;
+        this.toolRegistryTable = toolRegistry;
     }
 }

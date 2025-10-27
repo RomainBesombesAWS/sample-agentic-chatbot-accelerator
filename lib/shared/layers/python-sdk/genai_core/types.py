@@ -15,8 +15,6 @@ DEFAULT_ANSWER = "Sorry, something went wrong. Can you please reformulate your q
 
 
 class EFramework(Enum):
-    BEDROCK_MANAGED = "BEDROCK_MANAGED"
-    STRANDS = "STRANDS"
     AGENT_CORE = "AGENT_CORE"
 
 
@@ -99,8 +97,3 @@ class ChatbotMessage(BaseModel):
             return self.content[0]["text"]  # type: ignore
 
         return json.dumps(self.content[0])
-
-
-class Token(BaseModel):
-    position: int
-    value: str

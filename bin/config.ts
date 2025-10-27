@@ -66,6 +66,21 @@ export function getConfig(): SystemConfig {
             "Nova Pro": "[REGION-PREFIX].amazon.nova-pro-v1:0",
             "Nova Premier": "[REGION-PREFIX].amazon.nova-premier-v1:0",
         },
+
+        toolRegistry: [
+            {
+                name: "get_current_time",
+                description:
+                    "Get the current date and time in the specified timezone. Helpful when user refers to relative time (yesterday, today, this year, now, etc.)",
+                invokesSubAgent: false,
+            },
+            {
+                name: "invoke_subagent",
+                description:
+                    "Invoke a sub-agent to handle specialized tasks or domain-specific queries that require dedicated processing",
+                invokesSubAgent: true,
+            },
+        ],
     };
 }
 

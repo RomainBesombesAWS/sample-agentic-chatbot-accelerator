@@ -133,6 +133,12 @@ export interface DataProcessingParameters {
     languageCode: string;
 }
 
+interface Tool {
+    name: string;
+    description: string;
+    invokesSubAgent: boolean;
+}
+
 /**
  * Configuration interface for the CDK deployment
  *
@@ -176,4 +182,6 @@ export interface SystemConfig {
     };
 
     supportedModels: Record<string, string>;
+
+    toolRegistry: Tool[];
 }
