@@ -127,39 +127,6 @@ export class LogosStack extends cdk.Stack {
             ),
             api: api.graphqlApi,
         });
-        api.messagesTopic.addSubscription(
-            new subscriptions.SqsSubscription(genaiInterface.bedrockIngestionQueue, {
-                filterPolicyWithMessageBody: {
-                    direction: sns.FilterOrPolicy.filter(
-                        sns.SubscriptionFilter.stringFilter({
-                            allowlist: [Direction.In],
-                        }),
-                    ),
-                    framework: sns.FilterOrPolicy.filter(
-                        sns.SubscriptionFilter.stringFilter({
-                            allowlist: [Framework.BEDROCK_MANAGED],
-                        }),
-                    ),
-                },
-            }),
-        );
-
-        api.messagesTopic.addSubscription(
-            new subscriptions.SqsSubscription(genaiInterface.strandsIngestionQueue, {
-                filterPolicyWithMessageBody: {
-                    direction: sns.FilterOrPolicy.filter(
-                        sns.SubscriptionFilter.stringFilter({
-                            allowlist: [Direction.In],
-                        }),
-                    ),
-                    framework: sns.FilterOrPolicy.filter(
-                        sns.SubscriptionFilter.stringFilter({
-                            allowlist: [Framework.STRANDS],
-                        }),
-                    ),
-                },
-            }),
-        );
 
         api.messagesTopic.addSubscription(
             new subscriptions.SqsSubscription(genaiInterface.agentCoreIngestionQueue, {
