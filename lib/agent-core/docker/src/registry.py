@@ -44,8 +44,13 @@ ACC_CLIENT = boto3.client(
 )
 ACCOUNT_ID = os.environ.get("accountId")
 
-TABLE = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION")).Table(os.environ["toolRegistry"])  # type: ignore
 # -------------------------------------------------------------------- #
+
+TABLE = None
+if "toolRegistry" in os.environ:
+    TABLE = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION")).Table(os.environ["toolRegistry"])  # type: ignore
+else:
+    raise ValueError("toolRegistry environment variable is required")
 
 
 # -------------------------------------------------------------------- #
@@ -369,17 +374,24 @@ class ToolFactory:
 ## Build tool registry from DynamoDB
 def _load_tools_from_dynamodb() -> dict[str, dict[str, Any]]:
     """Load tools from DynamoDB and map to factory methods."""
-    response = TABLE.scan(Limit=100)
+    response = TABLE.scan(Limit=100)  # type: ignore
     tools = {}
 
-    for item in response.get("Items", []):
-        tool_name = item.get("ToolName", "")
-        if tool_name in TOOL_FACTORY_MAP:
-            tools[tool_name] = {
-                "description": item.get("ToolDescription", ""),
-                "factory": TOOL_FACTORY_MAP[tool_name],
-                "invokes_sub_agent": item.get("InvokesSubAgent", False),
-            }
+    # Handle pagination for large tool registries
+    while True:
+        for item in response.get("Items", []):
+            tool_name = item.get("ToolName", "")
+            if tool_name in TOOL_FACTORY_MAP:
+                tools[tool_name] = {
+                    "description": item.get("ToolDescription", ""),
+                    "factory": TOOL_FACTORY_MAP[tool_name],
+                    "invokes_sub_agent": item.get("InvokesSubAgent", False),
+                }
+
+        # Check if there are more items to scan
+        if "LastEvaluatedKey" not in response:
+            break
+        response = TABLE.scan(Limit=100, ExclusiveStartKey=response["LastEvaluatedKey"])  # type: ignore
 
     # Add special tools
     tools[RETRIEVE_FROM_KB_PREFIX] = {

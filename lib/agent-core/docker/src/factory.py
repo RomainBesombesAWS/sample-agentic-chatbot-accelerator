@@ -41,6 +41,7 @@ MODELS_THAT_SUPPORT_CACHING = (
     "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
     "us.anthropic.claude-3-5-haiku-20241022-v1:0",
 )
+MODELS_WITHOUT_TOP_P = {"anthropic.claude-haiku-4-5-20251001-v1:0"}
 
 
 def create_agent(
@@ -84,8 +85,9 @@ def _create_model(configuration: ModelConfiguration) -> BedrockModel:
         "top_p": configuration.parameters.topP,
         "stop_sequences": configuration.parameters.stopSequences,
     }
-    if configuration.modelId.endswith("anthropic.claude-haiku-4-5-20251001-v1:0"):
+    if any(configuration.modelId.endswith(model) for model in MODELS_WITHOUT_TOP_P):
         del model_args["top_p"]
+
     return BedrockModel(**model_args)
 
 
