@@ -25,7 +25,6 @@ export class Shared extends Construct {
     readonly pythonRuntime: lambda.Runtime = pythonRuntime;
     readonly lambdaArchitecture: lambda.Architecture;
     readonly boto3Layer: lambda.ILayerVersion;
-    readonly strandsLayer: lambda.ILayerVersion;
     readonly powerToolsLayer: lambda.ILayerVersion;
     readonly sharedCode: SharedAssetBundler;
 
@@ -68,17 +67,10 @@ export class Shared extends Construct {
             path: path.join(__dirname, "./layers/boto3-latest"),
         });
 
-        const strandsLayer = new Layer(this, "StrandsLatest", {
-            runtime: pythonRuntime,
-            architecture: this.lambdaArchitecture,
-            path: path.join(__dirname, "./layers/strands-agent"),
-        });
-
         this.sharedCode = new SharedAssetBundler(this, "genai-core", [
             path.join(__dirname, "layers", "python-sdk", "genai_core"),
         ]);
         this.powerToolsLayer = powerToolsLayer;
         this.boto3Layer = boto3Layer.layer;
-        this.strandsLayer = strandsLayer.layer;
     } // End of construct
 }

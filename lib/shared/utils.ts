@@ -142,13 +142,18 @@ export function createLambda(construct: Construct, props: LambdaProps) {
         throw new Error("Must provide either (dir and asset) or code, but not both");
     }
 
+    const logGroup = new logs.LogGroup(construct, `${props.name}LogGroup`, {
+        logGroupName: `/aws/lambda/${props.name}-lg`,
+        retention: logs.RetentionDays.ONE_WEEK,
+        removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
     const common = {
         functionName: props.name,
-
         timeout: cdk.Duration.minutes(props.timeout),
         architecture: props.shared.lambdaArchitecture,
         memorySize: props.memorySize,
-        logRetention: logs.RetentionDays.ONE_WEEK,
+        logGroup: logGroup,
         environment: props.envs,
         tracing: lambda.Tracing.ACTIVE,
         deadLetterQueue: dlq,

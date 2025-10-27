@@ -58,19 +58,21 @@ export class HttpApiBackend extends Construct {
             ]),
         );
 
-        const lambdaResolver = new lambda.Function(this, "HttpApiHandler", {
-            functionName: `${prefix}-httpApiHandler`,
+        const logGroup = new logs.LogGroup(this, "HttpApiResolverLogGroup", {
+            logGroupName: `/aws/lambda/${prefix}-httpApiResolver`,
+            retention: logs.RetentionDays.ONE_WEEK,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+        });
+
+        const lambdaResolver = new lambda.Function(this, "HttpApiResolver", {
+            functionName: `${prefix}-httpApiResolver`,
             code: props.shared.sharedCode.bundleWithLambdaAsset(
                 path.join(__dirname, "./functions/http-api-handler"),
             ),
             handler: "index.handler",
             architecture: props.shared.lambdaArchitecture,
-            layers: [
-                props.shared.powerToolsLayer,
-                props.shared.boto3Layer,
-                props.shared.strandsLayer, // TODO - check if you remove this with better backend design
-            ],
-            logRetention: logs.RetentionDays.ONE_WEEK,
+            layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
+            logGroup: logGroup,
             memorySize: 512,
             environment: {
                 ...props.shared.defaultEnvironmentVariables,

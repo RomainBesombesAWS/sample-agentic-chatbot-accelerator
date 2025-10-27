@@ -48,36 +48,38 @@ export class AgentCoreApis extends Construct {
                 value,
             ]),
         );
-        const agentCoreRuntimeCreationResolver = new lambda.Function(
-            this,
-            "AgentCoreRuntimeCreationResolver",
-            {
-                functionName: `${prefix}-createRuntimeResolver`,
-                code: props.shared.sharedCode.bundleWithLambdaAsset(
-                    path.join(__dirname, "./functions/create-agentcore-runtime-handler"),
-                ),
-                handler: "index.handler",
-                architecture: props.shared.lambdaArchitecture,
-                layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
-                logRetention: logs.RetentionDays.ONE_WEEK,
-                memorySize: 128,
-                environment: {
-                    ...props.shared.defaultEnvironmentVariables,
-                    CONTAINER_URI: props.agentCoreContainer.imageUri,
-                    AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
-                    AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
-                    AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
-                    TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
-                    GRAPHQL_ENDPOINT: props.api.graphqlUrl,
-                    ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
-                    STACK_TAG: transformedTags.Stack || "logos",
-                    ENVIRONMENT_TAG: transformedTags.Environment || "",
-                },
-                runtime: props.shared.pythonRuntime,
-                timeout: cdk.Duration.minutes(3),
-                tracing: lambda.Tracing.ACTIVE,
+        const logGroup = new logs.LogGroup(this, "AgentCoreResolverLogGroup", {
+            logGroupName: `/aws/lambda/${prefix}-agentCoreResolver`,
+            retention: logs.RetentionDays.ONE_WEEK,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+        });
+
+        const agentCoreRuntimeCreationResolver = new lambda.Function(this, "AgentCoreResolver", {
+            functionName: `${prefix}-agentCoreResolver`,
+            code: props.shared.sharedCode.bundleWithLambdaAsset(
+                path.join(__dirname, "./functions/create-agentcore-runtime-handler"),
+            ),
+            handler: "index.handler",
+            architecture: props.shared.lambdaArchitecture,
+            layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
+            logGroup: logGroup,
+            memorySize: 128,
+            environment: {
+                ...props.shared.defaultEnvironmentVariables,
+                CONTAINER_URI: props.agentCoreContainer.imageUri,
+                AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
+                AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
+                AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
+                TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
+                GRAPHQL_ENDPOINT: props.api.graphqlUrl,
+                ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
+                STACK_TAG: transformedTags.Stack || "logos",
+                ENVIRONMENT_TAG: transformedTags.Environment || "",
             },
-        );
+            runtime: props.shared.pythonRuntime,
+            timeout: cdk.Duration.minutes(3),
+            tracing: lambda.Tracing.ACTIVE,
+        });
         // Permissions
         // TODO - shall I reorganize code to avoid modifying this property
         props.api.grantMutation(props.agentCoreExecutionRole, "publishResponse");
