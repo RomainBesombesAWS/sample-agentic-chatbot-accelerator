@@ -18,7 +18,6 @@ import { generatePrefix } from "../../shared/utils";
  */
 export class ChatbotDynamoDBTables extends Construct {
     public readonly sessionsTable: dynamodb.Table;
-    public readonly agentsTable: dynamodb.Table;
     public readonly agentCoreRuntimeTable: dynamodb.Table;
     public readonly agentCoreSummaryTable: dynamodb.Table;
     public readonly favoriteRuntimeTable: dynamodb.Table;
@@ -55,24 +54,6 @@ export class ChatbotDynamoDBTables extends Construct {
             },
         });
 
-        // agents' table
-        const agentTable = new dynamodb.Table(this, "AgentsTable", {
-            tableName: `${prefix}-agentsTable`,
-            partitionKey: {
-                name: "AgentName",
-                type: dynamodb.AttributeType.STRING,
-            },
-            sortKey: {
-                name: "AgentVersion",
-                type: dynamodb.AttributeType.NUMBER,
-            },
-            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-            encryption: dynamodb.TableEncryption.AWS_MANAGED,
-            removalPolicy: cdk.RemovalPolicy.DESTROY,
-            pointInTimeRecoverySpecification: {
-                pointInTimeRecoveryEnabled: true,
-            },
-        });
         const agentCoreRuntimeTable = new dynamodb.Table(this, "AgentCoreRuntimeCfgTable", {
             tableName: `${prefix}-agentCoreRuntimeCfgTable`,
             partitionKey: {
@@ -128,7 +109,6 @@ export class ChatbotDynamoDBTables extends Construct {
         });
 
         this.sessionsTable = sessionsTable;
-        this.agentsTable = agentTable;
         this.favoriteRuntimeTable = favoriteTable;
         this.agentCoreRuntimeTable = agentCoreRuntimeTable;
         this.agentCoreSummaryTable = agentCoreSummaryTable;

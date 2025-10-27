@@ -3,10 +3,8 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ---------------------------------------------------------------------------- #
-import os
 from typing import Mapping, Sequence
 
-import boto3
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler.graphql_appsync.router import Router
 from genai_core.api_helper.auth import fetch_user_id
@@ -16,15 +14,6 @@ from genai_core.aws_strands.tools.registry import get_available_tools
 tracer = Tracer()
 router = Router()
 logger = Logger(service="graphQL-strandsCfgRoute")
-# -------------------------------------------------------------------- #
-
-# ------------------------- Environment Variables -------------------- #
-AGENT_TABLE_NAME = os.environ["AGENTS_TABLE_NAME"]
-# -------------------------------------------------------------------- #
-
-# --------------------------- AWS CLIENTS ---------------------------- #
-dynamodb = boto3.resource("dynamodb")
-TABLE = dynamodb.Table(AGENT_TABLE_NAME)  # type: ignore
 # -------------------------------------------------------------------- #
 
 
