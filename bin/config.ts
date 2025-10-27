@@ -3,7 +3,6 @@
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 */
-import * as cdk from "aws-cdk-lib";
 import { existsSync, readFileSync } from "fs";
 import * as yaml from "js-yaml";
 import { ChunkingStrategyType, SystemConfig } from "../lib/shared/types";
@@ -53,24 +52,6 @@ export function getConfig(): SystemConfig {
                 dataProcessings: new Set(["default"]),
                 description: "Knowledge Base for searching helpful information.",
             },
-        },
-
-        inferenceConfig: {
-            knowledgeBaseId: "XXX", // to be replaced at construct time
-            modelArn: `arn:${cdk.Aws.PARTITION}:bedrock:${cdk.Aws.REGION}::foundation-model/anthropic.claude-3-haiku-20240307-v1:0`,
-            generationConfiguration: {
-                inferenceConfig: {
-                    textInferenceConfig: {
-                        maxTokens: 1500,
-                        temperature: 0.2,
-                        topP: 0.999,
-                    },
-                },
-            },
-            retrievalConfiguration: {
-                vectorSearchConfiguration: { numberOfResults: 10 },
-            },
-            name: "default",
         },
 
         pollyDefaultParameters: {

@@ -216,12 +216,6 @@ export interface DataProcessingParameters {
  * @property dataProcessingParameters - Configuration for data processing
  * @property guardrailParameters - Optional map of guardrail parameters by key
  * @property knowledgeBaseParameters - Map of knowledge base parameters by key
- * @property inferenceConfig - Configuration for inference
- *   - knowledgeBaseId: ID of knowledge base
- *   - modelArn: ARN of model
- *   - generationConfiguration: Configuration for generation
- *   - retrievalConfiguration: Configuration for retrieval
- *   - name: Optional name
  * @property pollyDefaultParameters - Default parameters for Amazon Polly
  *   - voiceId: ID of voice to use
  *   - languageCode: Language code
@@ -247,14 +241,6 @@ export interface SystemConfig {
 
     knowledgeBaseParameters: {
         [key: string]: KnowledgeBaseParameters;
-    };
-
-    inferenceConfig: {
-        knowledgeBaseId: string;
-        modelArn: string;
-        generationConfiguration: GenerationConfiguration;
-        retrievalConfiguration: RetrievalConfiguration;
-        name?: string | null;
     };
 
     pollyDefaultParameters: {

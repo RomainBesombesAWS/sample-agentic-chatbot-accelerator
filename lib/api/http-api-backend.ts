@@ -34,7 +34,6 @@ export interface HttpApiBackendProps {
     readonly byUserIdIndex: string;
     readonly api: appsync.GraphqlApi;
     readonly dataBucket: s3.Bucket;
-    readonly configTable: dynamodb.Table;
     readonly documentTable: dynamodb.Table;
     readonly kbInventoryTable: dynamodb.Table;
     readonly vectorCollection: VectorCollection;
@@ -78,7 +77,6 @@ export class HttpApiBackend extends Construct {
                 SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
                 AGENTS_TABLE_NAME: props.agentsTable.tableName,
                 SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
-                CONFIGURATION_TABLE_NAME: props.configTable.tableName,
                 FAVORITE_CONFIGURATION_TABLE_NAME: props.favoriteRuntimeTable.tableName,
                 STACK_NAME: transformedTags.Stack || "logos",
                 ENV_PREFIX: transformedTags.Environment || "_tag",
@@ -155,7 +153,6 @@ export class HttpApiBackend extends Construct {
         props.dataBucket.grantReadWrite(lambdaResolver);
         props.sessionsTable.grantReadWriteData(lambdaResolver);
         props.agentsTable.grantReadWriteData(lambdaResolver);
-        props.configTable.grantReadWriteData(lambdaResolver);
         props.favoriteRuntimeTable.grantReadWriteData(lambdaResolver);
         props.documentTable.grantReadWriteData(lambdaResolver);
         props.kbInventoryTable.grantReadWriteData(lambdaResolver);

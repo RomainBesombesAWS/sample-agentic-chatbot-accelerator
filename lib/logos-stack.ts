@@ -11,7 +11,6 @@ import { Cleanup } from "./cleanup";
 import { DataProcessing } from "./data-processing";
 import { GenAIInterface } from "./genai-interface";
 import { Guardrail } from "./guardrail";
-import { InferenceConfiguration } from "./inference-configurations";
 import { VectorKnowledgeBase } from "./knowledge-base";
 import { Shared } from "./shared";
 import { Direction, Framework, SystemConfig } from "./shared/types";
@@ -89,12 +88,6 @@ export class LogosStack extends cdk.Stack {
             ]),
         );
 
-        const inferenceConfigTable = new InferenceConfiguration(this, "InferenceConfigsTable", {
-            config: props.config,
-            knowledgeBases: knowledgeBases,
-            guardrails: guardrails,
-        }).table;
-
         const auth = new Authentication(this, "Authentication", props.config);
 
         // temp below
@@ -105,7 +98,6 @@ export class LogosStack extends cdk.Stack {
             config: props.config,
             userPool: auth.userPool,
             dataBucket: DataProcessing._dataBucket,
-            configTable: inferenceConfigTable,
             documentTable: DataProcessing._documentTable,
             kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
             vectorCollection: VectorKnowledgeBase.getOssVectorStore(),
@@ -192,6 +184,27 @@ export class LogosStack extends cdk.Stack {
                 {
                     id: "AwsSolutions-L1",
                     reason: "Resource automatically created by CDK.",
+                },
+            ],
+        );
+        // Add suppressions for DynamoDB seeder custom resource
+        NagSuppressions.addResourceSuppressionsByPath(
+            this,
+            [`/${this.stackName}/Custom::DynamodbSeederCustomDynamodbSeeder/ServiceRole/Resource`],
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "DynamoDB seeder uses AWS managed policy for Lambda basic execution role. This is a third-party construct from @cloudcomponents/cdk-dynamodb-seeder.",
+                },
+            ],
+        );
+        NagSuppressions.addResourceSuppressionsByPath(
+            this,
+            [`/${this.stackName}/Custom::DynamodbSeederCustomDynamodbSeeder/Resource`],
+            [
+                {
+                    id: "AwsSolutions-L1",
+                    reason: "DynamoDB seeder Lambda runtime version is managed by the third-party construct @cloudcomponents/cdk-dynamodb-seeder.",
                 },
             ],
         );
