@@ -84,6 +84,8 @@ def _create_model(configuration: ModelConfiguration) -> BedrockModel:
         "top_p": configuration.parameters.topP,
         "stop_sequences": configuration.parameters.stopSequences,
     }
+    if configuration.modelId.endswith("anthropic.claude-haiku-4-5-20251001-v1:0"):
+        del model_args["top_p"]
     return BedrockModel(**model_args)
 
 

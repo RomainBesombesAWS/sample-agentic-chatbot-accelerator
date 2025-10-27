@@ -43,6 +43,8 @@ ACC_CLIENT = boto3.client(
     "bedrock-agentcore-control", region_name=os.environ.get("AWS_REGION")
 )
 ACCOUNT_ID = os.environ.get("accountId")
+
+TABLE = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION")).Table(os.environ["toolRegistry"])  # type: ignore
 # -------------------------------------------------------------------- #
 
 
@@ -364,43 +366,36 @@ class ToolFactory:
         return tool_instance.tool
 
 
-AVAILABLE_TOOLS: dict[str, dict[str, Any]] = {
-    "get_current_time": {
-        "description": TOOL_DESCRIPTIONS["get_current_time"],
-        "factory": ToolFactory.create_get_current_time,
-        "invokes_sub_agent": False,
-    },
-    RETRIEVE_FROM_KB_PREFIX: {
+## Build tool registry from DynamoDB
+def _load_tools_from_dynamodb() -> dict[str, dict[str, Any]]:
+    """Load tools from DynamoDB and map to factory methods."""
+    response = TABLE.scan(Limit=100)
+    tools = {}
+
+    for item in response.get("Items", []):
+        tool_name = item.get("ToolName", "")
+        if tool_name in TOOL_FACTORY_MAP:
+            tools[tool_name] = {
+                "description": item.get("ToolDescription", ""),
+                "factory": TOOL_FACTORY_MAP[tool_name],
+                "invokes_sub_agent": item.get("InvokesSubAgent", False),
+            }
+
+    # Add special tools
+    tools[RETRIEVE_FROM_KB_PREFIX] = {
         "factory": ToolFactory.create_retrieval_tool,
-        "include_in_list": False,  # exclude because connectors to KBs are managed in a dedicated manner
-    },
-    INVOKE_SUBAGENT_PREFIX: {
-        "factory": ToolFactory.create_invoke_subagent_tool,
-        "invokes_sub_agent": True,
-        "description": TOOL_DESCRIPTIONS[INVOKE_SUBAGENT_PREFIX],
-    },
-    "get_weather_forecast": {
-        "description": TOOL_DESCRIPTIONS["get_weather_forecast"],
-        "factory": ToolFactory.create_get_weather_forecast,
-        "invokes_sub_agent": False,
-    },
+        "include_in_list": False,
+    }
+
+    return tools
+
+
+# Tool name to factory mapping
+TOOL_FACTORY_MAP = {
+    "get_current_time": ToolFactory.create_get_current_time,
+    "get_weather_forecast": ToolFactory.create_get_weather_forecast,
+    "invoke_subagent": ToolFactory.create_invoke_subagent_tool,
 }
 
-
-def get_available_tools() -> list[dict[str, Any]]:
-    """
-    Returns a list of available tools with their names and descriptions.
-
-    Returns:
-        List[Dict[str, Any]]: A list of dictionaries containing tool information.
-        Each dictionary has 'name' and 'description' keys.
-    """
-    return [
-        {
-            "name": tool,
-            "description": AVAILABLE_TOOLS[tool]["description"],
-            "invokesSubAgent": AVAILABLE_TOOLS[tool].get("invokes_sub_agent", False),
-        }
-        for tool in AVAILABLE_TOOLS
-        if AVAILABLE_TOOLS[tool].get("include_in_list", True)
-    ]
+# Replace the hardcoded AVAILABLE_TOOLS with:
+AVAILABLE_TOOLS: dict[str, dict[str, Any]] = _load_tools_from_dynamodb()

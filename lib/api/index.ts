@@ -116,6 +116,7 @@ export class ChatbotApi extends Construct {
             agentCoreContainer: props.agentCoreContainer,
             agentCoreRuntimeTable: chatTables.agentCoreRuntimeTable,
             agentCoreSummaryTable: chatTables.agentCoreSummaryTable,
+            toolRegistryTable: chatTables.toolRegistryTable,
             agentCoreExecutionRole: props.agentCoreExecutionRole,
         });
 

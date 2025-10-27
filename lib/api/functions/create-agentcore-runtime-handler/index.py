@@ -37,6 +37,7 @@ ENVIRONMENT_TAG = os.environ.get("ENVIRONMENT_TAG")
 STACK_TAG = os.environ.get("STACK_TAG", "logos")
 AGENT_CORE_RUNTIME_TABLE = os.environ["AGENT_CORE_RUNTIME_TABLE"]
 AGENT_CORE_SUMMARY_TABLE = os.environ["AGENT_CORE_SUMMARY_TABLE"]
+TOOL_REGISTRY_TABLE = os.environ["TOOL_REGISTRY_TABLE"]
 GRAPHQL_ENDPOINT = os.environ["GRAPHQL_ENDPOINT"]
 ACCOUNT_ID = os.environ["ACCOUNT_ID"]
 # ---------------------------------------------------------- #
@@ -113,6 +114,7 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
         "roleArn": AGENT_CORE_RUNTIME_ROLE_ARN,
         "environmentVariables": {
             "tableName": AGENT_CORE_RUNTIME_TABLE,
+            "toolRegistry": TOOL_REGISTRY_TABLE,
             "agentName": agentName,
             "createdAt": str(created_at),
             "apiEndpoint": GRAPHQL_ENDPOINT,

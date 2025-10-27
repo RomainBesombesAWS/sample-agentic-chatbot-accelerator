@@ -26,6 +26,7 @@ export interface AgentCoreApisProps {
     readonly agentCoreContainer: DockerImageAsset;
     readonly agentCoreRuntimeTable: dynamodb.Table;
     readonly agentCoreSummaryTable: dynamodb.Table;
+    readonly toolRegistryTable: dynamodb.Table;
     agentCoreExecutionRole: iam.Role;
 }
 
@@ -66,6 +67,7 @@ export class AgentCoreApis extends Construct {
                     AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
                     AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
                     AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
+                    TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
                     GRAPHQL_ENDPOINT: props.api.graphqlUrl,
                     ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
                     STACK_TAG: transformedTags.Stack || "logos",
@@ -84,6 +86,13 @@ export class AgentCoreApis extends Construct {
                 effect: iam.Effect.ALLOW,
                 actions: ["dynamodb:GetItem"],
                 resources: [props.agentCoreRuntimeTable.tableArn],
+            }),
+        );
+        props.agentCoreExecutionRole.addToPolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["dynamodb:Scan"],
+                resources: [props.toolRegistryTable.tableArn],
             }),
         );
         props.agentCoreRuntimeTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
