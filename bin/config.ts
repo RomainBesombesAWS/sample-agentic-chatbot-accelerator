@@ -5,11 +5,13 @@ This is AWS Content subject to the terms of the Customer Agreement
 */
 import * as cdk from "aws-cdk-lib";
 import { existsSync, readFileSync } from "fs";
+import * as yaml from "js-yaml";
 import { ChunkingStrategyType, SystemConfig } from "../lib/shared/types";
 
 export function getConfig(): SystemConfig {
-    if (existsSync("./bin/config.json")) {
-        return JSON.parse(readFileSync("./bin/config.json").toString("utf8")) as SystemConfig;
+    if (existsSync("./bin/config.yaml")) {
+        const yamlContent = readFileSync("./bin/config.yaml", "utf8");
+        return yaml.load(yamlContent) as SystemConfig;
     }
     return {
         prefix: "dev",

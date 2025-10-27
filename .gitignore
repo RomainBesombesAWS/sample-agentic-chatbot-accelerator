@@ -27,6 +27,7 @@ lib/user-interface/react-app/public/aws-exports.json
 
 # Local Configurations
 bin/config.json
+bin/config.yaml
 
 # Documentation artifacts
 site/
