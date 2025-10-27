@@ -10,7 +10,6 @@ import { Authentication } from "./authentication";
 import { Cleanup } from "./cleanup";
 import { DataProcessing } from "./data-processing";
 import { GenAIInterface } from "./genai-interface";
-import { Guardrail } from "./guardrail";
 import { VectorKnowledgeBase } from "./knowledge-base";
 import { Shared } from "./shared";
 import { Direction, Framework, SystemConfig } from "./shared/types";
@@ -72,18 +71,6 @@ export class LogosStack extends cdk.Stack {
                     shared: shared,
                     dataSourcePrefixToInputPrefixes:
                         DataProcessing._dataSourcePrefixToInputPrefixes,
-                }),
-            ]),
-        );
-
-        const guardrails: { [key: string]: Guardrail } = Object.fromEntries(
-            Object.entries(props.config.guardrailParameters ?? {}).map(([_name, _config]) => [
-                _name,
-                new Guardrail(this, `Guardrail-${_name}`, {
-                    name: _name,
-                    shared,
-                    config: props.config,
-                    guardrailParameters: _config,
                 }),
             ]),
         );

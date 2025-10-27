@@ -27,14 +27,6 @@ export function getConfig(): SystemConfig {
             },
         },
 
-        guardrailParameters: {
-            default: {
-                version: "default",
-                groundingThreshold: 0.7,
-                relevanceThreshold: 0.7,
-            },
-        },
-
         knowledgeBaseParameters: {
             default: {
                 chunkingStrategy: {
@@ -65,11 +57,10 @@ export function getConfig(): SystemConfig {
         },
 
         supportedModels: {
-            "Claude 3.5 Haiku": "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0",
-            "Claude 3.5 Sonnet": "[REGION-PREFIX].anthropic.claude-3-5-sonnet-20240620-v1:0",
-            "Claude 3.5 Sonnet v2": "[REGION-PREFIX].anthropic.claude-3-5-sonnet-20241022-v2:0",
-            "Claude 3.7 Sonnet": "[REGION-PREFIX].anthropic.claude-3-7-sonnet-20250219-v1:0",
-            "Claude 4.0 Sonnet": "[REGION-PREFIX].anthropic.claude-sonnet-4-20250514-v1:0",
+            "Claude Haiku 3.5": "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0",
+            "Claude Sonnet 3.7": "[REGION-PREFIX].anthropic.claude-3-7-sonnet-20250219-v1:0",
+            "Claude Sonnet 4.0": "[REGION-PREFIX].anthropic.claude-sonnet-4-20250514-v1:0",
+            "Claude Haiku 4.5": "[REGION-PREFIX].anthropic.claude-haiku-4-5-20251001-v1:0",
             "Nova Micro": "[REGION-PREFIX].amazon.nova-micro-v1:0",
             "Nova Lite": "[REGION-PREFIX].amazon.nova-lite-v1:0",
             "Nova Pro": "[REGION-PREFIX].amazon.nova-pro-v1:0",
