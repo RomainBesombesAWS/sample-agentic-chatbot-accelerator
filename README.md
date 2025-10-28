@@ -63,6 +63,13 @@ Upon review and confirmation, clicking "Create Runtime" initiates the endpoint d
 5. **Test & Chat**: Interact with your agent through the chatbot interface
 6. **Iterate**: Refine agent settings, add tools, and redeploy as needed
 
+## How to Contribute
+
+- **Repository**: Use the [Gitlab Ultimate version of the repository](https://code.aws.dev/proserve/genaiid/reusable-assets/agentic-chatbot-accelerator) to open merge requests or issues
+- **Bug Reports & Feature Requests**: Create issues in GitLab for bugs or new feature proposals
+- **Project Planning**: Review the [Asana board](https://app.asana.com/1/8442528107068/project/1209123769819597/task/1211718806125023) for current priorities and roadmap
+- **Security Scan**: Run ASH (Automated Security Helper) scan before opening a merge request for review
+- **Major Changes**: Propose a design document before implementing significant features or architectural changes
 
 ## Team
 
