@@ -55,7 +55,7 @@ Upon review and confirmation, clicking "Create Runtime" initiates the endpoint d
 
 ## Dive Deeper
 
-🚧 to be completed - add link to detailed documentation in docs/src folder
+- [API Reference](./docs/src/api.md)
 
 ## Team
 
