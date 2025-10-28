@@ -1,0 +1,139 @@
+# How To Deploy
+
+## Pre-requisites
+
+- AWS Account Setup:
+  - AWS account with appropriate permissions
+  - Permissions to CDK bootstrap the account in the deployment region (`cdk bootstrap`)
+- Local Deployment:
+  - Node.js (version 20 recommended)
+  - Docker or Finch installed and running
+  - AWS profile with appropriate authentication tokens
+
+ℹ️ We heard that some users struggled when using finch instead of docker for deployment. If you find yourself in the same situation:
+
+1. Open ~/.finch/finch.yaml and set rosetta: true
+2. Rebuild the finch VM:
+   - finch vm remove --force
+   - finch vm init
+
+While local deployment is convenient, we recognize that CodeBuild would be a better choice to avoid variance related to local deployment configurations. If local deployment does not work due to environment-specific issues, for the time being, we recommend using the EC2 deployment approach outlined below:
+
+- Create an IAM role for EC2 deployment
+- Launch an Ubuntu instance with 100GB storage
+- Install Node.js, Docker, and AWS CLI
+- Archive the code repository and upload to an S3 bucket in your account
+- Download your stack code from S3 and running the CDK deployment commands.
+
+## Deployment
+
+ℹ️ For detailed CDK commands, refer to the [official documentation](https://docs.aws.amazon.com/cdk/v2/guide/home.html).
+
+### Quick Start
+
+1. **Bootstrap CDK** (first-time setup):
+   ```bash
+   cdk bootstrap --profile user-profile
+   ```
+
+2. **Install dependencies**:
+   ```bash
+   npm install
+   ```
+
+3. **Deploy the stack**:
+   ```bash
+   cdk deploy --profile user-profile
+   ```
+
+### Deployment Options
+
+#### Standard Docker Deployment
+```bash
+cdk deploy --profile user-profile
+```
+
+#### Finch Deployment
+If using Finch instead of Docker:
+```bash
+CDK_DOCKER=finch cdk deploy --profile user-profile
+```
+
+Or use the Makefile shortcut:
+```bash
+make deploy-finch PROFILE=user-profile
+```
+
+## CDK Configuration
+
+The CDK stack is configured through the `SystemConfig` interface defined in [lib/shared/types.ts](../../lib/shared/types.ts). Configuration is loaded from `bin/config.yaml`, with fallback to default values in [bin/config.ts](../../bin/config.ts).
+
+### Configuration Structure
+
+- **prefix**: Resource naming prefix (e.g., "dev", "prod")
+- **enableGeoRestrictions**: Boolean flag for geographic access restrictions
+- **allowedGeoRegions**: Array of allowed geographic regions when restrictions are enabled
+- **dataProcessingParameters**: Configuration for data processing workflows including file prefixes and language settings
+- **knowledgeBaseParameters**: Knowledge base configuration including chunking strategies (FIXED_SIZE, HIERARCHICAL, SEMANTIC, NONE), embedding models, and descriptions
+- **pollyDefaultParameters**: Amazon Polly voice synthesis settings (voiceId, languageCode, engine)
+- **transcribeDefaultParameters**: Amazon Transcribe speech-to-text settings
+- **supportedModels**: Map of foundation model names to Bedrock model identifiers used by agents, with [REGION-PREFIX] placeholder for cross-region inference profiles
+- **toolRegistry**: Array of available tools with name, description, and sub-agent invocation flags
+
+### Example of Configuration File
+
+```yaml
+prefix: dev
+enableGeoRestrictions: false
+allowedGeoRegions: []
+dataProcessingParameters:
+    default:
+        inputPrefix: inputs
+        dataSourcePrefix: knowledge-base-data-source
+        processingPrefix: processing
+        stagingMidfix: input
+        transcribeMidfix: transcribe
+        languageCode: en-US
+knowledgeBaseParameters:
+    default:
+        chunkingStrategy:
+            type: HIERARCHICAL
+            hierarchicalChunkingProps:
+                overlapTokens: 60
+                maxParentTokenSize: 1500
+                maxChildTokenSize: 300
+        embeddingModel:
+            modelId: amazon.titan-embed-text-v2:0
+            vectorDimension: 1024
+        dataProcessings:
+            - default
+        description: Knowledge Base that contains resources on AWS services.
+pollyDefaultParameters:
+    voiceId: Danielle
+    languageCode: en-US
+    engine: neural
+transcribeDefaultParameters:
+    languageCode: en-US
+supportedModels:
+    Claude Haiku 3.5: "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0"
+    Claude Sonnet 3.7: "[REGION-PREFIX].anthropic.claude-3-7-sonnet-20250219-v1:0"
+    Claude Sonnet 4.0: "[REGION-PREFIX].anthropic.claude-sonnet-4-20250514-v1:0"
+    Claude Haiku 4.5: "[REGION-PREFIX].anthropic.claude-haiku-4-5-20251001-v1:0"
+    Nova Micro: "[REGION-PREFIX].amazon.nova-micro-v1:0"
+    Nova Lite: "[REGION-PREFIX].amazon.nova-lite-v1:0"
+    Nova Pro: "[REGION-PREFIX].amazon.nova-pro-v1:0"
+    Nova Premier: "[REGION-PREFIX].amazon.nova-premier-v1:0"
+toolRegistry:
+  - name: "get_current_time"
+    description: "Get the current date and time in the specified timezone. Helpful when user refers to relative time (yesterday, today, this year, now, etc.)"
+    invokesSubAgent: false
+  - name: "invoke_subagent"
+    description: "Invoke a sub-agent to handle specialized tasks or domain-specific queries that require dedicated processing"
+    invokesSubAgent: true
+```
+
+## Post-Deployment Steps
+
+1. **Note the outputs**: CDK will display important information such as the CloudFront URL where the web application is hosted
+2. **Create Cognito user**: Add users to the generated User Pool
+3. **Access application**: Use the CloudFront URL from deployment outputs
