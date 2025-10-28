@@ -49,13 +49,20 @@ The AgentCore Runtime Manager configuration flow provides a comprehensive, step-
 
 Upon review and confirmation, clicking "Create Runtime" initiates the endpoint deployment process. Once deployed, the newly created agent appears in the AgentCore Runtime Manager list with full metadata visibility including agent name, unique runtime ID, version count, and information that maps qualifiers (endpoint names) to version. Users can search, filter, and manage multiple agents from this centralized dashboard, with options to create new versions, tag versions, set favorites, view details, or delete agents. This complete flow ensures administrators have full control over agent lifecycle management from configuration through deployment and ongoing operations management.
 
-## How to Get Started
-
-🚧 to be completed, but basically CDK deployment.
-
 ## Dive Deeper
 
 - [API Reference](./docs/src/api.md)
+- [Expanding AI Tools](./docs/src/expanding-ai-tools.md)
+
+## How to Get Started
+
+1. **Deploy Infrastructure**: Run cdk deploy to provision AWS resources
+2. **Create User**: Add a user to the Cognito User Pool (<environment-prefix>-logos-userPool) via AWS Console
+3. **Access Application**: Open the web application using the URL from CDK deployment outputs
+4. **Configure Agent**: Use the Agent Factory to create and configure your first AgentCore runtime
+5. **Test & Chat**: Interact with your agent through the chatbot interface
+6. **Iterate**: Refine agent settings, add tools, and redeploy as needed
+
 
 ## Team
 
