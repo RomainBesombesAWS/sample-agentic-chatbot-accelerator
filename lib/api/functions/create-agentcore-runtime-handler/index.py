@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from typing import TYPE_CHECKING, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
@@ -125,6 +125,17 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
         logger.info(f"Agent {agentName} already exists --> updating version of runtime")
         api_args["agentRuntimeId"] = agent_runtime_id
     else:
+        try:
+            logger.info(f"Creating a new AgentCore memory for agent {agentName}")
+            memory = _create_agent_core_memory(name=f"{agentName}Memory")
+        except ClientError as err:
+            logger.error(
+                "Failed to create AgentCore Memory", extra={"rawErrorMessage": str(err)}
+            )
+            logger.exception(err)
+            return {"status": StatusResponse.SERVICE_ERROR.value}
+        api_args["environmentVariables"]["memoryId"] = memory["id"]
+
         logger.info(f"Creating a new AgentCore runtime for agent {agentName}")
         api_args["agentRuntimeName"] = agentName
         api_args["tags"] = {
@@ -660,6 +671,33 @@ def _explore_agent_property(
         )
         return []
     return props
+
+
+def _create_agent_core_memory(
+    name: str,
+    event_expiry_days: int = 90,
+    # memory_execution_role_arn: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Create a memory with simplified configuration."""
+    params = {
+        "name": name,
+        "eventExpiryDuration": event_expiry_days,
+        "tags": {
+            "Stack": STACK_TAG,
+        },
+    }
+    if ENVIRONMENT_TAG:
+        params["tags"]["Environment"] = ENVIRONMENT_TAG
+
+    # if memory_execution_role_arn is not None:
+    #     params["memoryExecutionRoleArn"] = memory_execution_role_arn
+
+    response = BAC_CLIENT.create_memory(**params)
+
+    memory = response["memory"]
+
+    logger.info("Created memory: %s", memory["id"])
+    return memory
 
 
 class OperationInProgress(Exception):

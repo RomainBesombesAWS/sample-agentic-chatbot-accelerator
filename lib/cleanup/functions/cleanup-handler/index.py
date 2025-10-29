@@ -273,6 +273,79 @@ def _remove_runtimes() -> None:
 
 
 @tracer.capture_method
+def _remove_memories() -> None:
+    @dataclass
+    class Memory:
+        arn: str
+        identifier: str
+
+    try:
+        memories: list[Memory] = []
+
+        response = BAC_CLIENT.list_memories(maxResults=100)
+        memories.extend(
+            [
+                Memory(
+                    arn=elem.get("memoryArn", ""),
+                    identifier=elem.get("id", ""),
+                )
+                for elem in response.get("memories", [])
+            ]
+        )
+        while response.get("nextToken"):
+            response = BAC_CLIENT.list_memories(
+                maxResults=100, nextToken=response["nextToken"]
+            )
+            memories.extend(
+                [
+                    Memory(
+                        arn=elem.get("memoryArn", ""),
+                        identifier=elem.get("id", ""),
+                    )
+                    for elem in response.get("memories", [])
+                ]
+            )
+    except ClientError as err:
+        logger.error(
+            "Failed to fetch AgentCore Memories", extra={"rawErrorMessage": str(err)}
+        )
+        logger.warning("Continuing with stack deletion despite cleanup errors")
+        return
+
+    logger.info(f"Retrieved {len(memories)} AgentCore memories")
+
+    for memory in memories:
+        try:
+            response = BAC_CLIENT.list_tags_for_resource(resourceArn=memory.arn)
+            tags = response.get("tags", {})
+        except ClientError as err:
+            logger.error(
+                f"Failed to get tags of {memory.identifier} to check if needs to be deleted",
+                extra={"rawErrorMessage": str(err)},
+            )
+            logger.warning("Continuing with stack deletion despite cleanup errors")
+            continue
+
+        try:
+            if (
+                tags.get("Environment", "_logos") == ENVIRONMENT_TAG
+                and tags.get("Stack", "_tag") == STACK_TAG
+            ):
+                logger.info(
+                    f"Memory {memory.identifier} was created by this stack and needs to be deleted"
+                )
+                BAC_CLIENT.delete_memory(memoryId=memory.identifier)
+                logger.info(f"Deletion of memory {memory.identifier} correctly started")
+        except ClientError as err:
+            logger.error(
+                f"Failed to delete {memory.identifier}",
+                extra={"rawErrorMessage": str(err)},
+            )
+            logger.warning("Continuing with stack deletion despite cleanup errors")
+            continue
+
+
+@tracer.capture_method
 def on_delete():
     logger.info("Running cleanup during stack deletion")
 
@@ -358,6 +431,7 @@ def on_delete():
         logger.warning("Continuing with stack deletion despite cleanup errors")
 
     _remove_runtimes()
+    _remove_memories()
 
     # Return success response
     return {

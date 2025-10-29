@@ -10,6 +10,7 @@ import os
 import sys
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp, RequestContext
+from src.agentcore_memory import create_session_manager, manually_attach_session_manager
 from src.api_helper import AppSyncClient, handle_stream
 from src.data_source import parse_configuration
 from src.factory import create_agent
@@ -25,13 +26,43 @@ logger.addHandler(handler)
 app = BedrockAgentCoreApp()
 AGENT, CALLBACKS = create_agent(parse_configuration(logger), logger)
 
+MEMORY_ID = os.environ.get("memoryId", None)
+AWS_REGION = os.environ["AWS_REGION"]
+
 
 @app.entrypoint
 def invoke(payload, context: RequestContext):
     """Process user input and return a response"""
+
     user_message = payload.get("prompt", "Hello")
     user_id = payload.get("userId")
     message_id = payload.get("messageId")
+    session_id = context.session_id
+
+    if MEMORY_ID:
+        logger.info(
+            "Creating session manager",
+            extra={
+                "sessionId": session_id,
+                "userId": user_id,
+                "memory_id": MEMORY_ID,
+            },
+        )
+
+        try:
+            session_manager = create_session_manager(
+                memory_id=MEMORY_ID,
+                session_id=session_id,
+                user_id=user_id,
+                region_name=AWS_REGION,
+            )
+            manually_attach_session_manager(AGENT, session_manager)
+        except Exception as err:
+            logger.error(
+                "Failed to attach session manager", extra={"rawErrorMessage": str(err)}
+            )
+            raise err
+
     logger.info(
         "Calling agent with user message and context",
         extra={
