@@ -1,40 +1,28 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
 
-This is AWS Content subject to the terms of the Customer Agreement
-----------------------------------------------------------------------
-*/
-import type {
-    Context,
-    SQSBatchResponse,
-    SQSEvent,
-    SQSRecord,
-} from "aws-lambda";
-import {
-    BatchProcessor,
-    EventType,
-    processPartialResponse,
-} from "@aws-lambda-powertools/batch";
 import { Logger } from "@aws-lambda-powertools/logger";
+import type { Context, SNSEvent, SNSEventRecord } from "aws-lambda";
 import { graphQlQuery } from "./graphql";
 
-const processor = new BatchProcessor(EventType.SQS);
 const logger = new Logger({ serviceName: "responsePublisher" });
 
 /**
- * Run a publish response for each message in the output SQS queue
+ * Run a publish response for each message in the SNS event
  */
-const recordHandler = async (record: SQSRecord): Promise<void> => {
-    const payload = record.body;
-    if (payload) {
-        const item = JSON.parse(payload);
-
-        const req = JSON.parse(item.Message);
+const recordHandler = async (record: SNSEventRecord): Promise<void> => {
+    const message = record.Sns.Message;
+    if (message) {
+        const req = JSON.parse(message);
         logger.debug("Processed message", req);
 
         const query = `
           mutation Mutation {
             publishResponse (data: ${JSON.stringify(
-                item.Message
+                message,
             )}, sessionId: "${req.data.sessionId}", userId: "${req.userId}") {
               data
               sessionId
@@ -46,24 +34,22 @@ const recordHandler = async (record: SQSRecord): Promise<void> => {
     }
 };
 
-export const handler = async (
-    event: SQSEvent,
-    context: Context
-): Promise<SQSBatchResponse> => {
+export const handler = async (event: SNSEvent, context: Context): Promise<void> => {
     logger.debug("Event", { event });
-    // sort events by token sequence in case the response is streamed
+
+    // Sort events by token sequence
     event.Records = event.Records.sort((a, b) => {
         try {
-            const x: number = JSON.parse(JSON.parse(a.body).Message).data?.token
-                ?.sequenceNumber;
-            const y: number = JSON.parse(JSON.parse(b.body).Message).data?.token
-                ?.sequenceNumber;
+            const x: number = JSON.parse(a.Sns.Message).data?.token?.sequenceNumber;
+            const y: number = JSON.parse(b.Sns.Message).data?.token?.sequenceNumber;
             return x - y;
         } catch {
             return 0;
         }
     });
-    return processPartialResponse(event, recordHandler, processor, {
-        context,
-    });
+
+    // Process each record
+    for (const record of event.Records) {
+        await recordHandler(record);
+    }
 };

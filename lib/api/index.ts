@@ -15,7 +15,6 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import { RetentionDays } from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as sns from "aws-cdk-lib/aws-sns";
-import * as sqs from "aws-cdk-lib/aws-sqs";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 
@@ -56,7 +55,6 @@ export interface ChatbotApiProps {
  */
 export class ChatbotApi extends Construct {
     public readonly messagesTopic: sns.Topic;
-    public readonly outBoundQueue: sqs.Queue;
     public readonly sessionsTable: dynamodb.Table;
     public readonly agentsTable: dynamodb.Table;
     public readonly byUserIndex: string;
@@ -142,7 +140,6 @@ export class ChatbotApi extends Construct {
         new cdk.CfnOutput(this, "GraphQLApiId", { value: api.apiId || "" });
 
         this.messagesTopic = realtimeBackend.messagesTopic;
-        this.outBoundQueue = realtimeBackend.queue;
         this.graphqlApi = api;
         this.sessionsTable = chatTables.sessionsTable;
         this.byUserIndex = chatTables.byUserIdIndex;

@@ -9,13 +9,10 @@ import * as path from "path";
 import * as cdk from "aws-cdk-lib";
 import * as appsync from "aws-cdk-lib/aws-appsync";
 import { UserPool } from "aws-cdk-lib/aws-cognito";
-import * as iam from "aws-cdk-lib/aws-iam";
 import { LayerVersion, LoggingFormat, Runtime } from "aws-cdk-lib/aws-lambda";
-import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
-import * as sqs from "aws-cdk-lib/aws-sqs";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 
@@ -48,7 +45,6 @@ interface WebsocketApiBackendProps {
 export class WebsocketApiBackend extends Construct {
     public readonly messagesTopic: sns.Topic;
     public readonly resolvers: WebsocketResolvers;
-    public readonly queue: sqs.Queue;
 
     constructor(scope: Construct, id: string, props: WebsocketApiBackendProps) {
         super(scope, id);
@@ -59,30 +55,6 @@ export class WebsocketApiBackend extends Construct {
             topicName: `${prefix}-chatMessagesTopic`,
         });
 
-        const dlq = new sqs.Queue(this, "OutgoingMessagesDLQ", {
-            enforceSSL: true,
-            queueName: `${prefix}-outgoingMessages-dlq`,
-        });
-        const queue = new sqs.Queue(this, "OutgoingMessagesQueue", {
-            queueName: `${prefix}-outgoingMessages`,
-            removalPolicy: cdk.RemovalPolicy.DESTROY,
-            enforceSSL: true,
-            deadLetterQueue: {
-                queue: dlq,
-                maxReceiveCount: 3,
-            },
-        });
-        queue.addToResourcePolicy(
-            new iam.PolicyStatement({
-                actions: ["sqs:SendMessage"],
-                resources: [queue.queueArn],
-                principals: [
-                    new iam.ServicePrincipal("events.amazonaws.com"),
-                    new iam.ServicePrincipal("sqs.amazonaws.com"),
-                ],
-            }),
-        );
-
         const resolvers = new WebsocketResolvers(this, "RealtimeResolvers", {
             topic: messagesTopic,
             userPool: props.userPool,
@@ -90,18 +62,6 @@ export class WebsocketApiBackend extends Construct {
             api: props.api,
             config: props.config,
         });
-
-        messagesTopic.addSubscription(
-            new subscriptions.SqsSubscription(queue, {
-                filterPolicyWithMessageBody: {
-                    direction: sns.FilterOrPolicy.filter(
-                        sns.SubscriptionFilter.stringFilter({
-                            allowlist: [Direction.Out],
-                        }),
-                    ),
-                },
-            }),
-        );
 
         // Implements the block that publishResponse (GraphQL mutation) upon putting a message in the output Queue
         // The output queue contains the messages processed by the LLM.
@@ -123,16 +83,24 @@ export class WebsocketApiBackend extends Construct {
                 GRAPHQL_ENDPOINT: props.api.graphqlUrl,
             },
         });
-        queue.grantConsumeMessages(outgoingMessageHandler);
-        outgoingMessageHandler.addEventSource(
-            new SqsEventSource(queue, { reportBatchItemFailures: true }),
-        );
         outgoingMessageHandler.addEnvironment("GRAPHQL_ENDPOINT", props.api.graphqlUrl);
         props.api.grantMutation(outgoingMessageHandler);
 
+        // Instead of SNS → SQS → Lambda
+        messagesTopic.addSubscription(
+            new subscriptions.LambdaSubscription(outgoingMessageHandler, {
+                filterPolicyWithMessageBody: {
+                    direction: sns.FilterOrPolicy.filter(
+                        sns.SubscriptionFilter.stringFilter({
+                            allowlist: [Direction.Out],
+                        }),
+                    ),
+                },
+            }),
+        );
+
         this.resolvers = resolvers;
         this.messagesTopic = messagesTopic;
-        this.queue = queue;
 
         /**
          * CDK NAG suppression
