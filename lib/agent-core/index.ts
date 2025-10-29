@@ -52,7 +52,9 @@ export class LogosAgentCoreContainer extends Construct {
                         }),
                         new PolicyStatement({
                             actions: ["logs:DescribeLogGroups"],
-                            resources: ["arn:aws:logs:us-east-1:303326394913:log-group:*"],
+                            resources: [
+                                `arn:aws:logs:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:log-group:*`,
+                            ],
                         }),
                         new PolicyStatement({
                             actions: ["logs:CreateLogStream", "logs:PutLogEvents"],
