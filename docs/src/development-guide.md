@@ -163,7 +163,7 @@ If you get a CDK deployment error after changing frontend code, you might want t
 Set up 3rd party hooks by running:
 
 ```bash
-sudo git defender —precommit-tool-setup -v
+sudo git defender —-precommit-tool-setup -v
 ```
 
 Then, the following quality hooks will automatically run on commit:

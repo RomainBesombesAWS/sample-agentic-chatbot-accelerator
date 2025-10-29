@@ -108,13 +108,13 @@ toolRegistry:
   - name: "invoke_subagent"
     description: "Invoke a sub-agent to handle specialized tasks or domain-specific queries that require dedicated processing"
     invokesSubAgent: true
-  - name: "analyze_data",
+  - name: "analyze_data"
     description: "Analyze scientific datasets with statistical methods",
     invokesSubAgent: false,
-  - name: "ml_model_tool",
+  - name: "ml_model_tool"
     description: "Invoke ML models for predictions and analysis",
     invokesSubAgent: false,
-    // ... existing tools
+    # ... existing tools
 ```
 
 ## Advanced Tool Patterns

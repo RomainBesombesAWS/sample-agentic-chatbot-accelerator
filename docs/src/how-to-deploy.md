@@ -23,7 +23,7 @@ While local deployment is convenient, we recognize that CodeBuild would be a bet
 - Launch an Ubuntu instance with 100GB storage
 - Install Node.js, Docker, and AWS CLI
 - Archive the code repository and upload to an S3 bucket in your account
-- Download your stack code from S3 and running the CDK deployment commands.
+- Download your stack code from S3 and run the CDK deployment commands.
 
 ## Deployment
 
