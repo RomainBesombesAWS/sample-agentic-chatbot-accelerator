@@ -70,8 +70,6 @@ async def handle_stream(
                 ),
                 value=strand_token.value,
             )
-            if strand_token.flag == EStreamEvent.THINKING_TOKEN:
-                thinking_tokens.append(new_token)
 
             logger.debug(f"strand token: {strand_token}")
             run_id_prefix = (
@@ -97,6 +95,7 @@ async def handle_stream(
                     },
                 },
             }
+
             send_to_client(data_to_send)
             logger.debug(
                 "Sent new token to the client",
@@ -108,16 +107,28 @@ async def handle_stream(
                     }
                 },
             )
-            if strand_token.flag == EStreamEvent.FINAL_RESPONSE_TOKEN:
-                final_token_pos += 1
-            elif strand_token.flag == EStreamEvent.THINKING_TOKEN:
+            if strand_token.flag == EStreamEvent.THINKING_TOKEN:
+                thinking_tokens.append(new_token)
                 thinking_token_pos += 1
+            elif strand_token.flag == EStreamEvent.FINAL_RESPONSE_TOKEN:
+                final_token_pos += 1
             else:
                 raise AssertionError(
                     f"Add implementation for flag: {strand_token.flag}"
                 )
 
-    return final_answer, "".join([t.value for t in thinking_tokens]).strip()
+    rationale = (
+        "".join(
+            [t.value for t in sorted(thinking_tokens, key=lambda x: x.position)]
+        ).strip()
+        if final_token_pos
+        else ""
+    )
+
+    return (
+        final_answer,
+        rationale,
+    )
 
 
 def send_to_client(detail: dict) -> None:

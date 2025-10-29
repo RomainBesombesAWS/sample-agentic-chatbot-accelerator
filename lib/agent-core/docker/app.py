@@ -126,8 +126,9 @@ def invoke(payload, context: RequestContext):
         "sessionId": context.session_id,
         "messageId": message_id,
         "type": "text",
-        "rationale": rationale,
     }
+    if rationale:
+        response_data["rationale"] = rationale
 
     if CALLBACKS and CALLBACKS.metadata.get("references"):
         response_data["references"] = json.dumps(CALLBACKS.metadata["references"])
