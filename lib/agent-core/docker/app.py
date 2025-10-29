@@ -6,12 +6,11 @@
 import asyncio
 import json
 import logging
-import os
 import sys
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp, RequestContext
 from src.agentcore_memory import create_session_manager
-from src.api_helper import AppSyncClient, handle_stream
+from src.api_helper import handle_stream
 from src.data_source import parse_configuration
 from src.factory import create_agent
 from src.runner import StrandsAgentCaller
@@ -96,7 +95,6 @@ def invoke(payload, context: RequestContext):
     )
 
     agent_caller = StrandsAgentCaller(logger=logger, agent=AGENT)
-    appsync_client = AppSyncClient(endpoint=os.environ["apiEndpoint"], logger=logger)
     try:
         generated_answer, rationale = asyncio.run(
             handle_stream(
@@ -104,7 +102,6 @@ def invoke(payload, context: RequestContext):
                 user_message,
                 user_id,  # TODO replace with info from context
                 context.session_id if context.session_id else "",
-                appsync_client,
                 logger,
             )
         )

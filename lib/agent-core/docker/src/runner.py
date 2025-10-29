@@ -93,7 +93,8 @@ class StrandsAgentCaller:
 
         try:
             async for event in self._agent.stream_async(
-                user_prompt, userId=user_id, sessionId=session_id
+                user_prompt,
+                invocation_state={"userId": user_id, "sessionId": session_id},
             ):
                 if "data" in event:
                     self._buffer += event["data"]

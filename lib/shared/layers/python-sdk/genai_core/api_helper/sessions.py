@@ -15,7 +15,7 @@ SESSIONS_BY_USER_ID_INDEX_NAME = os.environ.get("SESSIONS_BY_USER_ID_INDEX_NAME"
 
 
 dynamodb = boto3.resource("dynamodb", region_name=AWS_REGION)
-table = dynamodb.Table(SESSIONS_TABLE_NAME)
+table = dynamodb.Table(SESSIONS_TABLE_NAME)  # type: ignore
 logger = Logger()
 
 

@@ -34,7 +34,8 @@ export function updateMessageHistoryRef(
         ) {
             const lastMessageId = messageHistory.length - 1;
             const lastMessage = messageHistory[lastMessageId];
-            lastMessage.complete = response.action === ChatBotAction.FinalResponse;
+            lastMessage.complete =
+                lastMessage.complete || response.action === ChatBotAction.FinalResponse;
 
             if (messageTokens[lastMessageId] === undefined) {
                 messageTokens[lastMessageId] = [];

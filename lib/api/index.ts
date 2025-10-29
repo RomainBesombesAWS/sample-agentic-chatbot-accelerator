@@ -107,6 +107,11 @@ export class ChatbotApi extends Construct {
             visibility: appsync.Visibility.GLOBAL, // TODO: update this if Private hosting is enable
         });
 
+        const realtimeBackend = new WebsocketApiBackend(this, "RealtimeBackend", {
+            ...props,
+            api: api,
+        });
+
         const agentCoreApis = new AgentCoreApis(this, "AgentCoreBackend", {
             api: api,
             shared: props.shared,
@@ -116,6 +121,7 @@ export class ChatbotApi extends Construct {
             agentCoreSummaryTable: chatTables.agentCoreSummaryTable,
             toolRegistryTable: chatTables.toolRegistryTable,
             agentCoreExecutionRole: props.agentCoreExecutionRole,
+            messageTopic: realtimeBackend.messagesTopic,
         });
 
         new HttpApiBackend(this, "SyncApiBackend", {
@@ -128,11 +134,6 @@ export class ChatbotApi extends Construct {
             dataBucket: props.dataBucket,
             queueStartPipeline: props.queueStartPipeline,
             operationToExclude: agentCoreApis.operations,
-        });
-
-        const realtimeBackend = new WebsocketApiBackend(this, "RealtimeBackend", {
-            ...props,
-            api: api,
         });
 
         // CDK outputs

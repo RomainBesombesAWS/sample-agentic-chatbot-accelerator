@@ -208,6 +208,11 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                 response.action === ChatBotAction.Error
                             ) {
                                 console.log("Final message received");
+                                const lastMessage =
+                                    messageHistoryRef.current[messageHistoryRef.current.length - 1];
+                                if (lastMessage && lastMessage.type === ChatBotMessageType.AI) {
+                                    lastMessage.complete = true;
+                                }
                                 props.setRunning(false);
                             }
                         }

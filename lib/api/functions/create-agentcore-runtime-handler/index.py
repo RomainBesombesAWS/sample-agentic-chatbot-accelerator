@@ -38,7 +38,7 @@ STACK_TAG = os.environ.get("STACK_TAG", "logos")
 AGENT_CORE_RUNTIME_TABLE = os.environ["AGENT_CORE_RUNTIME_TABLE"]
 AGENT_CORE_SUMMARY_TABLE = os.environ["AGENT_CORE_SUMMARY_TABLE"]
 TOOL_REGISTRY_TABLE = os.environ["TOOL_REGISTRY_TABLE"]
-GRAPHQL_ENDPOINT = os.environ["GRAPHQL_ENDPOINT"]
+MESSAGE_TOPIC_ARN = os.environ["MESSAGE_TOPIC_ARN"]
 ACCOUNT_ID = os.environ["ACCOUNT_ID"]
 EVENT_EXPIRE_DAYS = int(os.environ.get("EVENT_EXPIRE_DAYS", "90"))
 # ---------------------------------------------------------- #
@@ -118,7 +118,7 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
             "toolRegistry": TOOL_REGISTRY_TABLE,
             "agentName": agentName,
             "createdAt": str(created_at),
-            "apiEndpoint": GRAPHQL_ENDPOINT,
+            "messageTopicArn": MESSAGE_TOPIC_ARN,
             "accountId": ACCOUNT_ID,
         },
     }
