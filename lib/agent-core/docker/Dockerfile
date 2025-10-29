@@ -14,4 +14,7 @@ USER bedrock_agentcore
 
 EXPOSE 8080
 
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD pgrep -f "python app.py" > /dev/null || exit 1
+
 CMD ["python", "app.py"]
