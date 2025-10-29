@@ -54,6 +54,7 @@ Upon review and confirmation, clicking "Create Runtime" initiates the endpoint d
 - [API Reference](./docs/src/api.md)
 - [Expanding AI Tools](./docs/src/expanding-ai-tools.md)
 - [How to Deploy](./docs/src/how-to-deploy.md)
+- [Knowledge Base Management](./docs/src/kb-management.md)
 
 ## How to Get Started
 
