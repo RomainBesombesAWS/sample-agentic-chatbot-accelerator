@@ -10,6 +10,7 @@ import {
     Alert,
     Box,
     Button,
+    Checkbox,
     Container,
     FormField,
     Header,
@@ -65,6 +66,7 @@ export default function AgentCoreRuntimeCreatorWizard({
         tools: initialData?.tools || [],
         toolParameters: initialData?.toolParameters || {},
         conversationManager: initialData?.conversationManager || "sliding_window",
+        useMemory: initialData?.useMemory || false,
         modelInferenceParameters: initialData?.modelInferenceParameters || {
             modelId: "",
             parameters: {
@@ -263,7 +265,7 @@ export default function AgentCoreRuntimeCreatorWizard({
                 agentNamePattern.test(config.agentName)
             );
         }
-        if (stepIndex === 2) {
+        if (stepIndex === 3) {
             return !config.tools.some((tool) => {
                 return (
                     tool.startsWith("invoke_subagent_") && !config.toolParameters[tool]?.agentName
@@ -501,6 +503,33 @@ export default function AgentCoreRuntimeCreatorWizard({
                                 step={0.001}
                             />
                         </FormField>
+                    </SpaceBetween>
+                </Container>
+            ),
+        },
+        {
+            title: "Memory Configuration",
+            content: (
+                <Container header={<Header variant="h2">Memory Settings</Header>}>
+                    <SpaceBetween direction="vertical" size="l">
+                        <FormField
+                            label="AgentCore Memory"
+                            description="Create an AgentCore Memory and attach it to your agent Runtime."
+                        >
+                            <Checkbox
+                                checked={config.useMemory || false}
+                                onChange={({ detail }) =>
+                                    setConfig((prev) => ({ ...prev, useMemory: detail.checked }))
+                                }
+                            >
+                                Enable AgentCore Memory
+                            </Checkbox>
+                        </FormField>
+                        {config.useMemory && (
+                            <Alert type="info" header="AgentCore Memory Enabled">
+                                AgentCore Memory will be created and attached to your agent Runtime. This allows the agent to maintain conversation context even when sessions are terminated (due to inactivity or reaching max duration).
+                            </Alert>
+                        )}
                     </SpaceBetween>
                 </Container>
             ),

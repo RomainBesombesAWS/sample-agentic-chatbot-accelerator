@@ -125,16 +125,19 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
         logger.info(f"Agent {agentName} already exists --> updating version of runtime")
         api_args["agentRuntimeId"] = agent_runtime_id
     else:
-        try:
-            logger.info(f"Creating a new AgentCore memory for agent {agentName}")
-            memory = _create_agent_core_memory(name=f"{agentName}Memory")
-        except ClientError as err:
-            logger.error(
-                "Failed to create AgentCore Memory", extra={"rawErrorMessage": str(err)}
-            )
-            logger.exception(err)
-            return {"status": StatusResponse.SERVICE_ERROR.value}
-        api_args["environmentVariables"]["memoryId"] = memory["id"]
+        # Check if memory should be created based on configuration
+        if parsed_config.get("useMemory", False):
+            try:
+                logger.info(f"Creating a new AgentCore memory for agent {agentName}")
+                memory = _create_agent_core_memory(name=f"{agentName}Memory")
+                api_args["environmentVariables"]["memoryId"] = memory["id"]
+            except ClientError as err:
+                logger.error(
+                    "Failed to create AgentCore Memory",
+                    extra={"rawErrorMessage": str(err)},
+                )
+                logger.exception(err)
+                return {"status": StatusResponse.SERVICE_ERROR.value}
 
         logger.info(f"Creating a new AgentCore runtime for agent {agentName}")
         api_args["agentRuntimeName"] = agentName

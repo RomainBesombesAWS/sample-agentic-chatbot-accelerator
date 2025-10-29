@@ -52,4 +52,5 @@ export interface AgentCoreRuntimeConfiguration {
         [toolName: string]: any;
     };
     conversationManager: "null" | "sliding_window" | "summarizing";
+    useMemory?: boolean;
 }
