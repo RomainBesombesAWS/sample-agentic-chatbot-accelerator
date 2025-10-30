@@ -27,7 +27,7 @@ app = BedrockAgentCoreApp()
 AGENT, CALLBACKS = create_agent(parse_configuration(logger), logger)
 
 MEMORY_ID = os.environ.get("memoryId", None)
-AWS_REGION = os.environ["AWS_REGION"]
+AWS_REGION = os.environ.get("AWS_REGION")
 
 
 @app.entrypoint
@@ -39,7 +39,7 @@ def invoke(payload, context: RequestContext):
     message_id = payload.get("messageId")
     session_id = context.session_id
 
-    if MEMORY_ID:
+    if MEMORY_ID and session_id:
         logger.info(
             "Creating session manager",
             extra={
