@@ -108,7 +108,7 @@ export class LogosStack extends cdk.Stack {
         });
 
         api.messagesTopic.addSubscription(
-            new subscriptions.SqsSubscription(genaiInterface.agentCoreIngestionQueue, {
+            new subscriptions.LambdaSubscription(genaiInterface.invokeAgentCoreRuntime, {
                 filterPolicyWithMessageBody: {
                     direction: sns.FilterOrPolicy.filter(
                         sns.SubscriptionFilter.stringFilter({

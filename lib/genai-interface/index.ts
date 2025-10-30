@@ -10,9 +10,8 @@ import * as cdk from "aws-cdk-lib";
 import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
-import * as lambdaEventSources from "aws-cdk-lib/aws-lambda-event-sources";
+import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as sns from "aws-cdk-lib/aws-sns";
-import * as sqs from "aws-cdk-lib/aws-sqs";
 
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
@@ -32,7 +31,7 @@ interface GenAIConstructProps {
 }
 
 export class GenAIInterface extends Construct {
-    public readonly agentCoreIngestionQueue: sqs.Queue;
+    public readonly invokeAgentCoreRuntime: lambda.Function;
 
     constructor(scope: Construct, id: string, props: GenAIConstructProps) {
         super(scope, id);
@@ -40,23 +39,6 @@ export class GenAIInterface extends Construct {
         const prefix = generatePrefix(this);
 
         const lambdaTimeout = 3;
-
-        // Invoke Agent Core Runtime Lambda
-        const agentCoreDlq = new sqs.Queue(this, "AgentCoreRuntimeIngestion-DLQ", {
-            enforceSSL: true,
-            removalPolicy: cdk.RemovalPolicy.DESTROY,
-            queueName: `${prefix}-agentCoreIngestionQueue-dlq`,
-        });
-        const agentCoreQueue = new sqs.Queue(this, "AgentCoreRuntimeIngestion", {
-            enforceSSL: true,
-            queueName: `${prefix}-agentCoreIngestionQueue`,
-            removalPolicy: cdk.RemovalPolicy.DESTROY,
-            deadLetterQueue: {
-                queue: agentCoreDlq,
-                maxReceiveCount: 3,
-            },
-            visibilityTimeout: cdk.Duration.minutes(lambdaTimeout * 6),
-        });
 
         const invokeAgentCoreRuntime = createLambda(this, {
             name: `${prefix}-invoke-agentCoreRuntime`,
@@ -74,13 +56,7 @@ export class GenAIInterface extends Construct {
             },
             dir: __dirname,
         });
-        agentCoreQueue.grantConsumeMessages(invokeAgentCoreRuntime);
         props.sessionsTable.grantReadWriteData(invokeAgentCoreRuntime);
-        invokeAgentCoreRuntime.addEventSource(
-            new lambdaEventSources.SqsEventSource(agentCoreQueue, {
-                reportBatchItemFailures: true,
-            }),
-        );
         props.messagesTopic.grantPublish(invokeAgentCoreRuntime);
         invokeAgentCoreRuntime.addToRolePolicy(
             new iam.PolicyStatement({
@@ -97,8 +73,6 @@ export class GenAIInterface extends Construct {
                 },
             }),
         );
-
-        this.agentCoreIngestionQueue = agentCoreQueue;
 
         //
         [invokeAgentCoreRuntime].forEach((func) => {
@@ -117,5 +91,7 @@ export class GenAIInterface extends Construct {
                 true,
             );
         });
+
+        this.invokeAgentCoreRuntime = invokeAgentCoreRuntime;
     } // end of constructor
 }

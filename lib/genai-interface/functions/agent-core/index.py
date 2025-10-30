@@ -13,27 +13,23 @@ from typing import TYPE_CHECKING, Optional, Tuple
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.utilities.batch import (
-    BatchProcessor,
-    EventType,
-    process_partial_response,
-)
-from aws_lambda_powertools.utilities.parser import BaseModel, parse
+from aws_lambda_powertools.utilities.data_classes import SNSEvent, event_source
+from aws_lambda_powertools.utilities.parser import BaseModel
 from botocore.exceptions import ClientError
 from genai_core.api_helper.message_handler import send_to_client
 from genai_core.api_helper.types import ChatbotAction
 from genai_core.data.dynamo import ChatHistoryHandler
 from genai_core.exceptions import LogosException
 from genai_core.types import ChatbotMessage, EFramework, ERole
+from pydantic import ValidationError
 
 if TYPE_CHECKING:
-    from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
+    from aws_lambda_powertools.utilities.data_classes.sns_event import SNSEventRecord
     from aws_lambda_powertools.utilities.typing import LambdaContext
 
 # ------------------------- Lambda Powertools ----------------------- #
 logger = Logger(service="logos-agentCoreInterface")
 tracer = Tracer(service="logos-agentCoreInterface")
-processor = BatchProcessor(event_type=EventType.SQS)
 # ------------------------------------------------------------------- #
 
 # ---------------------- Environment Variables ---------------------- #
@@ -67,7 +63,29 @@ class InputModel(BaseModel):
 
 
 @tracer.capture_method
+def load_record(record: SNSEventRecord) -> InputModel:
+    """Parse and validate SNS record message into InputModel.
+
+    Args:
+        record (SNSEventRecord): SNS event record containing message data
+
+    Returns:
+        InputModel: Validated input model with user action and data
+    """
+    message = record.sns.message
+    logger.info("SNS Message", extra={"snsMessage": message})
+    payload = InputModel.model_validate_json(message)
+    logger.info("Parsed message content", extra={"payload": payload.model_dump()})
+    return payload
+
+
+@tracer.capture_method
 def handle_heartbeat(record: InputModel) -> None:
+    """Send heartbeat response to client.
+
+    Args:
+        record (InputModel): Input model containing session and user data
+    """
     send_to_client(
         {
             "type": "text",
@@ -84,6 +102,17 @@ def handle_heartbeat(record: InputModel) -> None:
 
 @tracer.capture_method
 def handle_run(record: InputModel) -> None:
+    """Execute agent runtime with user prompt and stream response.
+
+    Args:
+        record (InputModel): Input model containing user prompt and agent configuration
+
+    Raises:
+        LogosException: When prompt is missing
+        LogosException: When agent runtime ID is missing
+        LogosException: When qualifier/endpoint name is missing
+        LogosException: When agent invocation fails
+    """
     if record.data.text is None:
         err_msg = "Run request must contain a prompt"
         logger.error(err_msg)
@@ -134,10 +163,10 @@ def handle_run(record: InputModel) -> None:
             }
         ).encode()
 
-        response = AC_CLIENT.invoke_agent_runtime(  # type: ignore
+        response = AC_CLIENT.invoke_agent_runtime(
             agentRuntimeArn=record.data.agentRuntimeId,
             runtimeSessionId=record.data.sessionId,
-            runtimeUserId=record.userId,  # this does not seem to propagate to context
+            runtimeUserId=record.userId,
             payload=payload,
             qualifier=record.data.qualifier,
             accountId=ACCOUNT_ID,
@@ -178,28 +207,23 @@ def handle_run(record: InputModel) -> None:
 
 @tracer.capture_method
 def parse_sse_events(sse_stream: str) -> Tuple[list[dict], str]:
-    """
-    Parse Server-Sent Events from a data stream and return extracted events with remaining unparsed data.
+    """Parse Server-Sent Events from stream and extract JSON events.
 
     Args:
-        sse_stream: Raw SSE data string containing 'data: {json}\n' formatted events
+        sse_stream (str): Raw SSE stream data
 
     Returns:
-        Tuple containing:
-        - List of parsed JSON events from complete SSE data lines
-        - Remaining unparsed data (incomplete events or non-SSE content)
+        Tuple[list[dict], str]: Parsed events and remaining unparsed data
     """
     parsed_events = []
     unparsed_data = sse_stream
 
-    # Find and process all complete events
     while True:
         event_match = re.search(r"data: ({.*?})\n", unparsed_data)
         if not event_match:
             break
         try:
             parsed_events.append(json.loads(event_match.group(1)))
-            # Remove processed event from string
             unparsed_data = (
                 unparsed_data[: event_match.start()]
                 + unparsed_data[event_match.end() :]
@@ -220,6 +244,20 @@ def save_conversation_exchange(
     runtime_version: str,
     endpoint_name: str,
 ) -> None:
+    """Save user prompt and AI response to chat history.
+
+    Args:
+        ai_response (str): AI-generated response content
+        record (InputModel): Input model containing user data and prompt
+        rationale (str): AI reasoning for the response
+        references (Optional[str]): Source references used in response
+        runtime_id (str): Agent runtime identifier
+        runtime_version (str): Version of the agent runtime
+        endpoint_name (str): Name of the agent endpoint
+
+    Raises:
+        AssertionError: When messageId or text is None
+    """
     if record.data.messageId is None:
         raise AssertionError(
             "Method called from inside handle_run --> messageId cannot be None"
@@ -240,7 +278,7 @@ def save_conversation_exchange(
         messageId=record.data.messageId, message=ai_response, role=ERole.ASSISTANT
     )
     history_handler.add_message_to_chat(
-        message=user_prompt,  # type: ignore
+        message=user_prompt,
         render=True,
         runtime_id=runtime_id,
         runtime_version=runtime_version,
@@ -249,99 +287,102 @@ def save_conversation_exchange(
 
     parsed_refs = json.loads(references) if references else None
     history_handler.add_message_to_chat(
-        message=assistant_response,  # type: ignore
+        message=assistant_response,
         render=True,
         references=parsed_refs,
         rationale=rationale,
-        # TODO refactor to metadata here
     )
 
 
-@tracer.capture_method
-def record_handler(record: SQSRecord) -> None:
-    """_summary_
+@event_source(data_class=SNSEvent)
+@tracer.capture_lambda_handler
+def handler(event: SNSEvent, _: LambdaContext) -> dict:
+    """Lambda handler for processing SNS events from chatbot interactions.
 
     Args:
-        record (SQSRecord): _description_
-    """
-    payload: str = record.body
-    message = json.loads(payload)
-    logger.debug("Message in payload successfully parsed.", extra={"message": message})
-    logger.debug(message)
-    logger.debug(json.loads(message["Message"]))
-    detail: InputModel = parse(json.loads(message["Message"]), InputModel)
-    logger.info(
-        "Message's details successfully parsed.", extra={"messageContent": detail}
-    )
+        event (SNSEvent): SNS event containing chatbot action records
+        _ (LambdaContext): Lambda context (unused)
 
-    try:
-        if detail.action == ChatbotAction.RUN:
-            handle_run(detail)
-        elif detail.action == ChatbotAction.HEARTBEAT:
-            handle_heartbeat(detail)
-        else:
+    Returns:
+        dict: Response with status code and number of processed records
+    """
+    logger.info(event)
+    record_counter = 0
+
+    for record in event.records:
+        try:
+            payload = load_record(record)
+
+            if payload.action == ChatbotAction.RUN:
+                handle_run(payload)
+            elif payload.action == ChatbotAction.HEARTBEAT:
+                handle_heartbeat(payload)
+            else:
+                send_to_client(
+                    {
+                        "action": "error",
+                        "userId": payload.userId,
+                        "timestamp": str(
+                            int(round(datetime.now(timezone.utc).timestamp()))
+                        ),
+                        "type": "text",
+                        "framework": EFramework.AGENT_CORE.value,
+                        "data": {
+                            "content": "Assertion error: unknown action.",
+                            "sessionId": payload.data.sessionId,
+                            "type": "text",
+                        },
+                    }
+                )
+
+        except ValidationError as err:
+            logger.error(
+                "Invalid SNS message format",
+                extra={"originalErrorMessage": str(err)},
+            )
+            continue
+        except LogosException as err:
+            logger.exception(err)
+            err_msg = (
+                str(err) if err.get_error_number() in (8, 9, 10, 11) else ERROR_MESSAGE
+            )
+            err_msg = err_msg.split("]")[-1].strip()
             send_to_client(
                 {
                     "action": "error",
-                    "userId": detail.userId,
+                    "userId": payload.userId,
                     "timestamp": str(
                         int(round(datetime.now(timezone.utc).timestamp()))
                     ),
                     "type": "text",
                     "framework": EFramework.AGENT_CORE.value,
                     "data": {
-                        "content": "Assertion error: unknown action.",
-                        "sessionId": detail.data.sessionId,
+                        "content": err_msg,
+                        "sessionId": payload.data.sessionId,
                         "type": "text",
                     },
                 }
             )
-    except LogosException as err:
-        logger.exception(err)
-        err_msg = (
-            str(err) if err.get_error_number() in (8, 9, 10, 11) else ERROR_MESSAGE
-        )
-        err_msg = err_msg.split("]")[-1].strip()
-        send_to_client(
-            {
-                "action": "error",
-                "userId": detail.userId,
-                "timestamp": str(int(round(datetime.now(timezone.utc).timestamp()))),
-                "type": "text",
-                "framework": EFramework.AGENT_CORE.value,
-                "data": {
-                    # We do not send to the client the content of the error as it might contain infrastructure info
-                    "content": err_msg,
-                    "sessionId": detail.data.sessionId,
+        except Exception as err:
+            logger.exception(err)
+            send_to_client(
+                {
+                    "action": "error",
+                    "userId": payload.userId,
+                    "timestamp": str(
+                        int(round(datetime.now(timezone.utc).timestamp()))
+                    ),
                     "type": "text",
-                },
-            }
-        )
-    except Exception as err:
-        logger.exception(err)
-        send_to_client(
-            {
-                "action": "error",
-                "userId": detail.userId,
-                "timestamp": str(int(round(datetime.now(timezone.utc).timestamp()))),
-                "type": "text",
-                "framework": EFramework.AGENT_CORE.value,
-                "data": {
-                    # We do not send to the client the content of the error as it might contain infrastructure info
-                    "content": ERROR_MESSAGE,
-                    "sessionId": detail.data.sessionId,
-                    "type": "text",
-                },
-            }
-        )
+                    "framework": EFramework.AGENT_CORE.value,
+                    "data": {
+                        "content": ERROR_MESSAGE,
+                        "sessionId": payload.data.sessionId,
+                        "type": "text",
+                    },
+                }
+            )
 
+        record_counter += 1
 
-@logger.inject_lambda_context(log_event=True)
-@tracer.capture_lambda_handler
-def handler(event, context: LambdaContext):
-    process_partial_response(
-        event=event,
-        record_handler=record_handler,
-        processor=processor,
-        context=context,
-    )
+    logger.info(f"Processed {record_counter} SNS records")
+    return {"status": 200, "body": {"numberRecords": record_counter}}
