@@ -6,15 +6,16 @@ This is AWS Content subject to the terms of the Customer Agreement
 */
 import { generateClient } from "aws-amplify/api";
 
-import { useState, SetStateAction, Dispatch } from "react";
+import { Dispatch, SetStateAction, useState } from "react";
 import { ChatBotHistoryItem, ChatBotMessageType, Reference } from "./types";
 
-import ChatBubble from "@cloudscape-design/chat-components/chat-bubble";
 import Avatar from "@cloudscape-design/chat-components/avatar";
-import { StorageHelper } from "../../common/helpers/storage-helper";
+import ChatBubble from "@cloudscape-design/chat-components/chat-bubble";
 import { Button, ExpandableSection, Modal, SpaceBetween } from "@cloudscape-design/components";
-import { getPresignedUrl as getPresignedUrlQuery } from "../../graphql/queries";
 import { useTranslation } from "react-i18next";
+import { StorageHelper } from "../../common/helpers/storage-helper";
+import { getPresignedUrl as getPresignedUrlQuery } from "../../graphql/queries";
+import styles from "../../styles/chat.module.scss";
 import MessageToolbox from "./chat-message-toolbox";
 import MarkdownContent from "./side-view/markdown-content";
 import ViewReference from "./side-view/reference";
@@ -53,6 +54,44 @@ export default function ChatMessage(props: ChatMessageProps) {
         }
     }
 
+    const renderThinkingTokens = () => {
+        if (!props.message.thinkingTokens || props.message.thinkingTokens.length === 0) {
+            return null;
+        }
+
+        console.log(props.message);
+
+        // Hide thinking tokens if message is complete and has final content but NO response tokens (thinking tokens ARE the final answer)
+        if (
+            props.message.complete &&
+            content &&
+            content.length > 0 &&
+            (!props.message.tokens || props.message.tokens.length === 0)
+        ) {
+            return null;
+        }
+
+        let thinkingContent = "";
+        let currentSequence: number | undefined = undefined;
+        for (const token of props.message.thinkingTokens) {
+            if (currentSequence === undefined || currentSequence + 1 == token.sequenceNumber) {
+                currentSequence = token.sequenceNumber;
+                thinkingContent += token.value;
+            }
+        }
+        return (
+            <ExpandableSection
+                headerText={<div className={styles.thinkingHeader}>Thinking Process</div>}
+                defaultExpanded={!props.message.complete}
+                variant="default"
+            >
+                <div className={styles.thinkingContent}>
+                    <MarkdownContent content={thinkingContent} setAnnex={props.setAnnex} />
+                </div>
+            </ExpandableSection>
+        );
+    };
+
     return (
         <div>
             {props.message?.type === ChatBotMessageType.AI && (
@@ -68,6 +107,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                         />
                     }
                 >
+                    {renderThinkingTokens()}
                     {content && content.length > 0 ? (
                         <MarkdownContent content={content} setAnnex={props.setAnnex} />
                     ) : (
@@ -96,8 +136,8 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                                         reference.pageNumber &&
                                                                         isNaN(
                                                                             Number(
-                                                                                reference.pageNumber
-                                                                            )
+                                                                                reference.pageNumber,
+                                                                            ),
                                                                         )
                                                                     ) {
                                                                         reference.pageNumber =
@@ -115,12 +155,12 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                                     window.open(
                                                                         response.data
                                                                             .getPresignedUrl!,
-                                                                        "_blank"
+                                                                        "_blank",
                                                                     );
                                                                 } catch (error) {
                                                                     console.error(
                                                                         "Error generating presigned URL:",
-                                                                        error
+                                                                        error,
                                                                     );
                                                                 }
                                                             }}
@@ -165,7 +205,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                                         props.setAnnex(null);
                                                                         console.log("clear annex");
                                                                     }}
-                                                                />
+                                                                />,
                                                             );
                                                         }}
                                                         variant="link"
@@ -174,7 +214,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                                                     </Button>
                                                 </SpaceBetween>
                                             </li>
-                                        )
+                                        ),
                                     )}
                                 </ul>
                             </ExpandableSection>

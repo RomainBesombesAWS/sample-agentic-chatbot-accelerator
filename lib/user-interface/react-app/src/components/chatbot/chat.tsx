@@ -118,6 +118,21 @@ export default function Chat(props: { sessionId?: string }) {
                                     ? (JSON.parse(x!.feedback) as Feedback)
                                     : undefined,
                                 complete: true,
+                                tokens: [
+                                    // put dummy token here just to render the "Thinking Process" component
+                                    {
+                                        sequenceNumber: 0,
+                                        value: "",
+                                        runId: "history",
+                                    },
+                                ],
+                                thinkingTokens: x.rationale
+                                    ? Array.from(x.rationale).map((char, index) => ({
+                                          sequenceNumber: index,
+                                          value: char,
+                                          runId: "history",
+                                      }))
+                                    : undefined,
                             })),
                     );
 

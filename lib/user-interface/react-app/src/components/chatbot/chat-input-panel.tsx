@@ -173,6 +173,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         async function subscribe() {
             console.log("Subscribing to AppSync");
             const messageTokens: { [key: string]: LLMToken[] } = {};
+            const thinkingTokens: { [key: string]: LLMToken[] } = {}; // Add this line
+
             setReadyState(ReadyState.CONNECTING);
 
             const sub = await client
@@ -199,6 +201,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                 messageHistoryRef.current,
                                 response,
                                 messageTokens,
+                                thinkingTokens,
                             );
 
                             props.setMessageHistory([...messageHistoryRef.current]);

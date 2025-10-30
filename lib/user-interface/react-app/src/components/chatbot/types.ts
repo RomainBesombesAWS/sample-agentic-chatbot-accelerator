@@ -52,6 +52,7 @@ export interface ChatBotHistoryItem {
     type: ChatBotMessageType;
     content: string;
     tokens?: LLMToken[];
+    thinkingTokens?: LLMToken[];
     references?: string;
     feedback?: Feedback;
     messageId: string;

@@ -272,3 +272,15 @@
         background-color: awsui.$color-background-item-selected;
     }
 }
+
+.thinkingHeader {
+  font-size: 0.8em;
+  font-weight: normal;
+  color: awsui.$color-text-body-secondary;
+}
+
+.thinkingContent {
+    font-size: 0.7em;
+    font-style: italic;
+    color: awsui.$color-text-body-secondary;
+}

@@ -11,10 +11,9 @@ export function updateMessageHistoryRef(
     messageHistory: ChatBotHistoryItem[],
     response: ChatBotMessageResponse,
     messageTokens: { [key: string]: LLMToken[] },
+    thinkingTokens: { [key: string]: LLMToken[] }, // Add this parameter
 ) {
     if (response.data.sessionId !== sessionId) return;
-
-    // console.log(response.data);
 
     if (
         response.action === ChatBotAction.FinalResponse ||
@@ -27,6 +26,7 @@ export function updateMessageHistoryRef(
         const references = response.data?.references;
         const hasContent = typeof content !== "undefined";
         const hasToken = typeof token !== "undefined";
+        const isThinkingToken = response.action === ChatBotAction.ThinkingProcessToken;
 
         if (
             messageHistory.length > 0 &&
@@ -37,63 +37,56 @@ export function updateMessageHistoryRef(
             lastMessage.complete =
                 lastMessage.complete || response.action === ChatBotAction.FinalResponse;
 
+            // Initialize token arrays
             if (messageTokens[lastMessageId] === undefined) {
                 messageTokens[lastMessageId] = [];
             }
-            lastMessage.tokens = messageTokens[lastMessageId];
-            if (hasToken) {
-                lastMessage.tokens.push(token);
+            if (thinkingTokens[lastMessageId] === undefined) {
+                thinkingTokens[lastMessageId] = [];
             }
 
-            lastMessage.tokens.sort((a, b) => a.sequenceNumber - b.sequenceNumber);
+            // Add token to appropriate array
+            if (hasToken) {
+                if (isThinkingToken) {
+                    thinkingTokens[lastMessageId].push(token);
+                } else {
+                    messageTokens[lastMessageId].push(token);
+                }
+            }
+
+            // Sort and filter tokens
+            lastMessage.tokens = messageTokens[lastMessageId].sort(
+                (a, b) => a.sequenceNumber - b.sequenceNumber,
+            );
+            lastMessage.thinkingTokens = thinkingTokens[lastMessageId].sort(
+                (a, b) => a.sequenceNumber - b.sequenceNumber,
+            );
+
+            // Filter by latest runId
             if (lastMessage.tokens.length > 0) {
                 const lastRunId = lastMessage.tokens[lastMessage.tokens.length - 1].runId;
                 if (lastRunId) {
-                    lastMessage.tokens = lastMessage.tokens.filter(
-                        (lambda) => lambda.runId === lastRunId,
+                    lastMessage.tokens = lastMessage.tokens.filter((t) => t.runId === lastRunId);
+                }
+            }
+            if (lastMessage.thinkingTokens.length > 0) {
+                const lastRunId =
+                    lastMessage.thinkingTokens[lastMessage.thinkingTokens.length - 1].runId;
+                if (lastRunId) {
+                    lastMessage.thinkingTokens = lastMessage.thinkingTokens.filter(
+                        (t) => t.runId === lastRunId,
                     );
                 }
             }
 
-            if (hasContent || lastMessage.content.length > 0) {
-                messageHistory[messageHistory.length - 1] = {
-                    ...lastMessage,
-                    type: ChatBotMessageType.AI,
-                    content: content ?? lastMessage.content,
-                    references: references ?? lastMessage.references,
-                    tokens: lastMessage.tokens,
-                };
-            } else {
-                messageHistory[messageHistory.length - 1] = {
-                    ...lastMessage,
-                    type: ChatBotMessageType.AI,
-                    content: "",
-                    tokens: lastMessage.tokens,
-                };
-            }
-        } else {
-            if (hasContent) {
-                const tokens = hasToken ? [token] : [];
-                messageHistory.push({
-                    type: ChatBotMessageType.AI,
-                    messageId: response.data.messageId,
-                    content: content,
-                    references: references,
-                    tokens: tokens,
-                    complete: response.action === ChatBotAction.FinalResponse,
-                });
-            } else if (typeof token !== "undefined") {
-                messageHistory.push({
-                    type: ChatBotMessageType.AI,
-                    messageId: response.data.messageId,
-                    content: token.value,
-                    references: references,
-                    tokens: [token],
-                    complete: response.action === ChatBotAction.FinalResponse,
-                });
-            }
+            messageHistory[messageHistory.length - 1] = {
+                ...lastMessage,
+                type: ChatBotMessageType.AI,
+                content: hasContent ? content : lastMessage.content,
+                references: references ?? lastMessage.references,
+                tokens: lastMessage.tokens,
+                thinkingTokens: lastMessage.thinkingTokens,
+            };
         }
-    } else {
-        console.error(`Unrecognized type ${response.action}`);
     }
 }
