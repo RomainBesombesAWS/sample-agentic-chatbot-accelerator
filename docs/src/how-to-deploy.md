@@ -79,6 +79,7 @@ The CDK stack is configured through the `SystemConfig` interface defined in [lib
 - **transcribeDefaultParameters**: Amazon Transcribe speech-to-text settings
 - **supportedModels**: Map of foundation model names to Bedrock model identifiers used by agents, with [REGION-PREFIX] placeholder for cross-region inference profiles
 - **toolRegistry**: Array of available tools with name, description, and sub-agent invocation flags
+- **ingestionLambdaProps**: Lambda function configuration for chatbot message ingestion including timeout in minutes and reserved concurrency (optional)
 
 ### Example of Configuration File
 
@@ -130,6 +131,9 @@ toolRegistry:
   - name: "invoke_subagent"
     description: "Invoke a sub-agent to handle specialized tasks or domain-specific queries that require dedicated processing"
     invokesSubAgent: true
+ingestionLambdaProps:
+    timeoutInMinutes: 3
+    reservedConcurrency: 20
 ```
 
 ## Post-Deployment Steps

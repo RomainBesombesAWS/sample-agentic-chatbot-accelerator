@@ -109,6 +109,7 @@ interface LambdaProps {
     readonly vpc?: ec2.Vpc;
     readonly securityGroups?: ec2.SecurityGroup[];
     readonly code?: lambda.Code | lambda.DockerImageCode;
+    readonly reservedConcurrentExecutions?: number;
 }
 
 export function createLambda(construct: Construct, props: LambdaProps) {
@@ -160,6 +161,7 @@ export function createLambda(construct: Construct, props: LambdaProps) {
         deadLetterQueueEnabled: props.createQueue,
         vpc: props.vpc,
         securityGroups: props.securityGroups ? props.securityGroups : undefined,
+        reservedConcurrentExecutions: props.reservedConcurrentExecutions,
     };
 
     const lambdaFunc = props.image

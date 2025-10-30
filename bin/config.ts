@@ -10,7 +10,7 @@ import { ChunkingStrategyType, SystemConfig } from "../lib/shared/types";
 export function getConfig(): SystemConfig {
     if (existsSync("./bin/config.yaml")) {
         const yamlContent = readFileSync("./bin/config.yaml", "utf8");
-        return yaml.load(yamlContent, {schema: yaml.CORE_SCHEMA}) as SystemConfig;
+        return yaml.load(yamlContent, { schema: yaml.CORE_SCHEMA }) as SystemConfig;
     }
     return {
         prefix: "dev",
@@ -81,6 +81,11 @@ export function getConfig(): SystemConfig {
                 invokesSubAgent: true,
             },
         ],
+
+        ingestionLambdaProps: {
+            timeoutInMinutes: 3,
+            reservedConcurrency: 20,
+        },
     };
 }
 

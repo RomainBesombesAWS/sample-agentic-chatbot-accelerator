@@ -150,7 +150,7 @@ async def _handle_stream(
     }
     if rationale:
         final_answer_data["rationale"] = rationale
-    if CALLBACKS.metadata.get("references"):
+    if CALLBACKS and CALLBACKS.metadata.get("references"):
         final_answer_data["references"] = json.dumps(CALLBACKS.metadata["references"])
 
     final_answer_payload = {

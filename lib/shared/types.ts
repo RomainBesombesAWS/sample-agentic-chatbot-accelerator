@@ -139,6 +139,11 @@ interface Tool {
     invokesSubAgent: boolean;
 }
 
+interface IngestionLambdaProps {
+    timeoutInMinutes: number;
+    reservedConcurrency?: number;
+}
+
 /**
  * Configuration interface for the CDK deployment
  *
@@ -154,6 +159,9 @@ interface Tool {
  *   - engine: Engine type
  * @property transcribeDefaultParameters - Default parameters for Amazon Transcribe
  *   - languageCode: Language code
+ * @property supportedModels - Record mapping model names to their identifiers
+ * @property toolRegistry - Array of Tool objects defining available tools
+ * @property ingestionLambdaProps - Configuration properties for ingestion Lambda function
  */
 
 export interface SystemConfig {
@@ -184,4 +192,6 @@ export interface SystemConfig {
     supportedModels: Record<string, string>;
 
     toolRegistry: Tool[];
+
+    ingestionLambdaProps: IngestionLambdaProps;
 }

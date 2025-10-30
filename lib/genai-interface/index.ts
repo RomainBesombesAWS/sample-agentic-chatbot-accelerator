@@ -38,13 +38,11 @@ export class GenAIInterface extends Construct {
 
         const prefix = generatePrefix(this);
 
-        const lambdaTimeout = 3;
-
         const invokeAgentCoreRuntime = createLambda(this, {
             name: `${prefix}-invoke-agentCoreRuntime`,
             asset: "agent-core",
             handler: "index.handler",
-            timeout: lambdaTimeout,
+            timeout: props.config.ingestionLambdaProps.timeoutInMinutes,
             memorySize: 512,
             shared: props.shared,
             envs: {
@@ -55,7 +53,9 @@ export class GenAIInterface extends Construct {
                 ACCOUNT_ID: cdk.Stack.of(this).account,
             },
             dir: __dirname,
+            reservedConcurrentExecutions: props.config.ingestionLambdaProps.reservedConcurrency,
         });
+
         props.sessionsTable.grantReadWriteData(invokeAgentCoreRuntime);
         props.messagesTopic.grantPublish(invokeAgentCoreRuntime);
         invokeAgentCoreRuntime.addToRolePolicy(
