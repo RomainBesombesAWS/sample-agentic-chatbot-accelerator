@@ -3,7 +3,6 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # -----------------------------------------------------------------------
-from datetime import datetime
 
 from bedrock_agentcore.memory.integrations.strands.config import AgentCoreMemoryConfig
 from bedrock_agentcore.memory.integrations.strands.session_manager import (
@@ -16,7 +15,6 @@ from strands.hooks.registry import HookRegistry
 def create_session_manager(
     memory_id: str, session_id: str, user_id: str, region_name: str
 ) -> AgentCoreMemorySessionManager:
-
     # Configure memory
     agentcore_memory_config = AgentCoreMemoryConfig(
         memory_id=memory_id,
