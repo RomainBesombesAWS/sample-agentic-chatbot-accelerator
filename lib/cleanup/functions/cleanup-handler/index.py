@@ -299,7 +299,7 @@ def _remove_memories() -> None:
             memories.extend(
                 [
                     Memory(
-                        arn=elem.get("memoryArn", ""),
+                        arn=elem.get("arn", ""),
                         identifier=elem.get("id", ""),
                     )
                     for elem in response.get("memories", [])
