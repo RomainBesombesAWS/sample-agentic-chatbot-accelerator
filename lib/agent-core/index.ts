@@ -129,6 +129,22 @@ export class LogosAgentCoreContainer extends Construct {
                                 `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,
                             ],
                         }),
+                        new iam.PolicyStatement({
+                            sid: "AgentCoreMemoryActions",
+                            actions: [
+                                "bedrock-agentcore:ListEvents",
+                                "bedrock-agentcore:GetMemory",
+                                "bedrock-agentcore:CreateEvent",
+                                "bedrock-agentcore:ListMemories",
+                                "bedrock-agentcore:DeleteMemoryRecord",
+                                "bedrock-agentcore:GetMemoryRecord",
+                                "bedrock-agentcore:ListMemoryRecords",
+                                "bedrock-agentcore:RetrieveMemoryRecords",
+                            ],
+                            resources: [
+                                `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:memory/*`,
+                            ],
+                        }),
                     ],
                 }),
             },
