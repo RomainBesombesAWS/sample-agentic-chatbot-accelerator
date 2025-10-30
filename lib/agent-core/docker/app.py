@@ -10,7 +10,8 @@ import os
 import sys
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp, RequestContext
-from src.agentcore_memory import create_session_manager, manually_attach_session_manager
+from botocore.config import Config
+from src.agentcore_memory import create_session_manager
 from src.api_helper import AppSyncClient, handle_stream
 from src.data_source import parse_configuration
 from src.factory import create_agent
@@ -24,7 +25,11 @@ logger.setLevel(logging.INFO)
 logger.addHandler(handler)
 
 app = BedrockAgentCoreApp()
-AGENT, CALLBACKS = create_agent(parse_configuration(logger), logger)
+
+# Global agent variable - initialized once per session
+AGENT = None
+CURRENT_SESSION_ID = None
+CALLBACKS = None
 
 MEMORY_ID = os.environ.get("memoryId", None)
 AWS_REGION = os.environ.get("AWS_REGION")
@@ -33,15 +38,23 @@ AWS_REGION = os.environ.get("AWS_REGION")
 @app.entrypoint
 def invoke(payload, context: RequestContext):
     """Process user input and return a response"""
+    global AGENT, CURRENT_SESSION_ID, CALLBACKS
 
     user_message = payload.get("prompt", "Hello")
     user_id = payload.get("userId")
     message_id = payload.get("messageId")
     session_id = context.session_id
 
-    if MEMORY_ID and session_id:
+    # Initialize agent once per session (or if session changes) (should not happen)
+    if AGENT is None or CURRENT_SESSION_ID != session_id:
+
+        # initialize a new agent once for each runtime container session.
+        # conversation state will be persisted in both local memory
+        # and remote agentcore memory. for resumed sessions,
+        # AgentCoreMemorySessionManager will rehydrate state from agentcore memory
+
         logger.info(
-            "Creating session manager",
+            "Initializing agent for session",
             extra={
                 "sessionId": session_id,
                 "userId": user_id,
@@ -50,16 +63,24 @@ def invoke(payload, context: RequestContext):
         )
 
         try:
-            session_manager = create_session_manager(
-                memory_id=MEMORY_ID,
-                session_id=session_id,
-                user_id=user_id,
-                region_name=AWS_REGION,
-            )
-            manually_attach_session_manager(AGENT, session_manager)
+            configuration = parse_configuration(logger)
+
+            # Create session manager if memory is enabled
+            session_manager = None
+            if MEMORY_ID and session_id:
+                session_manager = create_session_manager(
+                    memory_id=MEMORY_ID,
+                    session_id=session_id,
+                    user_id=user_id,
+                    region_name=AWS_REGION,
+                )
+
+            AGENT, CALLBACKS = create_agent(configuration, logger, session_manager)
+            CURRENT_SESSION_ID = session_id
+
         except Exception as err:
             logger.error(
-                "Failed to attach session manager", extra={"rawErrorMessage": str(err)}
+                "Failed to initialize agent", extra={"rawErrorMessage": str(err)}
             )
             raise err
 

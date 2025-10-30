@@ -45,7 +45,7 @@ MODELS_WITHOUT_TOP_P = {"anthropic.claude-haiku-4-5-20251001-v1:0"}
 
 
 def create_agent(
-    configuration: AgentConfiguration, logger: Logger
+    configuration: AgentConfiguration, logger: Logger, session_manager=None
 ) -> tuple[Agent, AgentCallbacks]:
     model = _create_model(configuration.modelInferenceParameters)
 
@@ -57,6 +57,7 @@ def create_agent(
         conversation_manager=_create_conversation_manager(
             configuration.conversationManager, logger
         ),
+        session_manager=session_manager,
     )
     callbacks = AgentCallbacks(logger)
 

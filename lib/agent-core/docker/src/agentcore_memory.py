@@ -38,31 +38,3 @@ def create_session_manager(
         region_name=region_name,
     )
     return session_manager
-
-
-def manually_attach_session_manager(
-    agent: Agent, session_manager: AgentCoreMemorySessionManager
-) -> None:
-    """Manually attach a session manager to an existing agent.
-
-    Clears existing session state, removes current hooks, and properly
-    initializes the agent with the new session manager.
-
-    Args:
-        agent (Agent): The Strands Agent instance to attach the session manager to
-        session_manager (AgentCoreMemorySessionManager): The session manager to attach
-    """
-    # Clear session manager state
-    session_manager._latest_agent_message.clear()
-
-    # Remove any existing session manager hooks
-    agent.hooks = HookRegistry()
-
-    # Set the session manager
-    agent._session_manager = session_manager
-
-    # Initialize the agent in the session
-    session_manager.initialize(agent)
-
-    # Add the session manager as a hook
-    agent.hooks.add_hook(session_manager)
