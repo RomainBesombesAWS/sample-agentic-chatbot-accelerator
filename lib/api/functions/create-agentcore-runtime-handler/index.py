@@ -679,7 +679,6 @@ def _explore_agent_property(
 def _create_agent_core_memory(
     name: str,
     event_expiry_days: int = 90,
-    # memory_execution_role_arn: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Create a memory with simplified configuration."""
     params = {
@@ -691,9 +690,6 @@ def _create_agent_core_memory(
     }
     if ENVIRONMENT_TAG:
         params["tags"]["Environment"] = ENVIRONMENT_TAG
-
-    # if memory_execution_role_arn is not None:
-    #     params["memoryExecutionRoleArn"] = memory_execution_role_arn
 
     response = BAC_CLIENT.create_memory(**params)
 
