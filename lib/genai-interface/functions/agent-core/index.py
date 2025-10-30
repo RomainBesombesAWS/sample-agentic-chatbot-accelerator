@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, Tuple
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
@@ -141,6 +142,21 @@ def handle_run(record: InputModel) -> None:
             qualifier=record.data.qualifier,
             accountId=ACCOUNT_ID,
         )
+
+        buffer = ""
+        response_data = dict()
+        for chunk in response.get("response", []):
+            decoded_chunk = buffer + chunk.decode("utf-8")
+            events, buffer = parse_sse_events(decoded_chunk)
+            for event in events:
+                if event.get("action") == "final_response":
+                    response_data = event.get("data", {})
+                    logger.info(
+                        "The agent returned a final response", extra={"event": event}
+                    )
+                else:
+                    logger.debug("Parsed event", extra={"event": event})
+                send_to_client(event)
     except ClientError as err:
         err_msg = "Failed to invoke agent with AgentCore Runtime"
         logger.error(
@@ -148,10 +164,6 @@ def handle_run(record: InputModel) -> None:
             extra={"errorMessage": str(err)},
         )
         raise LogosException(err_msg) from err
-
-    response_body = response["response"].read()
-    response_data = json.loads(response_body)
-    logger.info("The agent returned a response", extra={"agentResponse": response_data})
 
     save_conversation_exchange(
         record=record,
@@ -163,16 +175,39 @@ def handle_run(record: InputModel) -> None:
         endpoint_name=record.data.qualifier,
     )
 
-    send_to_client(
-        {
-            "action": ChatbotAction.FINAL_RESPONSE.value,
-            "userId": record.userId,
-            "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
-            "type": "text",
-            "framework": EFramework.AGENT_CORE.value,
-            "data": response_data,
-        }
-    )
+
+@tracer.capture_method
+def parse_sse_events(sse_stream: str) -> Tuple[list[dict], str]:
+    """
+    Parse Server-Sent Events from a data stream and return extracted events with remaining unparsed data.
+
+    Args:
+        sse_stream: Raw SSE data string containing 'data: {json}\n' formatted events
+
+    Returns:
+        Tuple containing:
+        - List of parsed JSON events from complete SSE data lines
+        - Remaining unparsed data (incomplete events or non-SSE content)
+    """
+    parsed_events = []
+    unparsed_data = sse_stream
+
+    # Find and process all complete events
+    while True:
+        event_match = re.search(r"data: ({.*?})\n", unparsed_data)
+        if not event_match:
+            break
+        try:
+            parsed_events.append(json.loads(event_match.group(1)))
+            # Remove processed event from string
+            unparsed_data = (
+                unparsed_data[: event_match.start()]
+                + unparsed_data[event_match.end() :]
+            )
+        except json.JSONDecodeError:
+            break
+
+    return parsed_events, unparsed_data
 
 
 @tracer.capture_method

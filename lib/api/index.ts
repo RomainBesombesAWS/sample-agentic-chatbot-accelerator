@@ -121,7 +121,6 @@ export class ChatbotApi extends Construct {
             agentCoreSummaryTable: chatTables.agentCoreSummaryTable,
             toolRegistryTable: chatTables.toolRegistryTable,
             agentCoreExecutionRole: props.agentCoreExecutionRole,
-            messageTopic: realtimeBackend.messagesTopic,
         });
 
         new HttpApiBackend(this, "SyncApiBackend", {

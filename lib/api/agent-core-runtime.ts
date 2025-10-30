@@ -13,7 +13,6 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
-import * as sns from "aws-cdk-lib/aws-sns";
 import { NagSuppressions } from "cdk-nag";
 import * as path from "path";
 import { Shared } from "../shared";
@@ -28,7 +27,6 @@ export interface AgentCoreApisProps {
     readonly agentCoreRuntimeTable: dynamodb.Table;
     readonly agentCoreSummaryTable: dynamodb.Table;
     readonly toolRegistryTable: dynamodb.Table;
-    readonly messageTopic: sns.Topic;
     agentCoreExecutionRole: iam.Role;
 }
 
@@ -73,7 +71,6 @@ export class AgentCoreApis extends Construct {
                 AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
                 AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
                 TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
-                MESSAGE_TOPIC_ARN: props.messageTopic.topicArn,
                 ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
                 STACK_TAG: transformedTags.Stack || "logos",
                 ENVIRONMENT_TAG: transformedTags.Environment || "",
@@ -84,7 +81,6 @@ export class AgentCoreApis extends Construct {
         });
         // Permissions
         // TODO - shall I reorganize code to avoid modifying this property
-        props.messageTopic.grantPublish(props.agentCoreExecutionRole);
         props.agentCoreExecutionRole.addToPolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
