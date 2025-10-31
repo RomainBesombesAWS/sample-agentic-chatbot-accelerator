@@ -10,7 +10,6 @@ import os
 import sys
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp, RequestContext
-from botocore.config import Config
 from src.agentcore_memory import create_session_manager
 from src.api_helper import AppSyncClient, handle_stream
 from src.data_source import parse_configuration
@@ -31,7 +30,7 @@ AGENT = None
 CURRENT_SESSION_ID = None
 CALLBACKS = None
 
-MEMORY_ID = os.environ.get("memoryId", None)
+MEMORY_ID = os.environ.get("memoryId")
 AWS_REGION = os.environ.get("AWS_REGION")
 
 
@@ -47,7 +46,6 @@ def invoke(payload, context: RequestContext):
 
     # Initialize agent once per session (or if session changes) (should not happen)
     if AGENT is None or CURRENT_SESSION_ID != session_id:
-
         # initialize a new agent once for each runtime container session.
         # conversation state will be persisted in both local memory
         # and remote agentcore memory. for resumed sessions,
@@ -56,9 +54,10 @@ def invoke(payload, context: RequestContext):
         logger.info(
             "Initializing agent for session",
             extra={
-                "sessionId": session_id,
-                "userId": user_id,
-                "memory_id": MEMORY_ID,
+                "context": {
+                    "sessionId": session_id,
+                    "userId": user_id,
+                }
             },
         )
 
@@ -68,6 +67,10 @@ def invoke(payload, context: RequestContext):
             # Create session manager if memory is enabled
             session_manager = None
             if MEMORY_ID and session_id:
+                logger.info(
+                    "Creating session manager with AgentCore Memory",
+                    extra={"context": {"memoryId": MEMORY_ID}},
+                )
                 session_manager = create_session_manager(
                     memory_id=MEMORY_ID,
                     session_id=session_id,
@@ -114,7 +117,7 @@ def invoke(payload, context: RequestContext):
                 }
             },
         )
-        if CALLBACKS.metadata:
+        if CALLBACKS and CALLBACKS.metadata:
             logger.info("Answer metadata", extra={"toolMetadata": CALLBACKS.metadata})
 
     except Exception as err:
@@ -129,11 +132,12 @@ def invoke(payload, context: RequestContext):
         "rationale": rationale,
     }
 
-    if CALLBACKS.metadata.get("references"):
+    if CALLBACKS and CALLBACKS.metadata.get("references"):
         response_data["references"] = json.dumps(CALLBACKS.metadata["references"])
 
     # TODO - think if it is really good spot for reset of metadata - potential issue if CALLBACK is shared across sessions
-    CALLBACKS.reset_metadata()
+    if CALLBACKS:
+        CALLBACKS.reset_metadata()
 
     return response_data
 

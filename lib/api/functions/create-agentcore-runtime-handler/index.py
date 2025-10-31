@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from typing import TYPE_CHECKING, Any, Callable, Dict, Optional
+from typing import TYPE_CHECKING, Callable, Optional
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
@@ -40,6 +40,7 @@ AGENT_CORE_SUMMARY_TABLE = os.environ["AGENT_CORE_SUMMARY_TABLE"]
 TOOL_REGISTRY_TABLE = os.environ["TOOL_REGISTRY_TABLE"]
 GRAPHQL_ENDPOINT = os.environ["GRAPHQL_ENDPOINT"]
 ACCOUNT_ID = os.environ["ACCOUNT_ID"]
+EVENT_EXPIRE_DAYS = int(os.environ.get("EVENT_EXPIRE_DAYS", "90"))
 # ---------------------------------------------------------- #
 
 # --------------- Boto3 Clients/Resource ------------------- #
@@ -124,13 +125,30 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
     if agent_runtime_id:
         logger.info(f"Agent {agentName} already exists --> updating version of runtime")
         api_args["agentRuntimeId"] = agent_runtime_id
+
+        # Attach or create memory
+        if parsed_config.get("useMemory", False):
+            memory_ids = _list_memories()
+            already_existing_memory = next(
+                (m for m in memory_ids if m.startswith(agentName)), None
+            )
+
+            if already_existing_memory:
+                logger.info(
+                    f"Attaching previously created AgentCore memory {already_existing_memory}"
+                )
+                api_args["environmentVariables"]["memoryId"] = already_existing_memory
+            else:
+                logger.info(f"Creating a new AgentCore memory for agent {agentName}")
+                memory_id = _create_agent_core_memory(name=f"{agentName}Memory")
+                api_args["environmentVariables"]["memoryId"] = memory_id
+
     else:
-        # Check if memory should be created based on configuration
         if parsed_config.get("useMemory", False):
             try:
                 logger.info(f"Creating a new AgentCore memory for agent {agentName}")
-                memory = _create_agent_core_memory(name=f"{agentName}Memory")
-                api_args["environmentVariables"]["memoryId"] = memory["id"]
+                memory_id = _create_agent_core_memory(name=f"{agentName}Memory")
+                api_args["environmentVariables"]["memoryId"] = memory_id
             except ClientError as err:
                 logger.error(
                     "Failed to create AgentCore Memory",
@@ -678,8 +696,8 @@ def _explore_agent_property(
 
 def _create_agent_core_memory(
     name: str,
-    event_expiry_days: int = 90,
-) -> Dict[str, Any]:
+    event_expiry_days: int = EVENT_EXPIRE_DAYS,
+) -> str:
     """Create a memory with simplified configuration."""
     params = {
         "name": name,
@@ -693,10 +711,41 @@ def _create_agent_core_memory(
 
     response = BAC_CLIENT.create_memory(**params)
 
-    memory = response["memory"]
+    logger.info("Memory creation initialized", extra={"apiResponse": response})
 
-    logger.info("Created memory: %s", memory["id"])
-    return memory
+    return response.get("memory", {}).get("id", "")
+
+
+def _list_memories() -> list[str]:
+    memory_ids = []
+    try:
+        response = BAC_CLIENT.list_memories(maxResults=100)
+        memory_ids.extend(
+            [
+                elem.get("id", "")
+                for elem in response.get("memories", [])
+                if elem.get("status", "") == "ACTIVE"
+            ]
+        )
+
+        while response.get("nextToken"):
+            response = BAC_CLIENT.list_memories(
+                maxResults=100, nextToken=response.get("nextToken")
+            )
+            memory_ids.extend(
+                [
+                    elem.get("id", "")
+                    for elem in response.get("memories", [])
+                    if elem.get("status", "") == "ACTIVE"
+                ]
+            )
+
+    except ClientError as err:
+        logger.error(
+            "Failed to retrieve AgentCore Memories", extra={"rawErrorMessage": str(err)}
+        )
+        return []
+    return memory_ids
 
 
 class OperationInProgress(Exception):
@@ -705,7 +754,7 @@ class OperationInProgress(Exception):
     ...
 
 
-@retry(OperationInProgress, delay=1, tries=170)
+@retry(OperationInProgress, delay=1, tries=100)
 def _check_on_agent_creation(runtime_id: str, version: str) -> str:
     """Check on the runtime creation"""
     response = BAC_CLIENT.get_agent_runtime(
@@ -718,7 +767,7 @@ def _check_on_agent_creation(runtime_id: str, version: str) -> str:
     return status
 
 
-@retry(OperationInProgress, delay=0.5, tries=350)
+@retry(OperationInProgress, delay=1, tries=100)
 def _check_on_endpoint_creation(runtime_id: str, qualifier: str) -> str:
     """Check on runtime endpoint creation"""
     response = BAC_CLIENT.get_agent_runtime_endpoint(
@@ -731,7 +780,7 @@ def _check_on_endpoint_creation(runtime_id: str, qualifier: str) -> str:
     return status
 
 
-@retry(OperationInProgress, delay=0.5, tries=350)
+@retry(OperationInProgress, delay=1, tries=100)
 def _check_on_endpoint_deletion(runtime_id) -> None:
     """Check on custom endpoint deletion to be completed"""
     endpoints = _list_agent_runtime_endpoints(runtime_id)

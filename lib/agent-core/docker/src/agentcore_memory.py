@@ -9,8 +9,6 @@ from bedrock_agentcore.memory.integrations.strands.config import AgentCoreMemory
 from bedrock_agentcore.memory.integrations.strands.session_manager import (
     AgentCoreMemorySessionManager,
 )
-from strands import Agent
-from strands.hooks.registry import HookRegistry
 
 
 def create_session_manager(
