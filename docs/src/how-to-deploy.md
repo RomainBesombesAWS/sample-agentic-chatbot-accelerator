@@ -117,7 +117,6 @@ transcribeDefaultParameters:
     languageCode: en-US
 supportedModels:
     Claude Haiku 3.5: "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0"
-    Claude Sonnet 3.7: "[REGION-PREFIX].anthropic.claude-3-7-sonnet-20250219-v1:0"
     Claude Sonnet 4.0: "[REGION-PREFIX].anthropic.claude-sonnet-4-20250514-v1:0"
     Claude Haiku 4.5: "[REGION-PREFIX].anthropic.claude-haiku-4-5-20251001-v1:0"
     Nova Micro: "[REGION-PREFIX].amazon.nova-micro-v1:0"

@@ -122,18 +122,18 @@ export default function AgentCoreRuntimeCreatorWizard({
             setModelOptions(models);
 
             if (!config.modelInferenceParameters.modelId) {
-                const sonnetModel = models.find(
+                const defaultModel = models.find(
                     (model) =>
                         model.label.toLowerCase().includes("claude") &&
-                        model.label.toLowerCase().includes("sonnet") &&
-                        model.label.toLowerCase().includes("3.7"),
+                        model.label.toLowerCase().includes("haiku") &&
+                        model.label.toLowerCase().includes("4.5"),
                 );
-                if (sonnetModel) {
+                if (defaultModel) {
                     setConfig((prev) => ({
                         ...prev,
                         modelInferenceParameters: {
                             ...prev.modelInferenceParameters,
-                            modelId: sonnetModel.value,
+                            modelId: defaultModel.value,
                         },
                     }));
                 }
@@ -527,7 +527,10 @@ export default function AgentCoreRuntimeCreatorWizard({
                         </FormField>
                         {config.useMemory && (
                             <Alert type="info" header="AgentCore Memory Enabled">
-                                AgentCore Memory will be created and attached to your agent Runtime. This allows the agent to maintain conversation context even when sessions are terminated (due to inactivity or reaching max duration).
+                                AgentCore Memory will be created and attached to your agent Runtime.
+                                This allows the agent to maintain conversation context even when
+                                sessions are terminated (due to inactivity or reaching max
+                                duration).
                             </Alert>
                         )}
                     </SpaceBetween>

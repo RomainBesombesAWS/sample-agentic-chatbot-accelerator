@@ -177,12 +177,16 @@ def handle_run(record: InputModel) -> None:
         for chunk in response.get("response", []):
             decoded_chunk = buffer + chunk.decode("utf-8")
             events, buffer = parse_sse_events(decoded_chunk)
+            logger.debug(f"Events: {events}")
             for event in events:
                 if event.get("action") == "final_response":
                     response_data = event.get("data", {})
                     logger.info(
                         "The agent returned a final response", extra={"event": event}
                     )
+                elif event.get("error"):
+                    logger.error(event["error"])
+                    raise LogosException(event["error"])
                 else:
                     logger.debug("Parsed event", extra={"event": event})
                 send_to_client(event)
@@ -190,7 +194,7 @@ def handle_run(record: InputModel) -> None:
         err_msg = "Failed to invoke agent with AgentCore Runtime"
         logger.error(
             err_msg,
-            extra={"errorMessage": str(err)},
+            extra={"rawErrorMessage": str(err)},
         )
         raise LogosException(err_msg) from err
 
