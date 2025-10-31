@@ -244,6 +244,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     }, [props.session.id]);
 
     useEffect(() => {
+        console.log("Heartbeat effect triggered:", { agentRuntimeId, qualifier, readyState });
+
         if (!agentRuntimeId || readyState !== ReadyState.OPEN) return;
 
         const request: ChatBotHeartbeatRequest = {
@@ -251,6 +253,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             framework: Framework.AGENT_CORE,
             data: {
                 sessionId: props.session.id,
+                agentRuntimeId: agentRuntimeId,
+                qualifier: qualifier,
             },
         };
 
@@ -263,7 +267,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             })
             .then((x) => console.log("Heartbeat sent", x))
             .catch((err) => console.log(Utils.getErrorMessage(err)));
-    }, [agentRuntimeId, readyState]);
+    }, [agentRuntimeId, qualifier, readyState]);
 
     useEffect(() => {
         const onWindowScroll = () => {

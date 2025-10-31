@@ -87,6 +87,8 @@ export interface ChatBotHeartbeatRequest {
     framework: Framework;
     data: {
         sessionId: string;
+        agentRuntimeId?: string;
+        qualifier?: string;
     };
 }
 

@@ -222,6 +222,10 @@ async def invoke(payload, context: RequestContext):
     if CALLBACKS:
         CALLBACKS.reset_metadata()
 
+    if payload.get("isHeartbeat"):
+        logger.info("Exiting function because the payload is only a heartbeat")
+        return
+
     logger.info(
         "Calling agent with user message and context",
         extra={

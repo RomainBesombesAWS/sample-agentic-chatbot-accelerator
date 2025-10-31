@@ -86,6 +86,27 @@ def handle_heartbeat(record: InputModel) -> None:
     Args:
         record (InputModel): Input model containing session and user data
     """
+    if record.data.agentRuntimeId and record.data.qualifier:
+        logger.info("Sending heartbeat to AC runtime for warming up the session")
+        try:
+            payload = json.dumps(
+                {
+                    "isHeartbeat": True,
+                    "userId": record.userId,
+                }
+            ).encode()
+
+            AC_CLIENT.invoke_agent_runtime(
+                agentRuntimeArn=record.data.agentRuntimeId,
+                runtimeSessionId=record.data.sessionId,
+                runtimeUserId=record.userId,
+                payload=payload,
+                qualifier=record.data.qualifier,
+                accountId=ACCOUNT_ID,
+            )
+        except ClientError as _:
+            logger.warning("Heartbeat silently failed")
+
     send_to_client(
         {
             "type": "text",
