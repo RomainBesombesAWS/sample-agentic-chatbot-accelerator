@@ -50,6 +50,11 @@ export const handler = async (event: SNSEvent, context: Context): Promise<void> 
 
     // Process each record
     for (const record of event.Records) {
-        await recordHandler(record);
+        try {
+            await recordHandler(record);
+        } catch (error) {
+            logger.error("Failed to process record", { error, record });
+            // Continue processing other records
+        }
     }
 };
