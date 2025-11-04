@@ -17,7 +17,7 @@ import { NagSuppressions } from "cdk-nag";
 import * as path from "path";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
-import { generatePrefix, getTagConditions } from "../shared/utils";
+import { createLambda, generatePrefix, getTagConditions } from "../shared/utils";
 
 export interface AgentCoreApisProps {
     readonly api: appsync.GraphqlApi;
@@ -176,21 +176,50 @@ export class AgentCoreApis extends Construct {
             });
         });
 
-        [agentCoreRuntimeCreationResolver, functionAgentCoreDataSource].forEach((element) => {
-            NagSuppressions.addResourceSuppressions(
-                element,
-                [
-                    {
-                        id: "AwsSolutions-IAM4",
-                        reason: "IAM role implicitly created by CDK.",
-                    },
-                    {
-                        id: "AwsSolutions-IAM5",
-                        reason: "IAM role implicitly created by CDK.",
-                    },
-                ],
-                true,
-            );
+        // stepFunction to handle endpoint deletion
+
+        const deleteEndpointFunc = createLambda(this, {
+            name: `${prefix}-startRuntimeEndpointDeletion`,
+            asset: "delete-agent-runtime-endpoint",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
         });
+        deleteEndpointFunc.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:DeleteAgentRuntimeEndpoint"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:runtime/*`,
+                ],
+                conditions: {
+                    StringEquals: tags,
+                },
+            }),
+        );
+
+        [agentCoreRuntimeCreationResolver, functionAgentCoreDataSource, deleteEndpointFunc].forEach(
+            (element) => {
+                NagSuppressions.addResourceSuppressions(
+                    element,
+                    [
+                        {
+                            id: "AwsSolutions-IAM4",
+                            reason: "IAM role implicitly created by CDK.",
+                        },
+                        {
+                            id: "AwsSolutions-IAM5",
+                            reason: "IAM role implicitly created by CDK.",
+                        },
+                    ],
+                    true,
+                );
+            },
+        );
     }
 }
