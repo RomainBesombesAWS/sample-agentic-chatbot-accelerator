@@ -1,6 +1,6 @@
 {
     "QueryLanguage": "JSONata",
-    "Comment": "ACA - delete AgentCore runtime endpoint",
+    "Comment": "ACA - delete multiple AgentCore runtime endpoints",
     "StartAt": "Initialize Request",
     "States": {
         "Initialize Request": {
@@ -8,77 +8,123 @@
             "Assign": {
                 "agentName": "{% $states.input.agentName %}",
                 "agentRuntimeId": "{% $states.input.agentRuntimeId %}",
-                "endpoint": "{% $states.input.endpoint %}"
+                "endpoints": "{% $states.input.endpoints %}"
             },
-            "Next": "Start Endpoint Deletion"
+            "Next": "Set State to Updating"
         },
-        "Start Endpoint Deletion": {
+        "Set State to Updating": {
             "Type": "Task",
-            "Resource": "arn:aws:states:::lambda:invoke",
+            "Resource": "arn:aws:states:::dynamodb:updateItem",
             "Arguments": {
-                "FunctionName": "${startRuntimeEndpointDeletionFunctionArn}",
-                "Payload": {
-                    "agentRuntimeId": "{% $agentRuntimeId %}",
-                    "endpoint": "{% $endpoint %}"
+                "TableName": "${summaryTableName}",
+                "Key": {
+                    "AgentName": {
+                        "S": "{% $agentName %}"
+                    }
+                },
+                "UpdateExpression": "SET #state = :state",
+                "ExpressionAttributeNames": {
+                    "#state": "State"
+                },
+                "ExpressionAttributeValues": {
+                    ":state": {
+                        "S": "Updating"
+                    }
                 }
             },
-            "Catch": [
-                {
-                    "ErrorEquals": [
-                        "Lambda.ClientError"
-                    ],
-                    "Next": "Fail"
-                }
-            ],
-            "Next": "Wait"
+            "Next": "Delete Endpoints Map"
         },
-        "Wait": {
-            "Type": "Wait",
-            "Seconds": 30,
-            "Next": "Check Deletion Status"
-        },
-        "Check Deletion Status": {
-            "Type": "Task",
-            "Resource": "arn:aws:states:::lambda:invoke",
-            "Arguments": {
-                "FunctionName": "${checkOnEndpointDeleteFunctionArn}",
-                "Payload": {
-                    "agentRuntimeId": "{% $agentRuntimeId %}",
-                    "endpoint": "{% $endpoint %}"
+        "Delete Endpoints Map": {
+            "Type": "Map",
+            "Items": "{% $endpoints %}",
+            "ItemProcessor": {
+                "StartAt": "Assign Endpoint",
+                "States": {
+                    "Assign Endpoint": {
+                        "Type": "Pass",
+                        "Assign": {
+                            "endpoint": "{% $states.input %}"
+                        },
+                        "Next": "Start Endpoint Deletion"
+                    },
+                    "Start Endpoint Deletion": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::lambda:invoke",
+                        "Arguments": {
+                            "FunctionName": "${startRuntimeEndpointDeletionFunctionArn}",
+                            "Payload": {
+                                "agentRuntimeId": "{% $agentRuntimeId %}",
+                                "endpoint": "{% $endpoint %}"
+                            }
+                        },
+                        "Catch": [
+                            {
+                                "ErrorEquals": [
+                                    "States.ALL"
+                                ],
+                                "Next": "Mark Failed"
+                            }
+                        ],
+                        "Next": "Wait"
+                    },
+                    "Wait": {
+                        "Type": "Wait",
+                        "Seconds": 30,
+                        "Next": "Check Deletion Status"
+                    },
+                    "Check Deletion Status": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::lambda:invoke",
+                        "Arguments": {
+                            "FunctionName": "${checkOnEndpointDeleteFunctionArn}",
+                            "Payload": {
+                                "agentRuntimeId": "{% $agentRuntimeId %}",
+                                "endpoint": "{% $endpoint %}"
+                            }
+                        },
+                        "Assign": {
+                            "status": "{% $states.result.Payload.body.status %}"
+                        },
+                        "Catch": [
+                            {
+                                "ErrorEquals": [
+                                    "States.ALL"
+                                ],
+                                "Next": "Mark Failed"
+                            }
+                        ],
+                        "Next": "Deletion Done?"
+                    },
+                    "Deletion Done?": {
+                        "Type": "Choice",
+                        "Choices": [
+                            {
+                                "Condition": "{% $status = 'DELETED' %}",
+                                "Next": "Mark Success"
+                            },
+                            {
+                                "Condition": "{% $status = 'FAILED' %}",
+                                "Next": "Mark Failed"
+                            }
+                        ],
+                        "Default": "Wait"
+                    },
+                    "Mark Success": {
+                        "Type": "Pass",
+                        "Output": "{% $endpoint %}",
+                        "End": true
+                    },
+                    "Mark Failed": {
+                        "Type": "Pass",
+                        "Output": null,
+                        "End": true
+                    }
                 }
             },
             "Assign": {
-                "status": "{% $states.result.Payload.body.status %}"
+                "successfulDeletions": "{% $states.result[$ != null] %}"
             },
-            "Catch": [
-                {
-                    "ErrorEquals": [
-                        "Lambda.ClientError"
-                    ],
-                    "Next": "Fail"
-                }
-            ],
-            "Next": "Deletion Done?"
-        },
-        "Deletion Done?": {
-            "Type": "Choice",
-            "Choices": [
-                {
-                    "Condition": "{% $status = 'DELETED' %}",
-                    "Next": "Query Qualifier To Version",
-                    "Comment": "DELETED"
-                },
-                {
-                    "Condition": "{% $status = 'FAILED' %}",
-                    "Next": "Fail",
-                    "Comment": "FAILED"
-                }
-            ],
-            "Default": "Wait"
-        },
-        "Fail": {
-            "Type": "Fail",
-            "Error": "Failed to delete AgentCore endpoint"
+            "Next": "Query Qualifier To Version"
         },
         "Query Qualifier To Version": {
             "Type": "Task",
@@ -92,14 +138,14 @@
                 }
             },
             "Assign": {
-                "qualifierToVersion": "{% $states.result.Item.QualifierToVersion.M %}"
+                "qualifierToVersion": "{% $states.result.Item.QualifierToVersion.M %}",
             },
             "Next": "Remove Endpoint References"
         },
         "Remove Endpoint References": {
             "Type": "Pass",
             "Assign": {
-                "updatedQualifierToVersion": "{% $qualifierToVersion ~> $sift(function($v, $k) { $k != $endpoint } ) %}"
+                "updatedQualifierToVersion": "{% $qualifierToVersion ~> $sift(function($v, $k) { $not($k in $successfulDeletions) }) %}"
             },
             "Next": "Update Table Attribute"
         },
@@ -113,10 +159,16 @@
                         "S": "{% $agentName %}"
                     }
                 },
-                "UpdateExpression": "SET QualifierToVersion = :qtv",
+                "UpdateExpression": "SET QualifierToVersion = :qtv, #state = :state",
+                "ExpressionAttributeNames": {
+                    "#state": "State"
+                },
                 "ExpressionAttributeValues": {
                     ":qtv": {
                         "M": "{% $updatedQualifierToVersion %}"
+                    },
+                    ":state": {
+                        "S": "Ready"
                     }
                 }
             },
