@@ -53,11 +53,14 @@ def handler(event: InputModel, _) -> dict:
             extra={"apiResponse": response},
         )
         msg = f"Initialized deletion of endpoint {event.endpoint} associated with agent {event.agentRuntimeId}"
+        logger.info(msg)
         output = OutputModel(status=200, body=Body(message=msg))
-        logger.info(output.body.message)
     except ClientError as err:
         msg = "Failed to delete agent runtime endpoint"
         output = OutputModel(status=400, body=Body(message=msg))
         logger.error(msg, extra={"rawErrorMessage": str(err)})
 
+    logger.info(
+        "Lambda handler ready to return", extra={"lambdaResponse": output.model_dump()}
+    )
     return output.model_dump()

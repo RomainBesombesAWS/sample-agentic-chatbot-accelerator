@@ -1,0 +1,82 @@
+{
+    "QueryLanguage": "JSONata",
+    "Comment": "ACA - delete AgentCore runtime endpoint",
+    "StartAt": "Initialize Request",
+    "States": {
+        "Initialize Request": {
+            "Type": "Pass",
+            "Assign": {
+                "agentRuntimeId": "{% $states.input.agentRuntimeId %}",
+                "endpoint": "{% $states.input.endpoint %}"
+            },
+            "Next": "Start Endpoint Deletion"
+        },
+        "Start Endpoint Deletion": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${startRuntimeEndpointDeletionFunctionArn}",
+                "Payload": {
+                    "agentRuntimeId": "{% $agentRuntimeId %}",
+                    "endpoint": "{% $endpoint %}"
+                }
+            },
+            "Catch": [
+                {
+                    "ErrorEquals": ["Lambda.ClientError"],
+                    "Next": "Fail"
+                }
+            ],
+            "Next": "Wait"
+        },
+        "Wait": {
+            "Type": "Wait",
+            "Seconds": 30,
+            "Next": "Check Deletion Status"
+        },
+        "Check Deletion Status": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${checkOnEndpointDeleteFunctionArn}",
+                "Payload": {
+                    "agentRuntimeId": "{% $agentRuntimeId %}",
+                    "endpoint": "{% $endpoint %}"
+                }
+            },
+            "Assign": {
+                "status": "{% $states.result.Payload.body.status %}"
+            },
+            "Catch": [
+                {
+                    "ErrorEquals": ["Lambda.ClientError"],
+                    "Next": "Fail"
+                }
+            ],
+            "Next": "Deletion Done?"
+        },
+        "Deletion Done?": {
+            "Type": "Choice",
+            "Choices": [
+                {
+                    "Condition": "{% $status = 'DELETED' %}",
+                    "Next": "Success",
+                    "Comment": "DELETED"
+                },
+                {
+                    "Condition": "{% $status = 'FAILED' %}",
+                    "Next": "Fail",
+                    "Comment": "FAILED"
+                }
+            ],
+            "Default": "Wait"
+        },
+        "Fail": {
+            "Type": "Fail",
+            "Error": "Failed to delete AgentCore endpoint"
+        },
+        "Success": {
+            "Type": "Succeed"
+        }
+    }
+}

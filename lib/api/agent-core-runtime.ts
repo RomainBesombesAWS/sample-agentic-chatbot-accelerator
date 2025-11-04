@@ -13,6 +13,7 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
+import * as sfn from "aws-cdk-lib/aws-stepfunctions";
 import { NagSuppressions } from "cdk-nag";
 import * as path from "path";
 import { Shared } from "../shared";
@@ -197,29 +198,82 @@ export class AgentCoreApis extends Construct {
                 resources: [
                     `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:runtime/*`,
                 ],
-                conditions: {
-                    StringEquals: tags,
-                },
             }),
         );
 
-        [agentCoreRuntimeCreationResolver, functionAgentCoreDataSource, deleteEndpointFunc].forEach(
-            (element) => {
-                NagSuppressions.addResourceSuppressions(
-                    element,
-                    [
-                        {
-                            id: "AwsSolutions-IAM4",
-                            reason: "IAM role implicitly created by CDK.",
-                        },
-                        {
-                            id: "AwsSolutions-IAM5",
-                            reason: "IAM role implicitly created by CDK.",
-                        },
-                    ],
-                    true,
-                );
+        const checkOnDeleteEndpoint = createLambda(this, {
+            name: `${prefix}-checkOnRuntimeEndpointDeletion`,
+            asset: "check-on-delete-endpoint",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+        });
+        checkOnDeleteEndpoint.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:GetAgentRuntimeEndpoint"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:runtime/*`,
+                ],
+            }),
+        );
+
+        const processingStateMachineLogGroup = new logs.LogGroup(
+            scope,
+            "AgentFactoryStepFunctionsLogGroup",
+            {
+                logGroupName: `/aws/${prefix}/states/agentFactory/logs`,
+                retention: logs.RetentionDays.ONE_MONTH,
+                removalPolicy: cdk.RemovalPolicy.DESTROY,
             },
         );
+        const substitutions = {
+            startRuntimeEndpointDeletionFunctionArn: deleteEndpointFunc.functionArn,
+            checkOnEndpointDeleteFunctionArn: checkOnDeleteEndpoint.functionArn,
+        };
+
+        const stateMachine = new sfn.StateMachine(scope, "DeleteAgentCoreEndpointStateMachine", {
+            definitionBody: sfn.DefinitionBody.fromFile(
+                path.join(__dirname, `./state-machines/delete-agentcore-endpoints.json`),
+            ),
+            definitionSubstitutions: substitutions,
+            stateMachineName: `${prefix}-deleteAgentCoreEndpoint`,
+            logs: {
+                destination: processingStateMachineLogGroup,
+                level: sfn.LogLevel.ALL,
+            },
+            tracingEnabled: true,
+        });
+        deleteEndpointFunc.grantInvoke(stateMachine);
+        checkOnDeleteEndpoint.grantInvoke(stateMachine);
+
+        // CDK NAG
+        [
+            agentCoreRuntimeCreationResolver,
+            functionAgentCoreDataSource,
+            deleteEndpointFunc,
+            checkOnDeleteEndpoint,
+            stateMachine,
+        ].forEach((element) => {
+            NagSuppressions.addResourceSuppressions(
+                element,
+                [
+                    {
+                        id: "AwsSolutions-IAM4",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                    {
+                        id: "AwsSolutions-IAM5",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                ],
+                true,
+            );
+        });
     }
 }
