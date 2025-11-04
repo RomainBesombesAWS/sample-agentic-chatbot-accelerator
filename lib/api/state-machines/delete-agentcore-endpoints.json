@@ -6,6 +6,7 @@
         "Initialize Request": {
             "Type": "Pass",
             "Assign": {
+                "agentName": "{% $states.input.agentName %}",
                 "agentRuntimeId": "{% $states.input.agentRuntimeId %}",
                 "endpoint": "{% $states.input.endpoint %}"
             },
@@ -23,7 +24,9 @@
             },
             "Catch": [
                 {
-                    "ErrorEquals": ["Lambda.ClientError"],
+                    "ErrorEquals": [
+                        "Lambda.ClientError"
+                    ],
                     "Next": "Fail"
                 }
             ],
@@ -49,7 +52,9 @@
             },
             "Catch": [
                 {
-                    "ErrorEquals": ["Lambda.ClientError"],
+                    "ErrorEquals": [
+                        "Lambda.ClientError"
+                    ],
                     "Next": "Fail"
                 }
             ],
@@ -60,7 +65,7 @@
             "Choices": [
                 {
                     "Condition": "{% $status = 'DELETED' %}",
-                    "Next": "Success",
+                    "Next": "Query Qualifier To Version",
                     "Comment": "DELETED"
                 },
                 {
@@ -75,8 +80,47 @@
             "Type": "Fail",
             "Error": "Failed to delete AgentCore endpoint"
         },
-        "Success": {
-            "Type": "Succeed"
+        "Query Qualifier To Version": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::dynamodb:getItem",
+            "Arguments": {
+                "TableName": "${summaryTableName}",
+                "Key": {
+                    "AgentName": {
+                        "S": "{% $agentName %}"
+                    }
+                }
+            },
+            "Assign": {
+                "qualifierToVersion": "{% $states.result.Item.QualifierToVersion.M %}"
+            },
+            "Next": "Remove Endpoint References"
+        },
+        "Remove Endpoint References": {
+            "Type": "Pass",
+            "Assign": {
+                "updatedQualifierToVersion": "{% $qualifierToVersion ~> $sift(function($v, $k) { $k != $endpoint } ) %}"
+            },
+            "Next": "Update Table Attribute"
+        },
+        "Update Table Attribute": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::dynamodb:updateItem",
+            "Arguments": {
+                "TableName": "${summaryTableName}",
+                "Key": {
+                    "AgentName": {
+                        "S": "{% $agentName %}"
+                    }
+                },
+                "UpdateExpression": "SET QualifierToVersion = :qtv",
+                "ExpressionAttributeValues": {
+                    ":qtv": {
+                        "M": "{% $updatedQualifierToVersion %}"
+                    }
+                }
+            },
+            "End": true
         }
     }
 }

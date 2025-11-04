@@ -235,6 +235,7 @@ export class AgentCoreApis extends Construct {
         const substitutions = {
             startRuntimeEndpointDeletionFunctionArn: deleteEndpointFunc.functionArn,
             checkOnEndpointDeleteFunctionArn: checkOnDeleteEndpoint.functionArn,
+            summaryTableName: props.agentCoreSummaryTable.tableArn,
         };
 
         const stateMachine = new sfn.StateMachine(scope, "DeleteAgentCoreEndpointStateMachine", {
@@ -249,8 +250,12 @@ export class AgentCoreApis extends Construct {
             },
             tracingEnabled: true,
         });
+
         deleteEndpointFunc.grantInvoke(stateMachine);
         checkOnDeleteEndpoint.grantInvoke(stateMachine);
+        props.agentCoreSummaryTable.grantReadWriteData(stateMachine);
+
+        // TODO - associate with a mutation
 
         // CDK NAG
         [
