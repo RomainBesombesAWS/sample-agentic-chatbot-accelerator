@@ -83,7 +83,6 @@ export class WebsocketApiBackend extends Construct {
                 GRAPHQL_ENDPOINT: props.api.graphqlUrl,
             },
         });
-        outgoingMessageHandler.addEnvironment("GRAPHQL_ENDPOINT", props.api.graphqlUrl);
         props.api.grantMutation(outgoingMessageHandler);
 
         // Instead of SNS → SQS → Lambda

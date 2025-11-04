@@ -59,12 +59,13 @@ Upon review and confirmation, clicking "Create Runtime" initiates the endpoint d
 
 ## How to Get Started
 
-1. **Deploy Infrastructure**: Run cdk deploy to provision AWS resources
-2. **Create User**: Add a user to the Cognito User Pool (<environment-prefix>-logos-userPool) via AWS Console
-3. **Access Application**: Open the web application using the URL from CDK deployment outputs
-4. **Configure Agent**: Use the Agent Factory to create and configure your first AgentCore runtime
-5. **Test & Chat**: Interact with your agent through the chatbot interface
-6. **Iterate**: Refine agent settings, add tools, and redeploy as needed
+1. **Install required packages**: Run `npm install`
+2. **Deploy Infrastructure**: Run either `make deploy` or `make deploy-finch` to deploy the CDK stack with Docker or Finch, respectively
+3. **Create User**: Add a user to the Cognito User Pool (<environment-prefix>-logos-userPool) via AWS Console
+4. **Access Application**: Open the web application using the URL from CDK deployment outputs
+5. **Configure Agent**: Use the Agent Factory to create and configure your first AgentCore runtime
+6. **Test & Chat**: Interact with your agent through the chatbot interface
+7. **Iterate**: Refine agent settings, add tools, and redeploy as needed
 
 ## How to Contribute
 

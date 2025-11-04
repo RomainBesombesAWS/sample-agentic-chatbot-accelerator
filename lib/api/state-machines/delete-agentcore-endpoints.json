@@ -172,6 +172,17 @@
                     }
                 }
             },
+            "Next": "Notify Client"
+        },
+        "Notify Client": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${notifyOnEndpointsDeleteFunctionArn}",
+                "Payload": {
+                    "agentRuntimeId": "{% $agentRuntimeId %}"
+                }
+            },
             "End": true
         }
     }

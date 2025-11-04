@@ -12,12 +12,16 @@ import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import * as lambda from "aws-cdk-lib/aws-lambda";
+import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
+
+import { LayerVersion, LoggingFormat, Runtime } from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as sfn from "aws-cdk-lib/aws-stepfunctions";
 import { NagSuppressions } from "cdk-nag";
 import * as path from "path";
 import { Shared } from "../shared";
 import { SystemConfig } from "../shared/types";
+
 import { createLambda, generatePrefix, getTagConditions } from "../shared/utils";
 
 export interface AgentCoreApisProps {
@@ -177,6 +181,41 @@ export class AgentCoreApis extends Construct {
             });
         });
 
+        // Subscription/Mutation for Delete Endpoint Notification
+        const noneDataSource = props.api.addNoneDataSource("agentFactory-none-ds", {
+            name: "agentFactory-relay-source",
+        });
+        props.api.createResolver("publish-endpoint-deletion-resolver", {
+            typeName: "Mutation",
+            fieldName: "publishEndpointsDeletedNotification",
+            code: appsync.Code.fromAsset(
+                path.join(__dirname, "functions/resolvers/delete-runtime-endpoints/publish.js"),
+            ),
+            runtime: appsync.FunctionRuntime.JS_1_0_0,
+            dataSource: noneDataSource,
+        });
+        props.api.createResolver("subscription-endpoint-deletion-resolver", {
+            typeName: "Subscription",
+            fieldName: "receiveEndpointsDeletionNotification",
+            code: appsync.Code.fromAsset(
+                path.join(__dirname, "functions/resolvers/delete-runtime-endpoints/subscribe.js"),
+            ),
+            runtime: appsync.FunctionRuntime.JS_1_0_0,
+            dataSource: noneDataSource,
+        });
+        [
+            {
+                type: "Mutation",
+                field: "publishEndpointsDeletedNotification",
+            },
+            {
+                type: "Subscription",
+                field: "receiveEndpointsDeletionNotification",
+            },
+        ].forEach((op) => {
+            this.operations.push(op.field);
+        });
+
         // stepFunction to handle endpoint deletion
 
         const deleteEndpointFunc = createLambda(this, {
@@ -223,6 +262,32 @@ export class AgentCoreApis extends Construct {
             }),
         );
 
+        const powertoolsLayerJS = LayerVersion.fromLayerVersionArn(
+            this,
+            "PowertoolsLayerJS",
+            `arn:aws:lambda:${
+                cdk.Stack.of(this).region
+            }:094274105915:layer:AWSLambdaPowertoolsTypeScriptV2:17`,
+        );
+        const notifyOnEndpointsDelete = new NodejsFunction(
+            this,
+            "endpoint-deletion-notification-handler",
+            {
+                entry: path.join(
+                    __dirname,
+                    "functions/endpoint-deletion-notification-handler/index.ts",
+                ),
+                layers: [powertoolsLayerJS],
+                handler: "index.handler",
+                runtime: Runtime.NODEJS_22_X,
+                loggingFormat: LoggingFormat.JSON,
+                environment: {
+                    GRAPHQL_ENDPOINT: props.api.graphqlUrl,
+                },
+            },
+        );
+        props.api.grantMutation(notifyOnEndpointsDelete, "publishEndpointsDeletedNotification");
+
         const processingStateMachineLogGroup = new logs.LogGroup(
             scope,
             "AgentFactoryStepFunctionsLogGroup",
@@ -236,6 +301,7 @@ export class AgentCoreApis extends Construct {
             startRuntimeEndpointDeletionFunctionArn: deleteEndpointFunc.functionArn,
             checkOnEndpointDeleteFunctionArn: checkOnDeleteEndpoint.functionArn,
             summaryTableName: props.agentCoreSummaryTable.tableArn,
+            notifyOnEndpointsDeleteFunctionArn: notifyOnEndpointsDelete.functionArn,
         };
 
         const stateMachine = new sfn.StateMachine(scope, "DeleteAgentCoreEndpointStateMachine", {
@@ -253,9 +319,15 @@ export class AgentCoreApis extends Construct {
 
         deleteEndpointFunc.grantInvoke(stateMachine);
         checkOnDeleteEndpoint.grantInvoke(stateMachine);
+        notifyOnEndpointsDelete.grantInvoke(stateMachine);
         props.agentCoreSummaryTable.grantReadWriteData(stateMachine);
 
-        // TODO - associate with a mutation
+        // associate step function to resolver
+        stateMachine.grantStartExecution(agentCoreRuntimeCreationResolver);
+        agentCoreRuntimeCreationResolver.addEnvironment(
+            "DELETE_ENDPOINTS_STATE_MACHINE_ARN",
+            stateMachine.stateMachineArn,
+        );
 
         // CDK NAG
         [
@@ -263,6 +335,7 @@ export class AgentCoreApis extends Construct {
             functionAgentCoreDataSource,
             deleteEndpointFunc,
             checkOnDeleteEndpoint,
+            notifyOnEndpointsDelete,
             stateMachine,
         ].forEach((element) => {
             NagSuppressions.addResourceSuppressions(

@@ -59,7 +59,16 @@ If using Finch instead of Docker:
 CDK_DOCKER=finch cdk deploy --profile user-profile
 ```
 
-Or use the Makefile shortcut:
+#### Makefile
+
+⚠️ Use the Makefile shortcuts to make sure that you execute required scripts before deployment:
+
+If you want to use Docker:
+```bash
+make deploy PROFILE=user-profile
+```
+
+If you want to use Finch:
 ```bash
 make deploy-finch PROFILE=user-profile
 ```

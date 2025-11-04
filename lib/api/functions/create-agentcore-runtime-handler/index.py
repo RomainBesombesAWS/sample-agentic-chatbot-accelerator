@@ -44,6 +44,7 @@ EVENT_EXPIRE_DAYS = int(os.environ.get("EVENT_EXPIRE_DAYS", "90"))
 
 # --------------- Boto3 Clients/Resource ------------------- #
 BAC_CLIENT = boto3.client("bedrock-agentcore-control")
+SFN_CLIENT = boto3.client("stepfunctions")
 TABLE = boto3.resource("dynamodb").Table(AGENT_CORE_RUNTIME_TABLE)  # type: ignore
 SUMMARY_TABLE = boto3.resource("dynamodb").Table(AGENT_CORE_SUMMARY_TABLE)  # type: ignore
 # ---------------------------------------------------------- #
@@ -477,55 +478,29 @@ def delete_agent_runtime(agentName: str, agentRuntimeId: str) -> str:
 def delete_agent_runtime_endpoint(
     agentName: str, agentRuntimeId: str, endpointNames: list[str]
 ) -> str:
+    state_machine_arn = os.environ["DELETE_ENDPOINTS_STATE_MACHINE_ARN"]
+
     try:
-        for endpoint_name in endpointNames:
-            BAC_CLIENT.delete_agent_runtime_endpoint(
-                agentRuntimeId=agentRuntimeId, endpointName=endpoint_name
-            )
-            logger.info(
-                f"Initialized deletion of endpoint {endpoint_name} associated with agent {agentName}"
-            )
+        SFN_CLIENT.start_execution(
+            stateMachineArn=state_machine_arn,
+            input=json.dumps(
+                {
+                    "agentName": agentName,
+                    "agentRuntimeId": agentRuntimeId,
+                    "endpoints": endpointNames,
+                }
+            ),
+        )
+        logger.info(
+            f"Started Step Function execution for deleting endpoints {endpointNames}"
+        )
+        return agentRuntimeId
     except ClientError as err:
         logger.error(
-            "Failed to delete agent runtime endpoint",
+            "Failed to start Step Function execution",
             extra={"rawErrorMessage": str(err)},
         )
         return ""
-
-    try:
-        response = SUMMARY_TABLE.query(
-            KeyConditionExpression="AgentName = :agent",
-            ExpressionAttributeValues={":agent": agentName},
-        )
-        items = response.get("Items", [])
-        if not items:
-            logger.error(f"Agent {agentName} not found")
-            return ""
-        qualifier_to_version = items[0].get("QualifierToVersion", {})
-
-        logger.info(
-            "Retrieved object that map qualifiers to versions",
-            extra={"qualifierToVersion": qualifier_to_version},
-        )
-        for endpoint_name in endpointNames:
-            if endpoint_name in qualifier_to_version:
-                del qualifier_to_version[endpoint_name]
-                logger.info(f"Removed qualifier {endpoint_name}")
-
-        SUMMARY_TABLE.update_item(
-            Key={"AgentName": agentName},
-            UpdateExpression="SET QualifierToVersion = :qtv",
-            ExpressionAttributeValues={
-                ":qtv": qualifier_to_version,
-            },
-        )
-    except ClientError as err:
-        logger.error(
-            "Failed to update qualifiers in summary table",
-            extra={"rawErrorMessage": str(err)},
-        )
-
-    return endpoint_name
 
 
 # Helpers

@@ -4,7 +4,13 @@ install-python-packages:
 	uv sync
 precommit-run:
 	pre-commit run --all-files
+deploy:
+	npm run copy-graphql-util
+	npm run gen
+	npx cdk deploy $(if $(PROFILE),--profile $(PROFILE))
 deploy-finch:
+	npm run copy-graphql-util
+	npm run gen
 	CDK_DOCKER=finch npx cdk deploy $(if $(PROFILE),--profile $(PROFILE))
 run-ash:
 	pre-commit run --hook-stage manual ash

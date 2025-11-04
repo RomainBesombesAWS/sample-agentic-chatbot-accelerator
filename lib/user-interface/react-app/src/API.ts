@@ -45,6 +45,11 @@ export type AgentCoreRuntimeResult = {
   agentRuntimeVersion?: string | null,
 };
 
+export type AgentFactoryNotification = {
+  __typename: "AgentFactoryNotification",
+  agentRuntimeId?: string | null,
+};
+
 export type Session = {
   __typename: "Session",
   id: string,
@@ -327,6 +332,17 @@ export type DeleteAgentRuntimeEndpointsMutation = {
   deleteAgentRuntimeEndpoints: string,
 };
 
+export type PublishEndpointsDeletedNotificationMutationVariables = {
+  agentRuntimeId: string,
+};
+
+export type PublishEndpointsDeletedNotificationMutation = {
+  publishEndpointsDeletedNotification?:  {
+    __typename: "AgentFactoryNotification",
+    agentRuntimeId?: string | null,
+  } | null,
+};
+
 export type UpdateFavoriteRuntimeMutationVariables = {
   agentRuntimeId: string,
   endpointName: string,
@@ -581,5 +597,16 @@ export type ReceiveMessagesSubscription = {
     data?: string | null,
     sessionId?: string | null,
     userId?: string | null,
+  } | null,
+};
+
+export type ReceiveEndpointsDeletionNotificationSubscriptionVariables = {
+  agentRuntimeId: string,
+};
+
+export type ReceiveEndpointsDeletionNotificationSubscription = {
+  receiveEndpointsDeletionNotification?:  {
+    __typename: "AgentFactoryNotification",
+    agentRuntimeId?: string | null,
   } | null,
 };
