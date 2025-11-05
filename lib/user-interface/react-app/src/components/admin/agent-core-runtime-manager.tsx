@@ -663,7 +663,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                             cell: (item) => (
                                 <StatusIndicator
                                     type={
-                                        item.status === "Updating"
+                                        item.status === "Updating" || item.status === "Deleting"
                                             ? "loading"
                                             : item.status === "Broken"
                                               ? "error"

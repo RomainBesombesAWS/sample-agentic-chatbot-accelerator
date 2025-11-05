@@ -651,7 +651,11 @@ def _explore_agent_property(
         )
 
         while response.get("nextToken"):
-            response = func(agentRuntimeId=runtime_id, maxResults=100)
+            response = func(
+                agentRuntimeId=runtime_id,
+                maxResults=100,
+                nextToken=response.get("nextToken"),
+            )
             props.extend(
                 [
                     elem.get(prop_name, "")

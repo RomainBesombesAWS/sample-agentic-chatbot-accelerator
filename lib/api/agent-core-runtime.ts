@@ -329,6 +329,102 @@ export class AgentCoreApis extends Construct {
             stateMachine.stateMachineArn,
         );
 
+        // stepFunction to handle runtime deletion
+        const listEndpointsFunc = createLambda(this, {
+            name: `${prefix}-listRuntimeEndpoints`,
+            asset: "list-agent-runtime-endpoints",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+        });
+        listEndpointsFunc.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:ListAgentRuntimeEndpoints"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:runtime/*`,
+                ],
+            }),
+        );
+
+        const startDeleteRuntime = createLambda(this, {
+            name: `${prefix}-startDeleteRuntime`,
+            asset: "delete-agent-runtime",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+        });
+        startDeleteRuntime.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:DeleteAgentRuntime"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:runtime/*`,
+                ],
+            }),
+        );
+
+        const checkOnDeleteRuntime = createLambda(this, {
+            name: `${prefix}-checkOnDeleteRuntime`,
+            asset: "check-on-delete-runtime",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+        });
+        checkOnDeleteRuntime.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:GetAgentRuntime"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:runtime/*`,
+                ],
+            }),
+        );
+
+        const substitutionsDeleteRuntime = {
+            listRuntimeEndpointFunctionArn: listEndpointsFunc.functionArn,
+            startRuntimeEndpointDeletionFunctionArn: deleteEndpointFunc.functionArn,
+            checkOnEndpointDeleteFunctionArn: checkOnDeleteEndpoint.functionArn,
+            startDeleteRuntimeFunctionArn: startDeleteRuntime.functionArn,
+            checkOnDeleteRuntimeFunctionArn: checkOnDeleteRuntime.functionArn,
+            summaryTableName: props.agentCoreSummaryTable.tableArn,
+        };
+
+        const stateMachineDeleteRuntime = new sfn.StateMachine(scope, "DeleteRuntimeStateMachine", {
+            definitionBody: sfn.DefinitionBody.fromFile(
+                path.join(__dirname, `./state-machines/delete-agentcore-runtime.json`),
+            ),
+            definitionSubstitutions: substitutionsDeleteRuntime,
+            stateMachineName: `${prefix}-deleteAgentCoreRuntime`,
+            logs: {
+                destination: processingStateMachineLogGroup,
+                level: sfn.LogLevel.ALL,
+            },
+            tracingEnabled: true,
+        });
+
+        listEndpointsFunc.grantInvoke(stateMachineDeleteRuntime);
+        deleteEndpointFunc.grantInvoke(stateMachineDeleteRuntime);
+        checkOnDeleteEndpoint.grantInvoke(stateMachineDeleteRuntime);
+        startDeleteRuntime.grantInvoke(stateMachineDeleteRuntime);
+        checkOnDeleteRuntime.grantInvoke(stateMachineDeleteRuntime);
+        props.agentCoreSummaryTable.grantReadWriteData(stateMachineDeleteRuntime);
+
         // CDK NAG
         [
             agentCoreRuntimeCreationResolver,
@@ -337,6 +433,10 @@ export class AgentCoreApis extends Construct {
             checkOnDeleteEndpoint,
             notifyOnEndpointsDelete,
             stateMachine,
+            listEndpointsFunc,
+            startDeleteRuntime,
+            checkOnDeleteRuntime,
+            stateMachineDeleteRuntime,
         ].forEach((element) => {
             NagSuppressions.addResourceSuppressions(
                 element,
