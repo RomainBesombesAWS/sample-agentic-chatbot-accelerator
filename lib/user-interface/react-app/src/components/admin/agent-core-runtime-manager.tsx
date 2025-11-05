@@ -17,6 +17,7 @@ import {
     Pagination,
     Select,
     SpaceBetween,
+    StatusIndicator,
     Table,
     TextFilter,
 } from "@cloudscape-design/components";
@@ -42,6 +43,7 @@ import {
     listAgentVersions as listAgentVersionsQuery,
     listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
+import { receiveEndpointsDeletionNotification } from "../../graphql/subscriptions";
 import AgentCoreRuntimeCreatorWizard from "../wizard/agent-core-runtime-wizard";
 import { AgentCoreRuntimeConfiguration } from "../wizard/types";
 import DeleteAgentModal from "./agent-core/delete-agent-modal";
@@ -325,6 +327,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
         }
         throw new Error("No agent selected");
     };
+
     const handleDelete = async (deleteMode: "all" | "specific", selectedQualifiers?: string[]) => {
         setIsDeleting(true);
         try {
@@ -347,6 +350,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     }
                 }
 
+                if (shouldResetFavorite) {
+                    await apiClient.graphql({ query: resetFavoriteRuntimeMut });
+                }
+
                 if (deleteMode === "all") {
                     // Delete entire agent
                     await apiClient.graphql({
@@ -356,6 +363,8 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                             agentRuntimeId: agent.agentRuntimeId,
                         },
                     });
+                    setShowDeleteModal(false);
+                    await fetchAgents();
                 } else if (deleteMode === "specific" && selectedQualifiers) {
                     // Delete specific endpoints
                     await apiClient.graphql({
@@ -366,15 +375,34 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                             endpointNames: selectedQualifiers,
                         },
                     });
-                }
 
-                if (shouldResetFavorite) {
-                    await apiClient.graphql({ query: resetFavoriteRuntimeMut });
+                    // Close modal immediately
+                    setShowDeleteModal(false);
+
+                    await fetchAgents();
+
+                    // Subscribe to deletion notification for refresh only
+                    const subscription = apiClient
+                        .graphql({
+                            query: receiveEndpointsDeletionNotification,
+                            variables: { agentRuntimeId: agent.agentRuntimeId },
+                        })
+                        .subscribe({
+                            next: (data) => {
+                                if (
+                                    data.data?.receiveEndpointsDeletionNotification
+                                        ?.agentRuntimeId === agent.agentRuntimeId
+                                ) {
+                                    fetchAgents(); // Just refresh the list
+                                    subscription.unsubscribe();
+                                }
+                            },
+                            error: (error) => {
+                                console.error("Subscription error:", error);
+                            },
+                        });
                 }
             }
-
-            setShowDeleteModal(false);
-            await fetchAgents(); // Refresh the list
         } catch (error) {
             console.error("Failed to delete:", error);
         } finally {
@@ -557,6 +585,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                             ),
                             isRowHeader: true,
                             sortingField: "agentName",
+                            width: "auto",
                         },
                         {
                             id: "agentRuntimeId",
@@ -570,6 +599,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                 />
                             ),
                             sortingField: "agentRuntimeId",
+                            width: "auto",
                         },
                         {
                             id: "numberOfVersion",
@@ -621,6 +651,26 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                 );
                             },
                             sortingField: "qualifierToVersion",
+                            width: "auto",
+                        },
+                        {
+                            id: "status",
+                            header: "Status",
+                            cell: (item) => (
+                                <StatusIndicator
+                                    type={
+                                        item.status === "Updating"
+                                            ? "loading"
+                                            : item.status === "Broken"
+                                              ? "error"
+                                              : "success"
+                                    }
+                                >
+                                    {item.status}
+                                </StatusIndicator>
+                            ),
+                            sortingField: "status",
+                            width: "auto",
                         },
                     ]}
                 />

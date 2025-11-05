@@ -264,6 +264,7 @@ def list_runtime_agents() -> list[dict]:
             "qualifierToVersion": json.dumps(
                 item.get("QualifierToVersion", {}), default=str
             ),
+            "status": item.get("Status", "Ready"),
         }
         for item in items
     ]

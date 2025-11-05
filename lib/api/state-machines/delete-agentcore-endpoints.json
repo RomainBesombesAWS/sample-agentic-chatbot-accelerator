@@ -10,9 +10,9 @@
                 "agentRuntimeId": "{% $states.input.agentRuntimeId %}",
                 "endpoints": "{% $states.input.endpoints %}"
             },
-            "Next": "Set State to Updating"
+            "Next": "Set Status to Updating"
         },
-        "Set State to Updating": {
+        "Set Status to Updating": {
             "Type": "Task",
             "Resource": "arn:aws:states:::dynamodb:updateItem",
             "Arguments": {
@@ -22,12 +22,12 @@
                         "S": "{% $agentName %}"
                     }
                 },
-                "UpdateExpression": "SET #state = :state",
+                "UpdateExpression": "SET #status = :status",
                 "ExpressionAttributeNames": {
-                    "#state": "State"
+                    "#status": "Status"
                 },
                 "ExpressionAttributeValues": {
-                    ":state": {
+                    ":status": {
                         "S": "Updating"
                     }
                 }
@@ -138,7 +138,7 @@
                 }
             },
             "Assign": {
-                "qualifierToVersion": "{% $states.result.Item.QualifierToVersion.M %}",
+                "qualifierToVersion": "{% $states.result.Item.QualifierToVersion.M %}"
             },
             "Next": "Remove Endpoint References"
         },
@@ -159,15 +159,15 @@
                         "S": "{% $agentName %}"
                     }
                 },
-                "UpdateExpression": "SET QualifierToVersion = :qtv, #state = :state",
+                "UpdateExpression": "SET QualifierToVersion = :qtv, #status = :status",
                 "ExpressionAttributeNames": {
-                    "#state": "State"
+                    "#status": "Status"
                 },
                 "ExpressionAttributeValues": {
                     ":qtv": {
                         "M": "{% $updatedQualifierToVersion %}"
                     },
-                    ":state": {
+                    ":status": {
                         "S": "Ready"
                     }
                 }

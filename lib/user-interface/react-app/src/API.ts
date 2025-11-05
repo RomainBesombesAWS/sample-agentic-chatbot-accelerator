@@ -110,6 +110,7 @@ export type RuntimeSummary = {
   agentRuntimeId: string,
   numberOfVersion: string,
   qualifierToVersion: string,
+  status: string,
 };
 
 export type FavoriteRuntime = {
@@ -531,6 +532,7 @@ export type ListRuntimeAgentsQuery = {
     agentRuntimeId: string,
     numberOfVersion: string,
     qualifierToVersion: string,
+    status: string,
   } > | null,
 };
 

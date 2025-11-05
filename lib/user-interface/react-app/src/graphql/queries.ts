@@ -164,6 +164,7 @@ export const listRuntimeAgents = /* GraphQL */ `query ListRuntimeAgents {
     agentRuntimeId
     numberOfVersion
     qualifierToVersion
+    status
     __typename
   }
 }
