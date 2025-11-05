@@ -225,6 +225,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
 
     const handleTagVersion = async () => {
         if (selectedItems.length === 1) {
+            setShowTagModal(true);
             const agent = selectedItems[0];
             try {
                 const result = await apiClient.graphql({
@@ -234,9 +235,9 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                 setAvailableVersions(
                     (result.data.listAgentVersions || []).filter((v): v is string => v !== null),
                 );
-                setShowTagModal(true);
             } catch (error) {
                 console.error("Failed to fetch agent versions:", error);
+                setShowTagModal(false);
             }
         }
     };
@@ -508,7 +509,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                     <Button
                                         iconName="add-plus"
                                         variant="inline-link"
-                                        onClick={() => setShowCreateWizard(true)}
+                                        onClick={() => {
+                                            setInitialConfigForNewVersion(null);
+                                            setShowCreateWizard(true);
+                                        }}
                                     >
                                         New Agent
                                     </Button>
