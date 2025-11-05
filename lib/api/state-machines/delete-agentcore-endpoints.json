@@ -69,7 +69,7 @@
                     },
                     "Wait": {
                         "Type": "Wait",
-                        "Seconds": 30,
+                        "Seconds": 15,
                         "Next": "Check Deletion Status"
                     },
                     "Check Deletion Status": {

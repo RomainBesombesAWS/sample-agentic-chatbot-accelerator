@@ -4,6 +4,7 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
 import { Button, FormField, Select, SpaceBetween } from "@cloudscape-design/components";
+import type { IconProps } from "@cloudscape-design/components/icon";
 import PromptInput from "@cloudscape-design/components/prompt-input";
 import { generateClient } from "aws-amplify/api";
 import { Dispatch, SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -62,12 +63,15 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     const [readyState, setReadyState] = useState<ReadyState>(ReadyState.UNINSTANTIATED);
     const [agentRuntimeId, setAgentRuntimeId] = useState<string>("");
     const [qualifier, setQualifier] = useState<string>("DEFAULT");
-    const [availableAgents, setAvailableAgents] = useState<{ label: string; value: string }[]>([]);
+    const [availableAgents, setAvailableAgents] = useState<
+        { label: string; value: string; iconName?: IconProps.Name; disabled?: boolean }[]
+    >([]);
     const [agentsLoading, setAgentsLoading] = useState(true);
     const [availableEndpoints, setAvailableEndpoints] = useState<
         Array<{ label: string; value: string }>
     >([]);
     const [endpointsLoading, setEndpointsLoading] = useState(false);
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
 
     const messageHistoryRef = useRef<ChatBotHistoryItem[]>([]);
     const client = generateClient();
@@ -111,31 +115,50 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     ]);
 
     // Load available runtime agents
-    useEffect(() => {
-        const loadRuntimeAgents = async () => {
-            try {
-                setAgentsLoading(true);
-                const response = await client.graphql({
-                    query: listRuntimeAgentsQuery,
-                });
+    const loadRuntimeAgents = async () => {
+        try {
+            setAgentsLoading(true);
+            const response = await client.graphql({
+                query: listRuntimeAgentsQuery,
+            });
 
-                const agents =
-                    response.data.listRuntimeAgents?.map((agent) => ({
+            const agents =
+                response.data.listRuntimeAgents?.map((agent) => {
+                    const getStatusIcon = (status: string): IconProps.Name => {
+                        switch (status.toLowerCase()) {
+                            case "ready":
+                                return "status-positive";
+                            case "updating":
+                                return "status-pending";
+                            case "failed":
+                                return "status-negative";
+                            default:
+                                return "status-info";
+                        }
+                    };
+                    return {
                         label: agent.agentName,
                         value: agent.agentRuntimeId,
-                    })) || [];
+                        iconName: getStatusIcon(agent.status),
+                        disabled: agent.status.toLowerCase() !== "ready",
+                    };
+                }) || [];
 
-                setAvailableAgents(agents);
-            } catch (error) {
-                console.error("Error fetching runtime agents:", error);
-            } finally {
-                setAgentsLoading(false);
-            }
-        };
+            setAvailableAgents(agents);
+        } catch (error) {
+            console.error("Error fetching runtime agents:", error);
+        } finally {
+            setAgentsLoading(false);
+        }
+    };
 
+    // Update useEffect to include refreshTrigger
+    useEffect(() => {
         loadRuntimeAgents();
-    }, []);
+    }, [refreshTrigger]);
 
+    // Add refresh function
+    const refreshAgents = () => setRefreshTrigger((prev) => prev + 1);
     useEffect(() => {
         if (!agentsLoading) {
             props.onAgentsAvailable?.(availableAgents.length > 0);
@@ -418,7 +441,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 <SpaceBetween direction="horizontal" size="s" alignItems="end">
                     <SpeechToText callback={stt} />
                     <SpaceBetween direction="vertical" size="s" alignItems="start">
-                        <Button onClick={props.handleNewChat} iconName="refresh">
+                        <Button onClick={props.handleNewChat} iconName="add-plus">
                             {"New Thread"}
                         </Button>
                     </SpaceBetween>
@@ -449,11 +472,13 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                     loadingText="Loading agents..."
                                 />
                             </FormField>
+
                             <FormField label="Endpoint">
                                 <Select
                                     disabled={
                                         props.running ||
                                         props.messageHistory.length > 0 ||
+                                        !agentRuntimeId ||
                                         endpointsLoading
                                     }
                                     placeholder={
@@ -476,6 +501,12 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                     loadingText="Loading endpoints..."
                                 />
                             </FormField>
+                            <Button
+                                iconName="refresh"
+                                variant="icon"
+                                onClick={refreshAgents}
+                                disabled={agentsLoading}
+                            />
                         </>
                     )}
                 </SpaceBetween>
