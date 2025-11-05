@@ -436,43 +436,28 @@ def list_agent_endpoints(agentRuntimeId: str) -> list[str]:
 
 @app.resolver(type_name="Mutation", field_name="deleteAgentRuntime")
 def delete_agent_runtime(agentName: str, agentRuntimeId: str) -> str:
-    # Need to delete endpoints before the actual agent
-    endpoints = _list_agent_runtime_endpoints(agentRuntimeId)
-    for endpoint_name in endpoints:
-        if endpoint_name != "DEFAULT":
-            try:
-                BAC_CLIENT.delete_agent_runtime_endpoint(
-                    agentRuntimeId=agentRuntimeId, endpointName=endpoint_name
-                )
-                logger.info(
-                    f"Initialized deletion of endpoint {endpoint_name} associated with agent {agentName}"
-                )
-            except ClientError as err:
-                logger.error(
-                    "Failed to delete agent runtime endpoint",
-                    extra={"rawErrorMessage": str(err)},
-                )
-                return ""
-
-    _check_on_endpoint_deletion(agentRuntimeId)
-    logger.info("All custom endpoints have been removed")
+    state_machine_arn = os.environ["DELETE_RUNTIME_STATE_MACHINE_ARN"]
 
     try:
-        BAC_CLIENT.delete_agent_runtime(agentRuntimeId=agentRuntimeId)
+        SFN_CLIENT.start_execution(
+            stateMachineArn=state_machine_arn,
+            input=json.dumps(
+                {
+                    "agentName": agentName,
+                    "agentRuntimeId": agentRuntimeId,
+                }
+            ),
+        )
+        logger.info(
+            f"Started Step Function execution for deleting runtime of agent {agentName}"
+        )
+        return agentRuntimeId
     except ClientError as err:
         logger.error(
-            "Failed to delete agent runtime", extra={"rawErrorMessage": str(err)}
+            "Failed to start Step Function execution",
+            extra={"rawErrorMessage": str(err)},
         )
         return ""
-
-    try:
-        SUMMARY_TABLE.delete_item(Key={"AgentName": agentName})
-    except ClientError as err:
-        logger.error(
-            "Failed to delete from summary table", extra={"rawErrorMessage": str(err)}
-        )
-
-    return agentRuntimeId
 
 
 @app.resolver(type_name="Mutation", field_name="deleteAgentRuntimeEndpoints")
@@ -756,16 +741,6 @@ def _check_on_endpoint_creation(runtime_id: str, qualifier: str) -> str:
         logger.info(f"Waiting for endpoint {qualifier} to be ready...")
         raise OperationInProgress
     return status
-
-
-@retry(OperationInProgress, delay=1, tries=100)
-def _check_on_endpoint_deletion(runtime_id) -> None:
-    """Check on custom endpoint deletion to be completed"""
-    endpoints = _list_agent_runtime_endpoints(runtime_id)
-    if len(endpoints) > 1 or endpoints[0] != "DEFAULT":
-        logger.info("Waiting for all endpoints to be removed...")
-        raise OperationInProgress
-    logger.info(f"Runtime {runtime_id} has only the DEFAULT endpoint")
 
 
 # Handler

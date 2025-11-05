@@ -47,16 +47,13 @@
                     "ErrorEquals": [
                         "States.ALL"
                     ],
-                    "Next": "Exit with Fail"
+                    "Next": "Set Status to Broken"
                 }
             ],
             "Assign": {
                 "endpoints": "{% $states.result.Payload.body.endpoints %}"
             },
             "Next": "Check Number Endpoints"
-        },
-        "Exit with Fail": {
-            "Type": "Fail"
         },
         "Check Number Endpoints": {
             "Type": "Choice",
@@ -207,7 +204,7 @@
             "Choices": [
                 {
                     "Condition": "{% $count($successfulDeletions) != $count($endpoints) %}",
-                    "Next": "Exit with Fail"
+                    "Next": "Set Status to Broken"
                 }
             ],
             "Default": "Start Runtime Delete"
@@ -226,7 +223,7 @@
                     "ErrorEquals": [
                         "States.ALL"
                     ],
-                    "Next": "Exit with Fail"
+                    "Next": "Set Status to Broken"
                 }
             ],
             "Next": "Wait on Deletion"
@@ -250,7 +247,7 @@
                     "ErrorEquals": [
                         "States.ALL"
                     ],
-                    "Next": "Exit with Fail"
+                    "Next": "Set Status to Broken"
                 }
             ],
             "Assign": {
@@ -267,7 +264,7 @@
                 },
                 {
                     "Condition": "{% $deletionStatus = 'FAILED' %}",
-                    "Next": "Exit with Fail"
+                    "Next": "Set Status to Broken"
                 }
             ],
             "Default": "Wait on Deletion"
@@ -283,7 +280,40 @@
                     }
                 }
             },
+            "Next": "Notify Client"
+        },
+        "Notify Client": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${notifyRuntimeUpdateFunctionArn}",
+                "Payload": {
+                    "agentRuntimeId": "{% $agentRuntimeId %}"
+                }
+            },
             "End": true
+        },
+        "Set Status to Broken": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::dynamodb:updateItem",
+            "Arguments": {
+                "TableName": "${summaryTableName}",
+                "Key": {
+                    "AgentName": {
+                        "S": "{% $agentName %}"
+                    }
+                },
+                "UpdateExpression": "SET #status = :status",
+                "ExpressionAttributeNames": {
+                    "#status": "Status"
+                },
+                "ExpressionAttributeValues": {
+                    ":status": {
+                        "S": "Broken"
+                    }
+                }
+            },
+            "Next": "Notify Client"
         }
     }
 }

@@ -396,6 +396,7 @@ export class AgentCoreApis extends Construct {
             startDeleteRuntimeFunctionArn: startDeleteRuntime.functionArn,
             checkOnDeleteRuntimeFunctionArn: checkOnDeleteRuntime.functionArn,
             summaryTableName: props.agentCoreSummaryTable.tableArn,
+            notifyRuntimeUpdateFunctionArn: notifyRuntimeUpdate.functionArn,
         };
 
         const stateMachineDeleteRuntime = new sfn.StateMachine(scope, "DeleteRuntimeStateMachine", {
@@ -416,7 +417,14 @@ export class AgentCoreApis extends Construct {
         checkOnDeleteEndpoint.grantInvoke(stateMachineDeleteRuntime);
         startDeleteRuntime.grantInvoke(stateMachineDeleteRuntime);
         checkOnDeleteRuntime.grantInvoke(stateMachineDeleteRuntime);
+        notifyRuntimeUpdate.grantInvoke(stateMachineDeleteRuntime);
         props.agentCoreSummaryTable.grantReadWriteData(stateMachineDeleteRuntime);
+
+        stateMachineDeleteRuntime.grantStartExecution(agentCoreRuntimeCreationResolver);
+        agentCoreRuntimeCreationResolver.addEnvironment(
+            "DELETE_RUNTIME_STATE_MACHINE_ARN",
+            stateMachineDeleteRuntime.stateMachineArn,
+        );
 
         // CDK NAG
         [

@@ -15,11 +15,11 @@ import {
     Header,
     Modal,
     Pagination,
+    PropertyFilter,
     Select,
     SpaceBetween,
     StatusIndicator,
     Table,
-    TextFilter,
 } from "@cloudscape-design/components";
 import CopyToClipboard from "@cloudscape-design/components/copy-to-clipboard";
 import { useCallback, useContext, useEffect, useState } from "react";
@@ -356,7 +356,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                 }
 
                 if (deleteMode === "all") {
-                    // Delete entire agent
+                    // Delete entire agent - now uses Step Function
                     await apiClient.graphql({
                         query: deleteAgentRuntimeMut,
                         variables: {
@@ -364,8 +364,35 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                             agentRuntimeId: agent.agentRuntimeId,
                         },
                     });
+
+                    await new Promise((resolve) => setTimeout(resolve, 2000));
+
+                    // Close modal immediately (same as specific deletion)
                     setShowDeleteModal(false);
+
+                    // Fetch agents to show "Deleting" status
                     await fetchAgents();
+
+                    // Subscribe to deletion notification
+                    const subscription = apiClient
+                        .graphql({
+                            query: receiveUpdateNotification,
+                            variables: { agentRuntimeId: agent.agentRuntimeId },
+                        })
+                        .subscribe({
+                            next: (data) => {
+                                if (
+                                    data.data?.receiveUpdateNotification?.agentRuntimeId ===
+                                    agent.agentRuntimeId
+                                ) {
+                                    fetchAgents(); // Refresh the list when deletion completes
+                                    subscription.unsubscribe();
+                                }
+                            },
+                            error: (error) => {
+                                console.error("Subscription error:", error);
+                            },
+                        });
                 } else if (deleteMode === "specific" && selectedQualifiers) {
                     // Delete specific endpoints
                     await apiClient.graphql({
@@ -377,7 +404,8 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                         },
                     });
 
-                    // Close modal immediately
+                    await new Promise((resolve) => setTimeout(resolve, 2000));
+
                     setShowDeleteModal(false);
 
                     await fetchAgents();
@@ -434,37 +462,61 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
         );
     };
 
-    const { items, actions, collectionProps, filterProps, filteredItemsCount, paginationProps } =
-        useCollection(agents, {
-            pagination: { pageSize: preferences.pageSize },
-            selection: {},
-            sorting: {
-                defaultState: {
-                    sortingColumn: {
-                        sortingField: "agentName",
-                    },
-                    isDescending: false,
+    const FILTERING_PROPERTIES = [
+        {
+            key: "agentName",
+            propertyLabel: "Agent Name",
+            groupValuesLabel: "Agent Name values",
+            operators: [":", "!:", "=", "!="],
+        },
+        {
+            key: "status",
+            propertyLabel: "Status",
+            groupValuesLabel: "Status values",
+            operators: [":", "!:", "=", "!="],
+        },
+        {
+            key: "agentRuntimeId",
+            propertyLabel: "Runtime ID",
+            groupValuesLabel: "Runtime ID values",
+            operators: [":", "!:", "=", "!="],
+        },
+    ];
+
+    const {
+        items,
+        actions,
+        collectionProps,
+        propertyFilterProps,
+        filteredItemsCount,
+        paginationProps,
+    } = useCollection(agents, {
+        pagination: { pageSize: preferences.pageSize },
+        selection: {},
+        sorting: {
+            defaultState: {
+                sortingColumn: {
+                    sortingField: "agentName",
                 },
+                isDescending: false,
             },
-            filtering: {
-                empty: (
-                    <EmptyState
-                        title="No agents found"
-                        action={
-                            <Button onClick={() => setShowCreateWizard(true)}>Create Agent</Button>
-                        }
-                    />
-                ),
-                noMatch: (
-                    <EmptyState
-                        title="No matches"
-                        action={
-                            <Button onClick={() => actions.setFiltering("")}>Clear filter</Button>
-                        }
-                    />
-                ),
-            },
-        });
+        },
+        propertyFiltering: {
+            filteringProperties: FILTERING_PROPERTIES,
+            empty: (
+                <EmptyState
+                    title="No agents found"
+                    action={<Button onClick={() => setShowCreateWizard(true)}>Create Agent</Button>}
+                />
+            ),
+            noMatch: (
+                <EmptyState
+                    title="No matches"
+                    action={<Button onClick={() => actions.setFiltering("")}>Clear filter</Button>}
+                />
+            ),
+        },
+    });
 
     return (
         <>
@@ -524,7 +576,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                         Refresh
                                     </Button>
                                     <Button
-                                        disabled={selectedItems.length !== 1}
+                                        disabled={
+                                            selectedItems.length !== 1 ||
+                                            selectedItems[0].status.toLowerCase() !== "ready"
+                                        }
                                         iconName="copy"
                                         variant="inline-link"
                                         onClick={handleCreateNewVersion}
@@ -532,7 +587,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                         New version
                                     </Button>
                                     <Button
-                                        disabled={selectedItems.length !== 1}
+                                        disabled={
+                                            selectedItems.length !== 1 ||
+                                            selectedItems[0].status.toLowerCase() !== "ready"
+                                        }
                                         iconName="flag"
                                         variant="inline-link"
                                         onClick={handleTagVersion}
@@ -540,7 +598,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                         Tag version
                                     </Button>
                                     <Button
-                                        disabled={selectedItems.length !== 1}
+                                        disabled={
+                                            selectedItems.length !== 1 ||
+                                            selectedItems[0].status.toLowerCase() !== "ready"
+                                        }
                                         iconName="star"
                                         variant="inline-link"
                                         onClick={handleSetFavorite}
@@ -549,7 +610,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                         Set as Favorite
                                     </Button>
                                     <Button
-                                        disabled={selectedItems.length !== 1}
+                                        disabled={
+                                            selectedItems.length !== 1 ||
+                                            selectedItems[0].status.toLowerCase() !== "ready"
+                                        }
                                         iconName="zoom-in"
                                         variant="inline-link"
                                         onClick={handleViewAgent}
@@ -559,7 +623,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                     <Button
                                         iconName="remove"
                                         variant="inline-link"
-                                        disabled={selectedItems.length !== 1}
+                                        disabled={
+                                            selectedItems.length !== 1 ||
+                                            selectedItems[0].status.toLowerCase() !== "ready"
+                                        }
                                         onClick={() => setShowDeleteModal(true)}
                                     >
                                         Delete
@@ -569,9 +636,10 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                         />
                     }
                     filter={
-                        <TextFilter
-                            {...filterProps}
+                        <PropertyFilter
+                            {...propertyFilterProps}
                             countText={`${filteredItemsCount} matches`}
+                            filteringPlaceholder="Filter agents by property"
                             filteringAriaLabel="Filter agents"
                         />
                     }
