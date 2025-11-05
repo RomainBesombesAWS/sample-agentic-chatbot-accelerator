@@ -78,7 +78,7 @@ export default function Chat(props: { sessionId?: string }) {
 
     const [annex, setAnnex] = useState<React.ReactElement | null>(null);
 
-    const [agentsAvailable, setAgentsAvailable] = useState<boolean>(true);
+    const [agentsAvailable, setAgentsAvailable] = useState<boolean | null>(null);
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -189,8 +189,15 @@ export default function Chat(props: { sessionId?: string }) {
                             {initError}
                         </Alert>
                     )}
-                    {!agentsAvailable && (
-                        <Alert type="info" header="No Agent Runtime Available">
+                    {agentsAvailable === null && (
+                        <Alert type="info">
+                            <StatusIndicator type="loading">
+                                Looking for available AgentCore runtimes
+                            </StatusIndicator>
+                        </Alert>
+                    )}
+                    {agentsAvailable === false && (
+                        <Alert type="warning" header="No AgentCore Runtimes Available">
                             You need to create an agent runtime before you can start chatting.{" "}
                             <Button
                                 external
