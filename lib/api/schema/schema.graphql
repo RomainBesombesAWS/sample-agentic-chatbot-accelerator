@@ -125,17 +125,17 @@ type Mutation {
     tagAgentCoreRuntime(agentName: String!, agentRuntimeId: String!, currentQualifierToVersion: String!, agentVersion: String!, qualifier: String!, description: String): String @aws_cognito_user_pools
     deleteAgentRuntime(agentName: String!, agentRuntimeId: String!): String! @aws_cognito_user_pools
     deleteAgentRuntimeEndpoints(agentName: String!, agentRuntimeId: String!, endpointNames: [String!]): String! @aws_cognito_user_pools
-    publishEndpointsDeletedNotification(agentRuntimeId: String!): AgentFactoryNotification @aws_iam
     updateFavoriteRuntime(agentRuntimeId: String!, endpointName: String!): String @aws_cognito_user_pools
     resetFavoriteRuntime: String @aws_cognito_user_pools
+    publishRuntimeUpdate(agentRuntimeId: String!): AgentFactoryNotification @aws_iam
 }
 
 type Subscription {
     receiveMessages(sessionId: String): Channel
         @aws_subscribe(mutations: ["publishResponse"])
         @aws_cognito_user_pools
-    receiveEndpointsDeletionNotification(agentRuntimeId: String!): AgentFactoryNotification
-        @aws_subscribe(mutations: ["publishEndpointsDeletedNotification"])
+    receiveUpdateNotification(agentRuntimeId: String!): AgentFactoryNotification
+        @aws_subscribe(mutations: ["publishRuntimeUpdate"])
         @aws_cognito_user_pools
 }
 

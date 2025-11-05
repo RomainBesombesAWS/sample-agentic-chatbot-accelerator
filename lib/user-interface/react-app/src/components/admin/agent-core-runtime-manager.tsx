@@ -43,7 +43,7 @@ import {
     listAgentVersions as listAgentVersionsQuery,
     listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
-import { receiveEndpointsDeletionNotification } from "../../graphql/subscriptions";
+import { receiveUpdateNotification } from "../../graphql/subscriptions";
 import AgentCoreRuntimeCreatorWizard from "../wizard/agent-core-runtime-wizard";
 import { AgentCoreRuntimeConfiguration } from "../wizard/types";
 import DeleteAgentModal from "./agent-core/delete-agent-modal";
@@ -385,14 +385,14 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     // Subscribe to deletion notification for refresh only
                     const subscription = apiClient
                         .graphql({
-                            query: receiveEndpointsDeletionNotification,
+                            query: receiveUpdateNotification,
                             variables: { agentRuntimeId: agent.agentRuntimeId },
                         })
                         .subscribe({
                             next: (data) => {
                                 if (
-                                    data.data?.receiveEndpointsDeletionNotification
-                                        ?.agentRuntimeId === agent.agentRuntimeId
+                                    data.data?.receiveUpdateNotification?.agentRuntimeId ===
+                                    agent.agentRuntimeId
                                 ) {
                                     fetchAgents(); // Just refresh the list
                                     subscription.unsubscribe();
@@ -663,9 +663,9 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                             cell: (item) => (
                                 <StatusIndicator
                                     type={
-                                        item.status === "Updating" || item.status === "Deleting"
+                                        item.status.toLowerCase().endsWith("ing")
                                             ? "loading"
-                                            : item.status === "Broken"
+                                            : item.status.toLowerCase() === "broken"
                                               ? "error"
                                               : "success"
                                     }

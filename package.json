@@ -6,7 +6,7 @@
     },
     "scripts": {
         "build": "npx @aws-amplify/cli codegen && npx tsc",
-        "copy-graphql-util": "cp lib/api/functions/outgoing-message-handler/graphql.ts lib/api/functions/endpoint-deletion-notification-handler/graphql.ts",
+        "copy-graphql-util": "cp lib/api/functions/outgoing-message-handler/graphql.ts lib/api/functions/notify-runtime-update/graphql.ts",
         "watch": "tsc -w",
         "test": "jest",
         "cdk": "cdk",

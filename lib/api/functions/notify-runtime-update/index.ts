@@ -14,12 +14,12 @@ interface EndpointDeletionEvent {
     agentRuntimeId: string;
 }
 
-export const handler = async (event: EndpointDeletionEvent, context: Context): Promise<void> => {
+export const handler = async (event: EndpointDeletionEvent, _: Context): Promise<void> => {
     logger.info("Event", { event });
 
     const query = `
-        mutation PublishEndpointsDeletedNotification {
-            publishEndpointsDeletedNotification(agentRuntimeId: "${event.agentRuntimeId}") {
+        mutation publishRuntimeUpdate {
+            publishRuntimeUpdate(agentRuntimeId: "${event.agentRuntimeId}") {
                 agentRuntimeId
             }
         }

@@ -217,16 +217,6 @@ export const deleteAgentRuntimeEndpoints = /* GraphQL */ `mutation DeleteAgentRu
   APITypes.DeleteAgentRuntimeEndpointsMutationVariables,
   APITypes.DeleteAgentRuntimeEndpointsMutation
 >;
-export const publishEndpointsDeletedNotification = /* GraphQL */ `mutation PublishEndpointsDeletedNotification($agentRuntimeId: String!) {
-  publishEndpointsDeletedNotification(agentRuntimeId: $agentRuntimeId) {
-    agentRuntimeId
-    __typename
-  }
-}
-` as GeneratedMutation<
-  APITypes.PublishEndpointsDeletedNotificationMutationVariables,
-  APITypes.PublishEndpointsDeletedNotificationMutation
->;
 export const updateFavoriteRuntime = /* GraphQL */ `mutation UpdateFavoriteRuntime(
   $agentRuntimeId: String!
   $endpointName: String!
@@ -246,4 +236,14 @@ export const resetFavoriteRuntime = /* GraphQL */ `mutation ResetFavoriteRuntime
 ` as GeneratedMutation<
   APITypes.ResetFavoriteRuntimeMutationVariables,
   APITypes.ResetFavoriteRuntimeMutation
+>;
+export const publishRuntimeUpdate = /* GraphQL */ `mutation PublishRuntimeUpdate($agentRuntimeId: String!) {
+  publishRuntimeUpdate(agentRuntimeId: $agentRuntimeId) {
+    agentRuntimeId
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.PublishRuntimeUpdateMutationVariables,
+  APITypes.PublishRuntimeUpdateMutation
 >;

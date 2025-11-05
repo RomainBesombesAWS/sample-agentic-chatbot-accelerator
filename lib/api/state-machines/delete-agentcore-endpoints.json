@@ -178,7 +178,7 @@
             "Type": "Task",
             "Resource": "arn:aws:states:::lambda:invoke",
             "Arguments": {
-                "FunctionName": "${notifyOnEndpointsDeleteFunctionArn}",
+                "FunctionName": "${notifyRuntimeUpdateFunctionArn}",
                 "Payload": {
                     "agentRuntimeId": "{% $agentRuntimeId %}"
                 }

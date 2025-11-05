@@ -20,13 +20,13 @@ export const receiveMessages = /* GraphQL */ `subscription ReceiveMessages($sess
   APITypes.ReceiveMessagesSubscriptionVariables,
   APITypes.ReceiveMessagesSubscription
 >;
-export const receiveEndpointsDeletionNotification = /* GraphQL */ `subscription ReceiveEndpointsDeletionNotification($agentRuntimeId: String!) {
-  receiveEndpointsDeletionNotification(agentRuntimeId: $agentRuntimeId) {
+export const receiveUpdateNotification = /* GraphQL */ `subscription ReceiveUpdateNotification($agentRuntimeId: String!) {
+  receiveUpdateNotification(agentRuntimeId: $agentRuntimeId) {
     agentRuntimeId
     __typename
   }
 }
 ` as GeneratedSubscription<
-  APITypes.ReceiveEndpointsDeletionNotificationSubscriptionVariables,
-  APITypes.ReceiveEndpointsDeletionNotificationSubscription
+  APITypes.ReceiveUpdateNotificationSubscriptionVariables,
+  APITypes.ReceiveUpdateNotificationSubscription
 >;

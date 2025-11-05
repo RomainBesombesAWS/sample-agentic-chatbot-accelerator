@@ -181,24 +181,24 @@ export class AgentCoreApis extends Construct {
             });
         });
 
-        // Subscription/Mutation for Delete Endpoint Notification
+        // Subscription/Mutation for Agent Runtime Status Update Notification
         const noneDataSource = props.api.addNoneDataSource("agentFactory-none-ds", {
             name: "agentFactory-relay-source",
         });
-        props.api.createResolver("publish-endpoint-deletion-resolver", {
+        props.api.createResolver("publish-runtime-update-resolver", {
             typeName: "Mutation",
-            fieldName: "publishEndpointsDeletedNotification",
+            fieldName: "publishRuntimeUpdate",
             code: appsync.Code.fromAsset(
-                path.join(__dirname, "functions/resolvers/delete-runtime-endpoints/publish.js"),
+                path.join(__dirname, "functions/resolvers/runtime-update/publish.js"),
             ),
             runtime: appsync.FunctionRuntime.JS_1_0_0,
             dataSource: noneDataSource,
         });
-        props.api.createResolver("subscription-endpoint-deletion-resolver", {
+        props.api.createResolver("subscription-runtime-update-resolver", {
             typeName: "Subscription",
-            fieldName: "receiveEndpointsDeletionNotification",
+            fieldName: "receiveUpdateNotification",
             code: appsync.Code.fromAsset(
-                path.join(__dirname, "functions/resolvers/delete-runtime-endpoints/subscribe.js"),
+                path.join(__dirname, "functions/resolvers/runtime-update/subscribe.js"),
             ),
             runtime: appsync.FunctionRuntime.JS_1_0_0,
             dataSource: noneDataSource,
@@ -206,11 +206,11 @@ export class AgentCoreApis extends Construct {
         [
             {
                 type: "Mutation",
-                field: "publishEndpointsDeletedNotification",
+                field: "publishRuntimeUpdate",
             },
             {
                 type: "Subscription",
-                field: "receiveEndpointsDeletionNotification",
+                field: "receiveUpdateNotification",
             },
         ].forEach((op) => {
             this.operations.push(op.field);
@@ -269,24 +269,17 @@ export class AgentCoreApis extends Construct {
                 cdk.Stack.of(this).region
             }:094274105915:layer:AWSLambdaPowertoolsTypeScriptV2:17`,
         );
-        const notifyOnEndpointsDelete = new NodejsFunction(
-            this,
-            "endpoint-deletion-notification-handler",
-            {
-                entry: path.join(
-                    __dirname,
-                    "functions/endpoint-deletion-notification-handler/index.ts",
-                ),
-                layers: [powertoolsLayerJS],
-                handler: "index.handler",
-                runtime: Runtime.NODEJS_22_X,
-                loggingFormat: LoggingFormat.JSON,
-                environment: {
-                    GRAPHQL_ENDPOINT: props.api.graphqlUrl,
-                },
+        const notifyRuntimeUpdate = new NodejsFunction(this, "notify-runtime-update", {
+            entry: path.join(__dirname, "functions/notify-runtime-update/index.ts"),
+            layers: [powertoolsLayerJS],
+            handler: "index.handler",
+            runtime: Runtime.NODEJS_22_X,
+            loggingFormat: LoggingFormat.JSON,
+            environment: {
+                GRAPHQL_ENDPOINT: props.api.graphqlUrl,
             },
-        );
-        props.api.grantMutation(notifyOnEndpointsDelete, "publishEndpointsDeletedNotification");
+        });
+        props.api.grantMutation(notifyRuntimeUpdate, "publishRuntimeUpdate");
 
         const processingStateMachineLogGroup = new logs.LogGroup(
             scope,
@@ -301,7 +294,7 @@ export class AgentCoreApis extends Construct {
             startRuntimeEndpointDeletionFunctionArn: deleteEndpointFunc.functionArn,
             checkOnEndpointDeleteFunctionArn: checkOnDeleteEndpoint.functionArn,
             summaryTableName: props.agentCoreSummaryTable.tableArn,
-            notifyOnEndpointsDeleteFunctionArn: notifyOnEndpointsDelete.functionArn,
+            notifyRuntimeUpdateFunctionArn: notifyRuntimeUpdate.functionArn,
         };
 
         const stateMachine = new sfn.StateMachine(scope, "DeleteAgentCoreEndpointStateMachine", {
@@ -319,7 +312,7 @@ export class AgentCoreApis extends Construct {
 
         deleteEndpointFunc.grantInvoke(stateMachine);
         checkOnDeleteEndpoint.grantInvoke(stateMachine);
-        notifyOnEndpointsDelete.grantInvoke(stateMachine);
+        notifyRuntimeUpdate.grantInvoke(stateMachine);
         props.agentCoreSummaryTable.grantReadWriteData(stateMachine);
 
         // associate step function to resolver
@@ -431,7 +424,7 @@ export class AgentCoreApis extends Construct {
             functionAgentCoreDataSource,
             deleteEndpointFunc,
             checkOnDeleteEndpoint,
-            notifyOnEndpointsDelete,
+            notifyRuntimeUpdate,
             stateMachine,
             listEndpointsFunc,
             startDeleteRuntime,

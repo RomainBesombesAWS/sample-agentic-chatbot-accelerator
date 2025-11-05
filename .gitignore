@@ -19,7 +19,7 @@ cache
 # Include Resolvers JS code
 !lib/api/functions/resolvers/*.js
 !lib/api/functions/resolvers/favorite-runtime-resolvers/*.js
-!lib/api/functions/resolvers/delete-runtime-endpoints/*.js
+!lib/api/functions/resolvers/runtime-update/*.js
 
 # User interface
 lib/user-interface/react-app/dist
@@ -41,4 +41,4 @@ notebooks/data/*
 tmp*
 
 # Graphql copy pasted file
-lib/api/functions/endpoint-deletion-notification-handler/graphql.ts
+lib/api/functions/notify-runtime-update/graphql.ts
