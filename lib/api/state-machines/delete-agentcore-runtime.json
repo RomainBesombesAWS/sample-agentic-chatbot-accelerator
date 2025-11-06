@@ -63,7 +63,7 @@
                     "Next": "Delete Endpoints Map"
                 }
             ],
-            "Default": "Start Runtime Delete"
+            "Default": "Remove Runtime and Memory"
         },
         "Delete Endpoints Map": {
             "Type": "Map",
@@ -207,80 +207,243 @@
                     "Next": "Set Status to Broken"
                 }
             ],
-            "Default": "Start Runtime Delete"
+            "Default": "Remove Runtime and Memory"
         },
-        "Start Runtime Delete": {
-            "Type": "Task",
-            "Resource": "arn:aws:states:::lambda:invoke",
-            "Arguments": {
-                "FunctionName": "${startDeleteRuntimeFunctionArn}",
-                "Payload": {
-                    "agentRuntimeId": "{% $agentRuntimeId %}"
-                }
-            },
-            "Catch": [
-                {
-                    "ErrorEquals": [
-                        "States.ALL"
-                    ],
-                    "Next": "Set Status to Broken"
-                }
-            ],
-            "Next": "Wait on Deletion"
-        },
-        "Wait on Deletion": {
-            "Type": "Wait",
-            "Seconds": 30,
-            "Next": "Check on Runtime Deletion Status"
-        },
-        "Check on Runtime Deletion Status": {
-            "Type": "Task",
-            "Resource": "arn:aws:states:::lambda:invoke",
-            "Arguments": {
-                "FunctionName": "${checkOnDeleteRuntimeFunctionArn}",
-                "Payload": {
-                    "agentRuntimeId": "{% $agentRuntimeId %}"
-                }
-            },
-            "Catch": [
-                {
-                    "ErrorEquals": [
-                        "States.ALL"
-                    ],
-                    "Next": "Set Status to Broken"
-                }
-            ],
+        "Remove Runtime and Memory": {
+            "Type": "Parallel",
             "Assign": {
-                "deletionStatus": "{% $states.result.Payload.body.status %}"
+                "runtimeResult": "{% $states.result[0] %}",
+                "memoryResult": "{% $states.result[1] %}"
             },
-            "Next": "Runtime Deletion Done?"
+            "Next": "Check Parallel Task Results",
+            "Branches": [
+                {
+                    "StartAt": "Start Runtime Delete",
+                    "States": {
+                        "Start Runtime Delete": {
+                            "Type": "Task",
+                            "Resource": "arn:aws:states:::lambda:invoke",
+                            "Arguments": {
+                                "FunctionName": "${startDeleteRuntimeFunctionArn}",
+                                "Payload": {
+                                    "agentRuntimeId": "{% $agentRuntimeId %}"
+                                }
+                            },
+                            "Catch": [
+                                {
+                                    "ErrorEquals": [
+                                        "States.ALL"
+                                    ],
+                                    "Next": "Runtime Delete Failed"
+                                }
+                            ],
+                            "Next": "Wait on Deletion"
+                        },
+                        "Wait on Deletion": {
+                            "Type": "Wait",
+                            "Seconds": 30,
+                            "Next": "Check on Runtime Deletion Status"
+                        },
+                        "Check on Runtime Deletion Status": {
+                            "Type": "Task",
+                            "Resource": "arn:aws:states:::lambda:invoke",
+                            "Arguments": {
+                                "FunctionName": "${checkOnDeleteRuntimeFunctionArn}",
+                                "Payload": {
+                                    "agentRuntimeId": "{% $agentRuntimeId %}"
+                                }
+                            },
+                            "Catch": [
+                                {
+                                    "ErrorEquals": [
+                                        "States.ALL"
+                                    ],
+                                    "Next": "Runtime Delete Failed"
+                                }
+                            ],
+                            "Assign": {
+                                "deletionStatus": "{% $states.result.Payload.body.status %}"
+                            },
+                            "Next": "Runtime Deletion Done?"
+                        },
+                        "Runtime Deletion Done?": {
+                            "Type": "Choice",
+                            "Choices": [
+                                {
+                                    "Condition": "{% $deletionStatus = 'DELETED' %}",
+                                    "Next": "Remove from DynamoDB"
+                                },
+                                {
+                                    "Condition": "{% $deletionStatus = 'FAILED' %}",
+                                    "Next": "Runtime Delete Failed"
+                                }
+                            ],
+                            "Default": "Wait on Deletion"
+                        },
+                        "Remove from DynamoDB": {
+                            "Type": "Task",
+                            "Resource": "arn:aws:states:::dynamodb:deleteItem",
+                            "Arguments": {
+                                "TableName": "${summaryTableName}",
+                                "Key": {
+                                    "AgentName": {
+                                        "S": "{% $agentName %}"
+                                    }
+                                }
+                            },
+                            "Next": "Runtime Delete Successful"
+                        },
+                        "Runtime Delete Successful": {
+                            "Type": "Pass",
+                            "Output": {
+                                "runtimeBranchStatus": "success",
+                                "reason": "Runtime deletion succeeded"
+                            },
+                            "End": true
+                        },
+                        "Runtime Delete Failed": {
+                            "Type": "Pass",
+                            "Output": {
+                                "runtimeBranchStatus": "error",
+                                "reason": "Runtime deletion failed"
+                            },
+                            "End": true
+                        }
+                    }
+                },
+                {
+                    "StartAt": "Check on Short Memory",
+                    "States": {
+                        "Check on Short Memory": {
+                            "Type": "Task",
+                            "Resource": "arn:aws:states:::lambda:invoke",
+                            "Arguments": {
+                                "FunctionName": "${checkOnExistingMemoryFunctionArn}",
+                                "Payload": {
+                                    "agentName": "{% $agentName %}",
+                                    "agentRuntimeId": "{% $agentRuntimeId %}"
+                                }
+                            },
+                            "Catch": [
+                                {
+                                    "ErrorEquals": [
+                                        "States.ALL"
+                                    ],
+                                    "Next": "Memory Check Failed"
+                                }
+                            ],
+                            "Assign": {
+                                "memoryId": "{% $states.result.Payload.body.memoryId %}"
+                            },
+                            "Next": "Memory Exists?"
+                        },
+                        "Memory Exists?": {
+                            "Type": "Choice",
+                            "Choices": [
+                                {
+                                    "Condition": "{% $boolean($memoryId) %}",
+                                    "Next": "Start Memory Delete"
+                                }
+                            ],
+                            "Default": "Memory Check Done"
+                        },
+                        "Start Memory Delete": {
+                            "Type": "Task",
+                            "Resource": "arn:aws:states:::lambda:invoke",
+                            "Arguments": {
+                                "FunctionName": "${startDeleteMemoryFunctionArn}",
+                                "Payload": {
+                                    "memoryId": "{% $memoryId %}"
+                                }
+                            },
+                            "Catch": [
+                                {
+                                    "ErrorEquals": [
+                                        "States.ALL"
+                                    ],
+                                    "Next": "Memory Check Failed"
+                                }
+                            ],
+                            "Next": "Wait for Memory Delete"
+                        },
+                        "Wait for Memory Delete": {
+                            "Type": "Wait",
+                            "Seconds": 30,
+                            "Next": "Check Memory Deletion Status"
+                        },
+                        "Check Memory Deletion Status": {
+                            "Type": "Task",
+                            "Resource": "arn:aws:states:::lambda:invoke",
+                            "Arguments": {
+                                "FunctionName": "${checkOnDeleteMemoryFunctionArn}",
+                                "Payload": {
+                                    "memoryId": "{% $memoryId %}"
+                                }
+                            },
+                            "Catch": [
+                                {
+                                    "ErrorEquals": [
+                                        "States.ALL"
+                                    ],
+                                    "Next": "Memory Check Failed"
+                                }
+                            ],
+                            "Assign": {
+                                "memoryDeletionStatus": "{% $states.result.Payload.body.status %}"
+                            },
+                            "Next": "Memory Deleted?"
+                        },
+                        "Memory Deleted?": {
+                            "Type": "Choice",
+                            "Choices": [
+                                {
+                                    "Condition": "{% $memoryDeletionStatus = 'DELETED' %}",
+                                    "Next": "Memory Check Done"
+                                },
+                                {
+                                    "Condition": "{% $memoryDeletionStatus = 'FAILED' %}",
+                                    "Next": "Memory Deletion Failed"
+                                }
+                            ],
+                            "Default": "Wait for Memory Delete"
+                        },
+                        "Memory Check Failed": {
+                            "Type": "Pass",
+                            "Output": {
+                                "memoryBranchStatus": "error",
+                                "reason": "Lambda invocation failed"
+                            },
+                            "End": true
+                        },
+                        "Memory Deletion Failed": {
+                            "Type": "Pass",
+                            "Output": {
+                                "memoryBranchStatus": "error",
+                                "reason": "Memory deletion returned FAILED status"
+                            },
+                            "End": true
+                        },
+                        "Memory Check Done": {
+                            "Type": "Pass",
+                            "Output": {
+                                "memoryBranchStatus": "success",
+                                "action": "memory_processed"
+                            },
+                            "End": true
+                        }
+                    }
+                }
+            ]
         },
-        "Runtime Deletion Done?": {
+        "Check Parallel Task Results": {
             "Type": "Choice",
             "Choices": [
                 {
-                    "Condition": "{% $deletionStatus = 'DELETED' %}",
-                    "Next": "Remove from DynamoDB"
-                },
-                {
-                    "Condition": "{% $deletionStatus = 'FAILED' %}",
-                    "Next": "Set Status to Broken"
+                    "Condition": "{% $runtimeResult.runtimeBranchStatus = 'success' and $memoryResult.memoryBranchStatus = 'success' %}",
+                    "Next": "Notify Client"
                 }
             ],
-            "Default": "Wait on Deletion"
-        },
-        "Remove from DynamoDB": {
-            "Type": "Task",
-            "Resource": "arn:aws:states:::dynamodb:deleteItem",
-            "Arguments": {
-                "TableName": "${summaryTableName}",
-                "Key": {
-                    "AgentName": {
-                        "S": "{% $agentName %}"
-                    }
-                }
-            },
-            "Next": "Notify Client"
+            "Default": "Set Status to Broken"
         },
         "Notify Client": {
             "Type": "Task",

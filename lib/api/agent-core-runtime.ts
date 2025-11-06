@@ -389,6 +389,78 @@ export class AgentCoreApis extends Construct {
             }),
         );
 
+        const checkOnExistingMemory = createLambda(this, {
+            name: `${prefix}-checkOnExistMemory`,
+            asset: "check-on-exist-memory",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+                ENVIRONMENT_TAG: transformedTags.Environment,
+                STACK_TAG: transformedTags.Stack,
+            },
+        });
+        checkOnExistingMemory.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: [
+                    "bedrock-agentcore:ListMemories",
+                    "bedrock-agentcore:GetMemory",
+                    "bedrock-agentcore:ListTagsForResource",
+                ],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:memory/*`,
+                ],
+            }),
+        );
+
+        const startDeleteMemory = createLambda(this, {
+            name: `${prefix}-startDeleteMemory`,
+            asset: "delete-memory",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+        });
+        startDeleteMemory.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:DeleteMemory"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:memory/*`,
+                ],
+            }),
+        );
+
+        const checkOnDeleteMemory = createLambda(this, {
+            name: `${prefix}-checkOnDeleteMemory`,
+            asset: "check-on-delete-memory",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+        });
+        checkOnDeleteMemory.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:GetMemory"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:memory/*`,
+                ],
+            }),
+        );
+
         const substitutionsDeleteRuntime = {
             listRuntimeEndpointFunctionArn: listEndpointsFunc.functionArn,
             startRuntimeEndpointDeletionFunctionArn: deleteEndpointFunc.functionArn,
@@ -397,6 +469,9 @@ export class AgentCoreApis extends Construct {
             checkOnDeleteRuntimeFunctionArn: checkOnDeleteRuntime.functionArn,
             summaryTableName: props.agentCoreSummaryTable.tableArn,
             notifyRuntimeUpdateFunctionArn: notifyRuntimeUpdate.functionArn,
+            checkOnExistingMemoryFunctionArn: checkOnExistingMemory.functionArn,
+            startDeleteMemoryFunctionArn: startDeleteMemory.functionArn,
+            checkOnDeleteMemoryFunctionArn: checkOnDeleteMemory.functionArn,
         };
 
         const stateMachineDeleteRuntime = new sfn.StateMachine(scope, "DeleteRuntimeStateMachine", {
@@ -418,6 +493,9 @@ export class AgentCoreApis extends Construct {
         startDeleteRuntime.grantInvoke(stateMachineDeleteRuntime);
         checkOnDeleteRuntime.grantInvoke(stateMachineDeleteRuntime);
         notifyRuntimeUpdate.grantInvoke(stateMachineDeleteRuntime);
+        checkOnExistingMemory.grantInvoke(stateMachineDeleteRuntime);
+        startDeleteMemory.grantInvoke(stateMachineDeleteRuntime);
+        checkOnDeleteMemory.grantInvoke(stateMachineDeleteRuntime);
         props.agentCoreSummaryTable.grantReadWriteData(stateMachineDeleteRuntime);
 
         stateMachineDeleteRuntime.grantStartExecution(agentCoreRuntimeCreationResolver);
@@ -437,6 +515,9 @@ export class AgentCoreApis extends Construct {
             listEndpointsFunc,
             startDeleteRuntime,
             checkOnDeleteRuntime,
+            checkOnExistingMemory,
+            startDeleteMemory,
+            checkOnDeleteMemory,
             stateMachineDeleteRuntime,
         ].forEach((element) => {
             NagSuppressions.addResourceSuppressions(

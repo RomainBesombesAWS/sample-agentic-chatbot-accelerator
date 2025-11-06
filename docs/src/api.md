@@ -45,3 +45,5 @@ The following table documents the [GraphQL API schema](../../lib/api/schema/sche
 | deleteAgentRuntimeEndpoints | Mutation | Delete an AgentCore runtime endpoint | Yes | User authenticated via Cognito |  |
 | updateFavoriteRuntime | Mutation | Update the favorite AgentCore runtime and endpoint | Yes | User authenticated via Cognito |  |
 | resetFavoriteRuntime | Mutation | Remove the favorite endpoint for a given user | Yes | User authenticated via Cognito |  |
+| publishRuntimeUpdate | Mutation | Notify on AgentCore Runtime Update | No | Lambda Function | Used for both delete runtime and delete endpoints |
+| receiveUpdateNotification | Subscription |Receive AgentCore Runtime update | Yes | User authenticated via Cognito |  |

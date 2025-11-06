@@ -594,33 +594,6 @@ def _get_runtime_cfg_by_qualifier_impl(agentName: str, qualifier: str) -> str:
         return ""
 
 
-def _list_agent_runtime_endpoints(agent_runtime_id: str) -> list[str]:
-    endpoints = []
-    try:
-        response = BAC_CLIENT.list_agent_runtime_endpoints(
-            agentRuntimeId=agent_runtime_id,
-            maxResults=100,
-        )
-        endpoints.extend(
-            [elem.get("name") for elem in response.get("runtimeEndpoints", [])]
-        )
-        while response.get("nextToken"):
-            response = BAC_CLIENT.list_agent_runtime_endpoints(
-                agentRuntimeId=agent_runtime_id,
-                maxResults=100,
-                nextToken=response["nextToken"],
-            )
-    except ClientError as err:
-        logger.error(
-            f"Failed to list endpoints of runtime {agent_runtime_id}",
-            extra={"rawErrorMsg": str(err)},
-        )
-
-    logger.info("Retrieved endpoint names", extra={"endpointNames": endpoints})
-
-    return endpoints
-
-
 def _explore_agent_property(
     runtime_id: str, prop_name: str, func: Callable, root_key: str
 ) -> list[str]:
@@ -730,7 +703,7 @@ def _check_on_agent_creation(runtime_id: str, version: str) -> str:
     return status
 
 
-@retry(OperationInProgress, delay=1, tries=100)
+@retry(OperationInProgress, delay=0.5, tries=58)
 def _check_on_endpoint_creation(runtime_id: str, qualifier: str) -> str:
     """Check on runtime endpoint creation"""
     response = BAC_CLIENT.get_agent_runtime_endpoint(
