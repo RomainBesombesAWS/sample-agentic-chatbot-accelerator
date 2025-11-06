@@ -391,6 +391,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                             },
                             error: (error) => {
                                 console.error("Subscription error:", error);
+                                subscription.unsubscribe();
                             },
                         });
                 } else if (deleteMode === "specific" && selectedQualifiers) {
@@ -428,6 +429,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                             },
                             error: (error) => {
                                 console.error("Subscription error:", error);
+                                subscription.unsubscribe();
                             },
                         });
                 }

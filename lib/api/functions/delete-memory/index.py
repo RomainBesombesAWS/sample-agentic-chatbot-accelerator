@@ -49,7 +49,7 @@ def handler(event: InputModel, _) -> dict:
             "AgentCore memory deletion returned a response",
             extra={"apiResponse": response},
         )
-        msg = f"Initialized deletion of runtime agent {event.memoryId}"
+        msg = f"Initialized deletion of AgentCore memory {event.memoryId}"
         logger.info(msg)
         output = OutputModel(status=200, body=Body(message=msg))
     except ClientError as err:

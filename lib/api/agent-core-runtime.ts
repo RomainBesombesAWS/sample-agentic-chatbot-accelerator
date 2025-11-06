@@ -293,7 +293,7 @@ export class AgentCoreApis extends Construct {
         const substitutions = {
             startRuntimeEndpointDeletionFunctionArn: deleteEndpointFunc.functionArn,
             checkOnEndpointDeleteFunctionArn: checkOnDeleteEndpoint.functionArn,
-            summaryTableName: props.agentCoreSummaryTable.tableArn,
+            summaryTableArn: props.agentCoreSummaryTable.tableArn,
             notifyRuntimeUpdateFunctionArn: notifyRuntimeUpdate.functionArn,
         };
 
@@ -467,7 +467,7 @@ export class AgentCoreApis extends Construct {
             checkOnEndpointDeleteFunctionArn: checkOnDeleteEndpoint.functionArn,
             startDeleteRuntimeFunctionArn: startDeleteRuntime.functionArn,
             checkOnDeleteRuntimeFunctionArn: checkOnDeleteRuntime.functionArn,
-            summaryTableName: props.agentCoreSummaryTable.tableArn,
+            summaryTableArn: props.agentCoreSummaryTable.tableArn,
             notifyRuntimeUpdateFunctionArn: notifyRuntimeUpdate.functionArn,
             checkOnExistingMemoryFunctionArn: checkOnExistingMemory.functionArn,
             startDeleteMemoryFunctionArn: startDeleteMemory.functionArn,

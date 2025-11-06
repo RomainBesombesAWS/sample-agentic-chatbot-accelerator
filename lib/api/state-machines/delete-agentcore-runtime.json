@@ -15,7 +15,7 @@
             "Type": "Task",
             "Resource": "arn:aws:states:::dynamodb:updateItem",
             "Arguments": {
-                "TableName": "${summaryTableName}",
+                "TableName": "${summaryTableArn}",
                 "Key": {
                     "AgentName": {
                         "S": "{% $agentName %}"
@@ -161,7 +161,7 @@
             "Type": "Task",
             "Resource": "arn:aws:states:::dynamodb:getItem",
             "Arguments": {
-                "TableName": "${summaryTableName}",
+                "TableName": "${summaryTableArn}",
                 "Key": {
                     "AgentName": {
                         "S": "{% $agentName %}"
@@ -184,7 +184,7 @@
             "Type": "Task",
             "Resource": "arn:aws:states:::dynamodb:updateItem",
             "Arguments": {
-                "TableName": "${summaryTableName}",
+                "TableName": "${summaryTableArn}",
                 "Key": {
                     "AgentName": {
                         "S": "{% $agentName %}"
@@ -284,7 +284,7 @@
                             "Type": "Task",
                             "Resource": "arn:aws:states:::dynamodb:deleteItem",
                             "Arguments": {
-                                "TableName": "${summaryTableName}",
+                                "TableName": "${summaryTableArn}",
                                 "Key": {
                                     "AgentName": {
                                         "S": "{% $agentName %}"
@@ -460,7 +460,7 @@
             "Type": "Task",
             "Resource": "arn:aws:states:::dynamodb:updateItem",
             "Arguments": {
-                "TableName": "${summaryTableName}",
+                "TableName": "${summaryTableArn}",
                 "Key": {
                     "AgentName": {
                         "S": "{% $agentName %}"

@@ -35,7 +35,7 @@ class OutputModel(BaseModel):
 @event_parser(model=InputModel)
 @tracer.capture_lambda_handler
 def handler(event: InputModel, _) -> dict:
-    """Check deletion status of an AgentCore runtime.
+    """Check deletion status of an AgentCore Memory.
 
     Args:
         event: InputModel containing agentRuntimeId and endpoint name
@@ -57,11 +57,11 @@ def handler(event: InputModel, _) -> dict:
         )
     except ClientError as err:
         if err.response["Error"]["Code"] == "ResourceNotFoundException":
-            msg = "Failed to find the agent runtime, it must have been deleted!"
+            msg = "Failed to find the AgentCore Memory instance, it must have been deleted!"
             logger.info(msg)
             output = OutputModel(status=200, body=Body(message=msg, status="DELETED"))
         else:
-            msg = "Failed to fetch the agent runtime"
+            msg = "Failed to fetch the AgentCore Memory instance"
             logger.error(msg, extra={"rawErrorMessage": str(err)})
             output = OutputModel(status=400, body=Body(message=msg, status="FAILED"))
 

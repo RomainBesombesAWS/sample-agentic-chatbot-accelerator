@@ -617,7 +617,7 @@ def _explore_agent_property(
             props.extend(
                 [
                     elem.get(prop_name, "")
-                    for elem in response.get("agentRuntimes", [])
+                    for elem in response.get(root_key, [])
                     if elem.get("status", "") == "READY"
                 ]
             )
