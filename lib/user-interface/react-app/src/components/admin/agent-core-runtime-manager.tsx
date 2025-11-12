@@ -735,7 +735,8 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                     type={
                                         item.status.toLowerCase().endsWith("ing")
                                             ? "loading"
-                                            : item.status.toLowerCase() === "broken"
+                                            : item.status.toLowerCase() === "broken" ||
+                                                item.status.toLocaleLowerCase().includes("failed")
                                               ? "error"
                                               : "success"
                                     }

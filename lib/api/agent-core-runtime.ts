@@ -631,6 +631,8 @@ export class AgentCoreApis extends Construct {
             checkOnCreateMemoryFuncArn: checkOnCreateMemoryFunc.functionArn,
             startRuntimeCreationFuncArn: startRuntimeCreationFunc.functionArn,
             checkOnRuntimeCreationFunc: checkOnRuntimeCreationFunc.functionArn,
+            summaryTableArn: props.agentCoreSummaryTable.tableArn,
+            agentVersionTableArn: props.agentCoreRuntimeTable.tableArn,
         };
 
         const stateMachineCreateRuntime = new sfn.StateMachine(scope, "CreateRuntimeStateMachine", {
@@ -650,7 +652,8 @@ export class AgentCoreApis extends Construct {
         checkOnCreateMemoryFunc.grantInvoke(stateMachineCreateRuntime);
         startRuntimeCreationFunc.grantInvoke(stateMachineCreateRuntime);
         checkOnRuntimeCreationFunc.grantInvoke(stateMachineCreateRuntime);
-        props.agentCoreSummaryTable.grantReadWriteData(stateMachineDeleteRuntime);
+        props.agentCoreSummaryTable.grantReadWriteData(stateMachineCreateRuntime);
+        props.agentCoreRuntimeTable.grantWriteData(stateMachineCreateRuntime);
 
         // CDK NAG
         [
