@@ -213,6 +213,7 @@ class AgentConfiguration(BaseModel):
     conversationManager: EConversationManagerType = (
         EConversationManagerType.SLIDING_WINDOW
     )
+    useMemory: bool = False
 
     @model_validator(mode="after")
     def validate_tool_parameters(self):

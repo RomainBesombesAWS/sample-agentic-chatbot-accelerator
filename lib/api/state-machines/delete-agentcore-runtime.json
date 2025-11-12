@@ -320,8 +320,7 @@
                             "Arguments": {
                                 "FunctionName": "${checkOnExistingMemoryFunctionArn}",
                                 "Payload": {
-                                    "agentName": "{% $agentName %}",
-                                    "agentRuntimeId": "{% $agentRuntimeId %}"
+                                    "agentName": "{% $agentName %}"
                                 }
                             },
                             "Catch": [

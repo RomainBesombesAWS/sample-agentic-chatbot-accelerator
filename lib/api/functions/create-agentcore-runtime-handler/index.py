@@ -75,6 +75,15 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
         )
         return {"status": StatusResponse.INVALID_CONFIG.value}
 
+    try:
+        parsed_config = AgentConfiguration.model_validate_json(configValue)
+    except ValidationError as err:
+        logger.error(
+            "The configuration value is not a valid agent configuration",
+            extra={"rawErrorMessage": str(err)},
+        )
+        return {"status": StatusResponse.INVALID_CONFIG.value}
+
     logger.info(
         "Create a new AgentCore Runtime",
         extra={
@@ -84,15 +93,6 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
             }
         },
     )
-
-    try:
-        AgentConfiguration.model_validate_json(configValue)
-    except ValidationError as err:
-        logger.error(
-            "The configuration value is not a valid agent configuration",
-            extra={"rawErrorMessage": str(err)},
-        )
-        return {"status": StatusResponse.INVALID_CONFIG.value}
 
     try:
         agent_runtime_id = _get_runtime_id(agentName)
@@ -126,7 +126,7 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
         api_args["agentRuntimeId"] = agent_runtime_id
 
         # Attach or create memory
-        if parsed_config.get("useMemory", False):
+        if parsed_config.useMemory:
             memory_ids = _list_memories()
             already_existing_memory = next(
                 (m for m in memory_ids if m.startswith(agentName)), None
@@ -143,7 +143,7 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
                 api_args["environmentVariables"]["memoryId"] = memory_id
 
     else:
-        if parsed_config.get("useMemory", False):
+        if parsed_config.useMemory:
             try:
                 logger.info(f"Creating a new AgentCore memory for agent {agentName}")
                 memory_id = _create_agent_core_memory(name=f"{agentName}Memory")

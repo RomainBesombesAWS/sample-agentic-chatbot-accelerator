@@ -1,0 +1,126 @@
+{
+    "QueryLanguage": "JSONata",
+    "Comment": "ACA - create AgentCore Runtime",
+    "StartAt": "Parse Input Arguments",
+    "States": {
+        "Parse Input Arguments": {
+            "Type": "Pass",
+            "Assign": {
+                "agentName": "{% $states.input.agentName %}",
+                "agentCfg": "{% $states.input.agentConfiguration %}"
+            },
+            "Next": "Check on Memory Required"
+        },
+        "Check on Memory Required": {
+            "Type": "Choice",
+            "Choices": [
+                {
+                    "Condition": "{% $exists($agentCfg.useMemory) and $boolean($agentCfg.useMemory) = true %}",
+                    "Next": "Check on Short Memory Exists"
+                }
+            ],
+            "Default": "Placeholder"
+        },
+        "Check on Short Memory Exists": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${checkOnExistingMemoryFunctionArn}",
+                "Payload": {
+                    "agentName": "{% $agentName %}"
+                }
+            },
+            "Catch": [
+                {
+                    "ErrorEquals": [
+                        "States.ALL"
+                    ],
+                    "Next": "Memory Branch Failed"
+                }
+            ],
+            "Assign": {
+                "memoryId": "{% $states.result.Payload.body.memoryId %}"
+            },
+            "Next": "Memory Exists?"
+        },
+        "Memory Exists?": {
+            "Type": "Choice",
+            "Choices": [
+                {
+                    "Condition": "{% $boolean($memoryId) %}",
+                    "Next": "Placeholder"
+                }
+            ],
+            "Default": "Start Create Memory"
+        },
+        "Start Create Memory": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${startMemoryCreationFuncArn}",
+                "Payload": {"agentName": "{% $agentName %}"}
+            },
+            "Catch": [
+                {
+                    "ErrorEquals": [
+                        "States.ALL"
+                    ],
+                    "Next": "Memory Branch Failed"
+                }
+            ],
+            "Assign": {
+                "memoryId": "{% $states.result.Payload.body.memoryId %}"
+            },
+            "Next": "Wait for Memory Ready"
+        },
+        "Wait for Memory Ready": {
+            "Type": "Wait",
+            "Seconds": 30,
+            "Next": "Check Memory Creation Status"
+        },
+        "Check Memory Creation Status": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${checkOnCreateMemoryFuncArn}",
+                "Payload": {
+                    "memoryId": "{% $memoryId %}"
+                }
+            },
+            "Catch": [
+                {
+                    "ErrorEquals": [
+                        "States.ALL"
+                    ],
+                    "Next": "Memory Branch Failed"
+                }
+            ],
+            "Assign": {
+                "memoryCreationStatus": "{% $states.result.Payload.body.status %}"
+            },
+            "Next": "Memory Ready?"
+        },
+        "Memory Ready?": {
+            "Type": "Choice",
+            "Choices": [
+                {
+                    "Condition": "{% $memoryCreationStatus = 'FAILED' %}",
+                    "Next": "Memory Branch Failed"
+                },
+                {
+                    "Condition": "{% $memoryCreationStatus = 'ACTIVE' %}",
+                    "Next": "Placeholder"
+                }
+            ],
+            "Default": "Wait for Memory Ready"
+        },
+        "Memory Branch Failed": {
+            "Type": "Fail",
+            "Cause": "Failed to create the agent memory"
+        },
+        "Placeholder": {
+            "Type": "Pass",
+            "End": true
+        }
+    }
+}

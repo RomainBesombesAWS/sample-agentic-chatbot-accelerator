@@ -504,6 +504,75 @@ export class AgentCoreApis extends Construct {
             stateMachineDeleteRuntime.stateMachineArn,
         );
 
+        // stepFunction to handle runtime creation/update
+        const startMemoryCreationFunc = createLambda(this, {
+            name: `${prefix}-startMemoryCreation`,
+            asset: "create-memory",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+                ENVIRONMENT_TAG: transformedTags.Environment,
+                STACK_TAG: transformedTags.Stack,
+            },
+        });
+        startMemoryCreationFunc.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:CreateMemory", "bedrock-agentcore:TagResource"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:memory/*`,
+                ],
+            }),
+        );
+
+        const checkOnCreateMemoryFunc = createLambda(this, {
+            name: `${prefix}-checkOnCreateMemory`,
+            asset: "check-on-create-memory",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+        });
+        checkOnCreateMemoryFunc.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:GetMemory"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:memory/*`,
+                ],
+            }),
+        );
+
+        const substitutionsCreateRuntime = {
+            startMemoryCreationFuncArn: startMemoryCreationFunc.functionArn,
+            checkOnExistingMemoryFunctionArn: checkOnExistingMemory.functionArn,
+            checkOnCreateMemoryFuncArn: checkOnCreateMemoryFunc.functionArn,
+        };
+
+        const stateMachineCreateRuntime = new sfn.StateMachine(scope, "CreateRuntimeStateMachine", {
+            definitionBody: sfn.DefinitionBody.fromFile(
+                path.join(__dirname, `./state-machines/create-agentcore-runtime.json`),
+            ),
+            definitionSubstitutions: substitutionsCreateRuntime,
+            stateMachineName: `${prefix}-createAgentCoreRuntime`,
+            logs: {
+                destination: processingStateMachineLogGroup,
+                level: sfn.LogLevel.ALL,
+            },
+            tracingEnabled: true,
+        });
+        startMemoryCreationFunc.grantInvoke(stateMachineCreateRuntime);
+        checkOnExistingMemory.grantInvoke(stateMachineCreateRuntime);
+        checkOnCreateMemoryFunc.grantInvoke(stateMachineCreateRuntime);
+
         // CDK NAG
         [
             agentCoreRuntimeCreationResolver,
@@ -519,6 +588,9 @@ export class AgentCoreApis extends Construct {
             startDeleteMemory,
             checkOnDeleteMemory,
             stateMachineDeleteRuntime,
+            startMemoryCreationFunc,
+            checkOnCreateMemoryFunc,
+            stateMachineCreateRuntime,
         ].forEach((element) => {
             NagSuppressions.addResourceSuppressions(
                 element,

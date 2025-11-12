@@ -29,7 +29,6 @@ PAGE_SIZE = 20
 
 class InputModel(BaseModel):
     agentName: str
-    agentRuntimeId: str
 
 
 class Body(BaseModel):
@@ -92,6 +91,7 @@ def tags_match(memory_arn: str) -> bool:
 @event_parser(model=InputModel)
 @tracer.capture_lambda_handler
 def handler(event: InputModel, _) -> dict:
+    """Check on existence of AgentCore memory associated with the agent"""
     matching_memory_id = None
     try:
         memory_ids = list_memories()
