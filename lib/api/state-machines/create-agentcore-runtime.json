@@ -141,7 +141,7 @@
                     "ErrorEquals": [
                         "States.ALL"
                     ],
-                    "Next": "Memory Branch Failed"
+                    "Next": "Runtime Branch Failed"
                 }
             ],
             "Assign": {
@@ -150,7 +150,53 @@
                 "agentRuntimeVersion": "{% $states.result.Payload.body.agentRuntimeVersion %}",
                 "createdAt": "{% $states.result.Payload.body.createdAt %}"
             },
-            "Next": "Placeholder"
+            "Next": "Wait for Runtime Ready"
+        },
+        "Wait for Runtime Ready": {
+            "Type": "Wait",
+            "Seconds": 10,
+            "Next": "Check Runtime Creation Status"
+        },
+        "Check Runtime Creation Status": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${checkOnRuntimeCreationFunc}",
+                "Payload": {
+                    "agentRuntimeId": "{% $agentRuntimeId %}",
+                    "agentRuntimeVersion": "{% $agentRuntimeVersion %}"
+                }
+            },
+            "Catch": [
+                {
+                    "ErrorEquals": [
+                        "States.ALL"
+                    ],
+                    "Next": "Runtime Branch Failed"
+                }
+            ],
+            "Assign": {
+                "runtimeCreationStatus": "{% $states.result.Payload.body.status %}"
+            },
+            "Next": "Runtime Ready?"
+        },
+        "Runtime Ready?": {
+            "Type": "Choice",
+            "Choices": [
+                {
+                    "Condition": "{% $runtimeCreationStatus = 'FAILED' %}",
+                    "Next": "Runtime Branch Failed"
+                },
+                {
+                    "Condition": "{% $runtimeCreationStatus = 'READY' %}",
+                    "Next": "Placeholder"
+                }
+            ],
+            "Default": "Wait for Runtime Ready"
+        },
+        "Runtime Branch Failed": {
+            "Type": "Fail",
+            "Cause": "Failed to create the agent memory"
         },
         "Placeholder": {
             "Type": "Pass",

@@ -603,11 +603,34 @@ export class AgentCoreApis extends Construct {
             }),
         );
 
+        const checkOnRuntimeCreationFunc = createLambda(this, {
+            name: `${prefix}-checkOnRuntimeCreation`,
+            asset: "check-on-create-runtime",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+        });
+        checkOnRuntimeCreationFunc.addToRolePolicy(
+            new iam.PolicyStatement({
+                effect: iam.Effect.ALLOW,
+                actions: ["bedrock-agentcore:GetAgentRuntime"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:runtime/*`,
+                ],
+            }),
+        );
+
         const substitutionsCreateRuntime = {
             startMemoryCreationFuncArn: startMemoryCreationFunc.functionArn,
             checkOnExistingMemoryFunctionArn: checkOnExistingMemory.functionArn,
             checkOnCreateMemoryFuncArn: checkOnCreateMemoryFunc.functionArn,
             startRuntimeCreationFuncArn: startRuntimeCreationFunc.functionArn,
+            checkOnRuntimeCreationFunc: checkOnRuntimeCreationFunc.functionArn,
         };
 
         const stateMachineCreateRuntime = new sfn.StateMachine(scope, "CreateRuntimeStateMachine", {
@@ -626,6 +649,7 @@ export class AgentCoreApis extends Construct {
         checkOnExistingMemory.grantInvoke(stateMachineCreateRuntime);
         checkOnCreateMemoryFunc.grantInvoke(stateMachineCreateRuntime);
         startRuntimeCreationFunc.grantInvoke(stateMachineCreateRuntime);
+        checkOnRuntimeCreationFunc.grantInvoke(stateMachineCreateRuntime);
         props.agentCoreSummaryTable.grantReadWriteData(stateMachineDeleteRuntime);
 
         // CDK NAG
@@ -646,6 +670,7 @@ export class AgentCoreApis extends Construct {
             startMemoryCreationFunc,
             checkOnCreateMemoryFunc,
             startRuntimeCreationFunc,
+            checkOnRuntimeCreationFunc,
             stateMachineCreateRuntime,
         ].forEach((element) => {
             NagSuppressions.addResourceSuppressions(
