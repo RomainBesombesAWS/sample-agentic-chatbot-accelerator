@@ -48,8 +48,10 @@ def handler(event: InputModel, _) -> dict:
         params = {
             "name": f"{event.agentName}Memory",
             "eventExpiryDuration": EVENT_EXPIRE_DAYS,
-            "tags": {"Stack": STACK_TAG, "Environment": ENVIRONMENT_TAG},
+            "tags": {"Stack": STACK_TAG},
         }
+        if ENVIRONMENT_TAG:
+            params["tags"]["Environment"] = ENVIRONMENT_TAG
 
         response = BAC_CLIENT.create_memory(**params)
 

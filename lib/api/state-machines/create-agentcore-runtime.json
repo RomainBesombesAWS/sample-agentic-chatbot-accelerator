@@ -19,7 +19,14 @@
                     "Next": "Check on Short Memory Exists"
                 }
             ],
-            "Default": "Placeholder"
+            "Default": "Assign Empty Memory ID"
+        },
+        "Assign Empty Memory ID": {
+            "Type": "Pass",
+            "Assign": {
+                "memoryId": null
+            },
+            "Next": "Create New Runtime"
         },
         "Check on Short Memory Exists": {
             "Type": "Task",
@@ -48,7 +55,7 @@
             "Choices": [
                 {
                     "Condition": "{% $boolean($memoryId) %}",
-                    "Next": "Placeholder"
+                    "Next": "Create New Runtime"
                 }
             ],
             "Default": "Start Create Memory"
@@ -109,7 +116,7 @@
                 },
                 {
                     "Condition": "{% $memoryCreationStatus = 'ACTIVE' %}",
-                    "Next": "Placeholder"
+                    "Next": "Create New Runtime"
                 }
             ],
             "Default": "Wait for Memory Ready"
@@ -117,6 +124,33 @@
         "Memory Branch Failed": {
             "Type": "Fail",
             "Cause": "Failed to create the agent memory"
+        },
+        "Create New Runtime": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${startRuntimeCreationFuncArn}",
+                "Payload": {
+                    "agentName": "{% $agentName %}",
+                    "agentCfg": "{% $agentCfg %}",
+                    "memoryId": "{% $memoryId %}"
+                }
+            },
+            "Catch": [
+                {
+                    "ErrorEquals": [
+                        "States.ALL"
+                    ],
+                    "Next": "Memory Branch Failed"
+                }
+            ],
+            "Assign": {
+                "agentRuntimeId": "{% $states.result.Payload.body.agentRuntimeId %}",
+                "agentRuntimeArn": "{% $states.result.Payload.body.agentRuntimeArn %}",
+                "agentRuntimeVersion": "{% $states.result.Payload.body.agentRuntimeVersion %}",
+                "createdAt": "{% $states.result.Payload.body.createdAt %}"
+            },
+            "Next": "Placeholder"
         },
         "Placeholder": {
             "Type": "Pass",

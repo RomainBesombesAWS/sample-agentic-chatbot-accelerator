@@ -551,10 +551,63 @@ export class AgentCoreApis extends Construct {
             }),
         );
 
+        const startRuntimeCreationFunc = createLambda(this, {
+            name: `${prefix}-startRuntimeCreation`,
+            asset: "create-runtime-version",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+                CONTAINER_URI: props.agentCoreContainer.imageUri,
+                AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
+                AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
+                TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
+                ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
+                ENVIRONMENT_TAG: transformedTags.Environment,
+                STACK_TAG: transformedTags.Stack,
+            },
+        });
+        // TODO - consider using a custom policy with minimal permissions
+        // startRuntimeCreationFunc.addToRolePolicy(
+        //     new iam.PolicyStatement({
+        //         effect: iam.Effect.ALLOW,
+        //         actions: [
+        //             "bedrock-agentcore:ListAgentRuntimes",
+        //             "bedrock-agentcore:ListTagsForResource",
+        //             "bedrock-agentcore:UpdateAgentRuntime",
+        //             "bedrock-agentcore:CreateAgentRuntime",
+        //             "bedrock-agentcore:TagResource",
+        //         ],
+        //         resources: [
+        //             `arn:aws:bedrock-agentcore:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:runtime/*`,
+        //         ],
+        //     }),
+        // );
+        startRuntimeCreationFunc.role!.addManagedPolicy(
+            iam.ManagedPolicy.fromAwsManagedPolicyName("BedrockAgentCoreFullAccess"),
+        );
+        startRuntimeCreationFunc.addToRolePolicy(
+            new iam.PolicyStatement({
+                sid: "BedrockAgentCorePassRoleAccess",
+                effect: iam.Effect.ALLOW,
+                actions: ["iam:PassRole"],
+                resources: [props.agentCoreExecutionRole.roleArn],
+                conditions: {
+                    StringEquals: {
+                        "iam:PassedToService": "bedrock-agentcore.amazonaws.com",
+                    },
+                },
+            }),
+        );
+
         const substitutionsCreateRuntime = {
             startMemoryCreationFuncArn: startMemoryCreationFunc.functionArn,
             checkOnExistingMemoryFunctionArn: checkOnExistingMemory.functionArn,
             checkOnCreateMemoryFuncArn: checkOnCreateMemoryFunc.functionArn,
+            startRuntimeCreationFuncArn: startRuntimeCreationFunc.functionArn,
         };
 
         const stateMachineCreateRuntime = new sfn.StateMachine(scope, "CreateRuntimeStateMachine", {
@@ -572,6 +625,8 @@ export class AgentCoreApis extends Construct {
         startMemoryCreationFunc.grantInvoke(stateMachineCreateRuntime);
         checkOnExistingMemory.grantInvoke(stateMachineCreateRuntime);
         checkOnCreateMemoryFunc.grantInvoke(stateMachineCreateRuntime);
+        startRuntimeCreationFunc.grantInvoke(stateMachineCreateRuntime);
+        props.agentCoreSummaryTable.grantReadWriteData(stateMachineDeleteRuntime);
 
         // CDK NAG
         [
@@ -590,6 +645,7 @@ export class AgentCoreApis extends Construct {
             stateMachineDeleteRuntime,
             startMemoryCreationFunc,
             checkOnCreateMemoryFunc,
+            startRuntimeCreationFunc,
             stateMachineCreateRuntime,
         ].forEach((element) => {
             NagSuppressions.addResourceSuppressions(
