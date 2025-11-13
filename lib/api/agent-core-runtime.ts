@@ -62,7 +62,7 @@ export class AgentCoreApis extends Construct {
         const agentCoreRuntimeCreationResolver = new lambda.Function(this, "AgentCoreResolver", {
             functionName: `${prefix}-agentCoreResolver`,
             code: props.shared.sharedCode.bundleWithLambdaAsset(
-                path.join(__dirname, "./functions/create-agentcore-runtime-handler"),
+                path.join(__dirname, "./functions/agent-factory-resolver"),
             ),
             handler: "index.handler",
             architecture: props.shared.lambdaArchitecture,

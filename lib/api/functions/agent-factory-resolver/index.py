@@ -116,7 +116,7 @@ def create_agent_runtime(agentName: str, configValue: str) -> str:
             ),
         )
         logger.info(
-            f"Started Step Function execution for deleting runtime of agent {agentName}"
+            f"Started Step Function execution for creating runtime of agent {agentName}"
         )
         return agentName
     except ClientError as err:

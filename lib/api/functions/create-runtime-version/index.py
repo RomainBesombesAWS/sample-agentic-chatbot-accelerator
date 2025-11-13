@@ -203,7 +203,7 @@ def handler(event: InputModel, _) -> dict:
         response = api_func(**api_args)
     except ClientError as err:
         logger.error(
-            "Failed to created AgentCore Runtime", extra={"rawErrorMessage": str(err)}
+            "Failed to create AgentCore Runtime", extra={"rawErrorMessage": str(err)}
         )
         logger.exception(err)
         raise err
