@@ -291,6 +291,25 @@
                                     }
                                 }
                             },
+                            "Next": "Remove Version Refs"
+                        },
+                        "Remove Version Refs": {
+                            "Type": "Task",
+                            "Resource": "arn:aws:states:::lambda:invoke",
+                            "Arguments": {
+                                "FunctionName": "${removeRuntimeVersionsFunctionArn}",
+                                "Payload": {
+                                    "agentName": "{% $agentName %}"
+                                }
+                            },
+                            "Catch": [
+                                {
+                                    "ErrorEquals": [
+                                        "States.ALL"
+                                    ],
+                                    "Next": "Runtime Delete Failed"
+                                }
+                            ],
                             "Next": "Runtime Delete Successful"
                         },
                         "Runtime Delete Successful": {

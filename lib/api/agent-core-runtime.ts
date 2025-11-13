@@ -461,6 +461,21 @@ export class AgentCoreApis extends Construct {
             }),
         );
 
+        const removeRuntimeVersions = createLambda(this, {
+            name: `${prefix}-removeRuntimeReferences`,
+            asset: "delete-agent-runtime-references",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+                VERSIONS_TABLE_NAME: props.agentCoreRuntimeTable.tableName,
+            },
+        });
+        props.agentCoreRuntimeTable.grantReadWriteData(removeRuntimeVersions);
+
         const substitutionsDeleteRuntime = {
             listRuntimeEndpointFunctionArn: listEndpointsFunc.functionArn,
             startRuntimeEndpointDeletionFunctionArn: deleteEndpointFunc.functionArn,
@@ -472,6 +487,7 @@ export class AgentCoreApis extends Construct {
             checkOnExistingMemoryFunctionArn: checkOnExistingMemory.functionArn,
             startDeleteMemoryFunctionArn: startDeleteMemory.functionArn,
             checkOnDeleteMemoryFunctionArn: checkOnDeleteMemory.functionArn,
+            removeRuntimeVersionsFunctionArn: removeRuntimeVersions.functionArn,
         };
 
         const stateMachineDeleteRuntime = new sfn.StateMachine(scope, "DeleteRuntimeStateMachine", {
@@ -496,6 +512,7 @@ export class AgentCoreApis extends Construct {
         checkOnExistingMemory.grantInvoke(stateMachineDeleteRuntime);
         startDeleteMemory.grantInvoke(stateMachineDeleteRuntime);
         checkOnDeleteMemory.grantInvoke(stateMachineDeleteRuntime);
+        removeRuntimeVersions.grantInvoke(stateMachineDeleteRuntime);
         props.agentCoreSummaryTable.grantReadWriteData(stateMachineDeleteRuntime);
 
         stateMachineDeleteRuntime.grantStartExecution(agentCoreRuntimeCreationResolver);
@@ -669,6 +686,7 @@ export class AgentCoreApis extends Construct {
             checkOnExistingMemory,
             startDeleteMemory,
             checkOnDeleteMemory,
+            removeRuntimeVersions,
             stateMachineDeleteRuntime,
             startMemoryCreationFunc,
             checkOnCreateMemoryFunc,
