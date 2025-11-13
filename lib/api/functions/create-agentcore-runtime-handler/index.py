@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from typing import TYPE_CHECKING, Callable, Optional
 
 import boto3
@@ -16,7 +15,7 @@ from aws_lambda_powertools.event_handler import AppSyncResolver
 from aws_lambda_powertools.logging import correlation_paths
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
-from genai_core.api_helper.types import AgentConfiguration, StatusResponse
+from genai_core.api_helper.types import AgentConfiguration
 from pydantic import ValidationError
 from retry import retry
 
@@ -52,20 +51,32 @@ SUMMARY_TABLE = boto3.resource("dynamodb").Table(AGENT_CORE_SUMMARY_TABLE)  # ty
 
 # Routes
 @app.resolver(type_name="Mutation", field_name="createAgentCoreRuntime")
-def create_agent_runtime(agentName: str, configValue: str) -> dict:
-    """Creates or updates an AWS Bedrock AgentCore Runtime.
+def create_agent_runtime(agentName: str, configValue: str) -> str:
+    """Creates a new AgentCore Runtime by starting a Step Function execution.
+
+    This function validates the provided agent configuration and initiates an asynchronous
+    runtime creation process via AWS Step Functions. It performs two-stage validation:
+    first checking if the input is valid JSON, then validating against the AgentConfiguration
+    Pydantic model.
 
     Args:
-        agentName (str): Name of the agent runtime to create or update
-        configValue (str): JSON string containing the agent configuration
+        agentName (str): The unique name identifier for the agent runtime to be created.
+        configValue (str): A JSON string containing the agent configuration that must conform
+            to the AgentConfiguration schema. This includes settings such as model parameters,
+            tools, and other runtime configuration options.
 
     Returns:
-        dict: Response containing status and runtime metadata with keys:
-            - status: Operation status (SUCCESSFUL, INVALID_CONFIG, or SERVICE_ERROR)
-            - agentRuntimeArn: ARN of the created/updated runtime (if successful)
-            - agentRuntimeId: ID of the created/updated runtime (if successful)
-            - agentRuntimeVersion: Version of the created/updated runtime (if successful)
+        str: The agentName if the Step Function execution started successfully, or an empty
+            string if validation fails or the Step Function execution could not be started.
+            Note that a successful return only indicates the creation process has been initiated,
+            not that the runtime has been fully created.
+
+    Raises:
+        Does not raise exceptions directly; all errors are logged and result in returning
+        an empty string.
     """
+
+    state_machine_arn = os.environ["CREATE_RUNTIME_STATE_MACHINE_ARN"]
     try:
         parsed_config = json.loads(configValue)
     except json.decoder.JSONDecodeError as err:
@@ -73,7 +84,7 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
             "The configuration value is not a valid JSON string",
             extra={"rawErrorMessage": str(err)},
         )
-        return {"status": StatusResponse.INVALID_CONFIG.value}
+        return ""
 
     try:
         parsed_config = AgentConfiguration.model_validate_json(configValue)
@@ -82,148 +93,38 @@ def create_agent_runtime(agentName: str, configValue: str) -> dict:
             "The configuration value is not a valid agent configuration",
             extra={"rawErrorMessage": str(err)},
         )
-        return {"status": StatusResponse.INVALID_CONFIG.value}
+        return ""
 
     logger.info(
         "Create a new AgentCore Runtime",
         extra={
             "arguments": {
                 "name": agentName,
-                "configuration": parsed_config,
+                "configuration": parsed_config.model_dump(),
             }
         },
     )
 
     try:
-        agent_runtime_id = _get_runtime_id(agentName)
+        SFN_CLIENT.start_execution(
+            stateMachineArn=state_machine_arn,
+            input=json.dumps(
+                {
+                    "agentName": agentName,
+                    "agentConfiguration": parsed_config.model_dump(),
+                }
+            ),
+        )
+        logger.info(
+            f"Started Step Function execution for deleting runtime of agent {agentName}"
+        )
+        return agentName
     except ClientError as err:
         logger.error(
-            "Failed to list AgentCore Runtimes", extra={"rawErrorMessage": str(err)}
+            "Failed to start Step Function execution",
+            extra={"rawErrorMessage": str(err)},
         )
-        logger.exception(err)
-        return {"status": StatusResponse.SERVICE_ERROR.value}
-
-    created_at = int(time.time())
-
-    api_args = {
-        "agentRuntimeArtifact": {
-            "containerConfiguration": {
-                "containerUri": CONTAINER_URI,
-            }
-        },
-        "networkConfiguration": {"networkMode": "PUBLIC"},
-        "roleArn": AGENT_CORE_RUNTIME_ROLE_ARN,
-        "environmentVariables": {
-            "tableName": AGENT_CORE_RUNTIME_TABLE,
-            "toolRegistry": TOOL_REGISTRY_TABLE,
-            "agentName": agentName,
-            "createdAt": str(created_at),
-            "accountId": ACCOUNT_ID,
-        },
-    }
-    if agent_runtime_id:
-        logger.info(f"Agent {agentName} already exists --> updating version of runtime")
-        api_args["agentRuntimeId"] = agent_runtime_id
-
-        # Attach or create memory
-        if parsed_config.useMemory:
-            memory_ids = _list_memories()
-            already_existing_memory = next(
-                (m for m in memory_ids if m.startswith(agentName)), None
-            )
-
-            if already_existing_memory:
-                logger.info(
-                    f"Attaching previously created AgentCore memory {already_existing_memory}"
-                )
-                api_args["environmentVariables"]["memoryId"] = already_existing_memory
-            else:
-                logger.info(f"Creating a new AgentCore memory for agent {agentName}")
-                memory_id = _create_agent_core_memory(name=f"{agentName}Memory")
-                api_args["environmentVariables"]["memoryId"] = memory_id
-
-    else:
-        if parsed_config.useMemory:
-            try:
-                logger.info(f"Creating a new AgentCore memory for agent {agentName}")
-                memory_id = _create_agent_core_memory(name=f"{agentName}Memory")
-                api_args["environmentVariables"]["memoryId"] = memory_id
-            except ClientError as err:
-                logger.error(
-                    "Failed to create AgentCore Memory",
-                    extra={"rawErrorMessage": str(err)},
-                )
-                logger.exception(err)
-                return {"status": StatusResponse.SERVICE_ERROR.value}
-
-        logger.info(f"Creating a new AgentCore runtime for agent {agentName}")
-        api_args["agentRuntimeName"] = agentName
-        api_args["tags"] = {
-            "Stack": STACK_TAG,
-        }
-        if ENVIRONMENT_TAG:
-            api_args["tags"]["Environment"] = ENVIRONMENT_TAG
-
-    api_func = (
-        BAC_CLIENT.update_agent_runtime
-        if agent_runtime_id
-        else BAC_CLIENT.create_agent_runtime
-    )
-
-    try:
-        response = api_func(**api_args)
-    except ClientError as err:
-        logger.error(
-            "Failed to created AgentCore Runtime", extra={"rawErrorMessage": str(err)}
-        )
-        logger.exception(err)
-        return {"status": StatusResponse.SERVICE_ERROR.value}
-
-    agent_runtime_arn = response.get("agentRuntimeArn")
-    agent_runtime_id = response.get("agentRuntimeId")
-    agent_runtime_version = response.get("agentRuntimeVersion")
-
-    status = _check_on_agent_creation(agent_runtime_id, agent_runtime_version)
-
-    if status != "READY":
-        logger.error(f"Agent is not ready: {status}")
-        return {"status": StatusResponse.SERVICE_ERROR.value}
-
-    logger.info(
-        "New AgentCore Runtime endpoint correctly created",
-        extra={
-            "metadata": {
-                "agentRuntimeArn": agent_runtime_arn,
-                "agentRuntimeId": agent_runtime_id,
-                "agentRuntimeVersion": agent_runtime_version,
-            }
-        },
-    )
-
-    try:
-        _update_tables(
-            props={
-                "AgentName": agentName,
-                "CreatedAt": created_at,
-                "ConfigurationValue": configValue,
-                "AgentRuntimeArn": agent_runtime_arn,
-                "AgentRuntimeId": agent_runtime_id,
-                "AgentRuntimeVersion": agent_runtime_version,
-            }
-        )
-    except ClientError as err:
-        logger.error(
-            "Failed to save metadata to DynamoDB table", extra={"rawMessage": str(err)}
-        )
-        logger.exception(err)
-        return {"status": StatusResponse.SERVICE_ERROR.value}
-
-    return {
-        "status": StatusResponse.SUCCESSFUL.value,
-        "agentRuntimeArn": agent_runtime_arn,
-        "agentRuntimeId": agent_runtime_id,
-        "agentRuntimeVersion": agent_runtime_version,
-    }
+        return ""
 
 
 @app.resolver(type_name="Query", field_name="listRuntimeAgents")
@@ -490,74 +391,6 @@ def delete_agent_runtime_endpoint(
 
 
 # Helpers
-def _get_runtime_id(agent_name: str) -> Optional[str]:
-    next_token = None
-    agent_runtime_id: Optional[str] = None
-    while True:
-        api_arguments = {"maxResults": 100}
-        if next_token:
-            api_arguments["nextToken"] = next_token
-        response = BAC_CLIENT.list_agent_runtimes(**api_arguments)
-        next_token = response.get("nextToken")
-        for elem in response.get("agentRuntimes", []):
-            if elem["agentRuntimeName"] == agent_name:
-                agent_runtime_id = elem["agentRuntimeId"]
-
-        if not next_token or agent_runtime_id:
-            break
-
-    return agent_runtime_id
-
-
-def _update_tables(props):
-    logger.info("Properties to put into tables", extra={"props": props})
-    TABLE.put_item(
-        Item=props,
-    )
-
-    agent_name = props.get("AgentName", "")
-    agent_version = props.get("AgentRuntimeVersion", -1)
-    if _agent_already_exist(agent_name):
-        logger.info(f"Updating the summary line that corresponds to agent {agent_name}")
-        response = SUMMARY_TABLE.get_item(Key={"AgentName": props.get("AgentName", "")})
-        current_item = response.get("Item", {})
-        qualifier_to_version = current_item.get("QualifierToVersion", {})
-        number_of_versions = current_item.get("NumberOfVersions", "0")
-
-        qualifier_to_version["DEFAULT"] = str(agent_version)
-        new_nb_versions = int(number_of_versions) + 1
-
-        SUMMARY_TABLE.update_item(
-            Key={"AgentName": agent_name},
-            UpdateExpression="SET QualifierToVersion = :qtv, NumberOfVersions = :nov",
-            ExpressionAttributeValues={
-                ":qtv": qualifier_to_version,
-                ":nov": str(new_nb_versions),
-            },
-        )
-    else:
-        logger.info(
-            f"Creating a new summary line that corresponds to agent {agent_name}"
-        )
-        SUMMARY_TABLE.put_item(
-            Item={
-                "AgentName": props.get("AgentName", ""),
-                "AgentRuntimeArn": props.get("AgentRuntimeArn", ""),
-                "AgentRuntimeId": props.get("AgentRuntimeId", ""),
-                "QualifierToVersion": {"DEFAULT": 1},
-                "NumberOfVersions": 1,
-            }
-        )
-
-
-def _agent_already_exist(agent_name: str) -> bool:
-    try:
-        response = SUMMARY_TABLE.get_item(Key={"AgentName": agent_name})
-        return "Item" in response
-    except ClientError:
-        return False
-
-
 def _get_runtime_cfg_by_qualifier_impl(agentName: str, qualifier: str) -> str:
     try:
         response = SUMMARY_TABLE.query(
@@ -630,77 +463,10 @@ def _explore_agent_property(
     return props
 
 
-def _create_agent_core_memory(
-    name: str,
-    event_expiry_days: int = EVENT_EXPIRE_DAYS,
-) -> str:
-    """Create a memory with simplified configuration."""
-    params = {
-        "name": name,
-        "eventExpiryDuration": event_expiry_days,
-        "tags": {
-            "Stack": STACK_TAG,
-        },
-    }
-    if ENVIRONMENT_TAG:
-        params["tags"]["Environment"] = ENVIRONMENT_TAG
-
-    response = BAC_CLIENT.create_memory(**params)
-
-    logger.info("Memory creation initialized", extra={"apiResponse": response})
-
-    return response.get("memory", {}).get("id", "")
-
-
-def _list_memories() -> list[str]:
-    memory_ids = []
-    try:
-        response = BAC_CLIENT.list_memories(maxResults=100)
-        memory_ids.extend(
-            [
-                elem.get("id", "")
-                for elem in response.get("memories", [])
-                if elem.get("status", "") == "ACTIVE"
-            ]
-        )
-
-        while response.get("nextToken"):
-            response = BAC_CLIENT.list_memories(
-                maxResults=100, nextToken=response.get("nextToken")
-            )
-            memory_ids.extend(
-                [
-                    elem.get("id", "")
-                    for elem in response.get("memories", [])
-                    if elem.get("status", "") == "ACTIVE"
-                ]
-            )
-
-    except ClientError as err:
-        logger.error(
-            "Failed to retrieve AgentCore Memories", extra={"rawErrorMessage": str(err)}
-        )
-        return []
-    return memory_ids
-
-
 class OperationInProgress(Exception):
     """Custom exception used to raise in retry function if operation hasn't reached a final state"""
 
     ...
-
-
-@retry(OperationInProgress, delay=1, tries=100)
-def _check_on_agent_creation(runtime_id: str, version: str) -> str:
-    """Check on the runtime creation"""
-    response = BAC_CLIENT.get_agent_runtime(
-        agentRuntimeId=runtime_id, agentRuntimeVersion=version
-    )
-    status = response.get("status")
-    if status in ("CREATING", "UPDATING", "DELETING"):
-        logger.info(f"Waiting for agent runtime {runtime_id} to be ready...")
-        raise OperationInProgress
-    return status
 
 
 @retry(OperationInProgress, delay=0.5, tries=58)

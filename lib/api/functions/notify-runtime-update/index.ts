@@ -11,7 +11,7 @@ import { graphQlQuery } from "./graphql";
 const logger = new Logger({ serviceName: "endpointDeletionNotifier" });
 
 interface EndpointDeletionEvent {
-    agentRuntimeId: string;
+    agentName: string;
 }
 
 export const handler = async (event: EndpointDeletionEvent, _: Context): Promise<void> => {
@@ -19,8 +19,8 @@ export const handler = async (event: EndpointDeletionEvent, _: Context): Promise
 
     const query = `
         mutation publishRuntimeUpdate {
-            publishRuntimeUpdate(agentRuntimeId: "${event.agentRuntimeId}") {
-                agentRuntimeId
+            publishRuntimeUpdate(agentName: "${event.agentName}") {
+                agentName
             }
         }
     `;

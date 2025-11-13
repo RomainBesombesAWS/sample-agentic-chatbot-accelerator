@@ -648,6 +648,7 @@ export class AgentCoreApis extends Construct {
             checkOnCreateMemoryFuncArn: checkOnCreateMemoryFunc.functionArn,
             startRuntimeCreationFuncArn: startRuntimeCreationFunc.functionArn,
             checkOnRuntimeCreationFunc: checkOnRuntimeCreationFunc.functionArn,
+            notifyRuntimeUpdateFunctionArn: notifyRuntimeUpdate.functionArn,
             summaryTableArn: props.agentCoreSummaryTable.tableArn,
             agentVersionTableArn: props.agentCoreRuntimeTable.tableArn,
         };
@@ -669,8 +670,15 @@ export class AgentCoreApis extends Construct {
         checkOnCreateMemoryFunc.grantInvoke(stateMachineCreateRuntime);
         startRuntimeCreationFunc.grantInvoke(stateMachineCreateRuntime);
         checkOnRuntimeCreationFunc.grantInvoke(stateMachineCreateRuntime);
+        notifyRuntimeUpdate.grantInvoke(stateMachineCreateRuntime);
         props.agentCoreSummaryTable.grantReadWriteData(stateMachineCreateRuntime);
         props.agentCoreRuntimeTable.grantWriteData(stateMachineCreateRuntime);
+
+        stateMachineCreateRuntime.grantStartExecution(agentCoreRuntimeCreationResolver);
+        agentCoreRuntimeCreationResolver.addEnvironment(
+            "CREATE_RUNTIME_STATE_MACHINE_ARN",
+            stateMachineCreateRuntime.stateMachineArn,
+        );
 
         // CDK NAG
         [

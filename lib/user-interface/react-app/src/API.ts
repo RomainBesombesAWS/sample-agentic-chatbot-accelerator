@@ -37,17 +37,9 @@ export enum ResponseStatus {
 }
 
 
-export type AgentCoreRuntimeResult = {
-  __typename: "AgentCoreRuntimeResult",
-  status: ResponseStatus,
-  agentRuntimeArn?: string | null,
-  agentRuntimeId?: string | null,
-  agentRuntimeVersion?: string | null,
-};
-
 export type AgentFactoryNotification = {
   __typename: "AgentFactoryNotification",
-  agentRuntimeId?: string | null,
+  agentName?: string | null,
 };
 
 export type Session = {
@@ -292,13 +284,7 @@ export type CreateAgentCoreRuntimeMutationVariables = {
 };
 
 export type CreateAgentCoreRuntimeMutation = {
-  createAgentCoreRuntime?:  {
-    __typename: "AgentCoreRuntimeResult",
-    status: ResponseStatus,
-    agentRuntimeArn?: string | null,
-    agentRuntimeId?: string | null,
-    agentRuntimeVersion?: string | null,
-  } | null,
+  createAgentCoreRuntime: string,
 };
 
 export type TagAgentCoreRuntimeMutationVariables = {
@@ -350,13 +336,13 @@ export type ResetFavoriteRuntimeMutation = {
 };
 
 export type PublishRuntimeUpdateMutationVariables = {
-  agentRuntimeId: string,
+  agentName: string,
 };
 
 export type PublishRuntimeUpdateMutation = {
   publishRuntimeUpdate?:  {
     __typename: "AgentFactoryNotification",
-    agentRuntimeId?: string | null,
+    agentName?: string | null,
   } | null,
 };
 
@@ -603,12 +589,12 @@ export type ReceiveMessagesSubscription = {
 };
 
 export type ReceiveUpdateNotificationSubscriptionVariables = {
-  agentRuntimeId: string,
+  agentName: string,
 };
 
 export type ReceiveUpdateNotificationSubscription = {
   receiveUpdateNotification?:  {
     __typename: "AgentFactoryNotification",
-    agentRuntimeId?: string | null,
+    agentName?: string | null,
   } | null,
 };

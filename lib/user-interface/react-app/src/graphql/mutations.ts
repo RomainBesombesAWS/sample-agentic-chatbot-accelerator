@@ -162,13 +162,7 @@ export const batchUpdateMetadata = /* GraphQL */ `mutation BatchUpdateMetadata($
   APITypes.BatchUpdateMetadataMutation
 >;
 export const createAgentCoreRuntime = /* GraphQL */ `mutation CreateAgentCoreRuntime($agentName: String!, $configValue: String!) {
-  createAgentCoreRuntime(agentName: $agentName, configValue: $configValue) {
-    status
-    agentRuntimeArn
-    agentRuntimeId
-    agentRuntimeVersion
-    __typename
-  }
+  createAgentCoreRuntime(agentName: $agentName, configValue: $configValue)
 }
 ` as GeneratedMutation<
   APITypes.CreateAgentCoreRuntimeMutationVariables,
@@ -237,9 +231,9 @@ export const resetFavoriteRuntime = /* GraphQL */ `mutation ResetFavoriteRuntime
   APITypes.ResetFavoriteRuntimeMutationVariables,
   APITypes.ResetFavoriteRuntimeMutation
 >;
-export const publishRuntimeUpdate = /* GraphQL */ `mutation PublishRuntimeUpdate($agentRuntimeId: String!) {
-  publishRuntimeUpdate(agentRuntimeId: $agentRuntimeId) {
-    agentRuntimeId
+export const publishRuntimeUpdate = /* GraphQL */ `mutation PublishRuntimeUpdate($agentName: String!) {
+  publishRuntimeUpdate(agentName: $agentName) {
+    agentName
     __typename
   }
 }

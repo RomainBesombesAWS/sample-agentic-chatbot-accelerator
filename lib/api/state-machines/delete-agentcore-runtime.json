@@ -469,7 +469,7 @@
             "Arguments": {
                 "FunctionName": "${notifyRuntimeUpdateFunctionArn}",
                 "Payload": {
-                    "agentRuntimeId": "{% $agentRuntimeId %}"
+                    "agentName": "{% $agentName %}"
                 }
             },
             "End": true

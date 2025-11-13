@@ -234,11 +234,7 @@
                     }
                 }
             },
-            "Next": "Runtime Branch Failed"
-        },
-        "Runtime Branch Failed": {
-            "Type": "Fail",
-            "Cause": "Failed to create the agent memory"
+            "Next": "Notify Client"
         },
         "Is New Runtime?": {
             "Type": "Choice",
@@ -364,10 +360,17 @@
                     }
                 }
             },
-            "Next": "Placeholder"
+            "Next": "Notify Client"
         },
-        "Placeholder": {
-            "Type": "Pass",
+        "Notify Client": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Arguments": {
+                "FunctionName": "${notifyRuntimeUpdateFunctionArn}",
+                "Payload": {
+                    "agentName": "{% $agentName %}"
+                }
+            },
             "End": true
         }
     }

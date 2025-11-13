@@ -196,8 +196,28 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                 },
             });
 
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+
             setShowCreateWizard(false);
             await fetchAgents(); // Refresh the list
+
+            const subscription = apiClient
+                .graphql({
+                    query: receiveUpdateNotification,
+                    variables: { agentName: config.agentName },
+                })
+                .subscribe({
+                    next: (data) => {
+                        if (data.data?.receiveUpdateNotification?.agentName === config.agentName) {
+                            fetchAgents(); // Refresh to show "Ready" status
+                            subscription.unsubscribe();
+                        }
+                    },
+                    error: (error) => {
+                        console.error("Subscription error:", error);
+                        subscription.unsubscribe();
+                    },
+                });
         } catch (error) {
             console.error("Failed to create agent:", error);
         } finally {
@@ -377,13 +397,13 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     const subscription = apiClient
                         .graphql({
                             query: receiveUpdateNotification,
-                            variables: { agentRuntimeId: agent.agentRuntimeId },
+                            variables: { agentName: agent.agentName },
                         })
                         .subscribe({
                             next: (data) => {
                                 if (
-                                    data.data?.receiveUpdateNotification?.agentRuntimeId ===
-                                    agent.agentRuntimeId
+                                    data.data?.receiveUpdateNotification?.agentName ===
+                                    agent.agentName
                                 ) {
                                     fetchAgents(); // Refresh the list when deletion completes
                                     subscription.unsubscribe();
@@ -415,13 +435,13 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     const subscription = apiClient
                         .graphql({
                             query: receiveUpdateNotification,
-                            variables: { agentRuntimeId: agent.agentRuntimeId },
+                            variables: { agentName: agent.agentName },
                         })
                         .subscribe({
                             next: (data) => {
                                 if (
-                                    data.data?.receiveUpdateNotification?.agentRuntimeId ===
-                                    agent.agentRuntimeId
+                                    data.data?.receiveUpdateNotification?.agentName ===
+                                    agent.agentName
                                 ) {
                                     fetchAgents(); // Just refresh the list
                                     subscription.unsubscribe();

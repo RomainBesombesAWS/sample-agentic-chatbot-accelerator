@@ -20,9 +20,9 @@ export const receiveMessages = /* GraphQL */ `subscription ReceiveMessages($sess
   APITypes.ReceiveMessagesSubscriptionVariables,
   APITypes.ReceiveMessagesSubscription
 >;
-export const receiveUpdateNotification = /* GraphQL */ `subscription ReceiveUpdateNotification($agentRuntimeId: String!) {
-  receiveUpdateNotification(agentRuntimeId: $agentRuntimeId) {
-    agentRuntimeId
+export const receiveUpdateNotification = /* GraphQL */ `subscription ReceiveUpdateNotification($agentName: String!) {
+  receiveUpdateNotification(agentName: $agentName) {
+    agentName
     __typename
   }
 }
