@@ -19,7 +19,7 @@ import { generatePrefix, getTagConditions } from "../shared/utils";
 export interface CleanupProps {
     shared: Shared;
     kbInventoryTable: dynamodb.Table;
-    knowledgeBases: { [key: string]: any };
+    knowledgeBases?: { [key: string]: any };
 }
 
 export class Cleanup extends Construct {
@@ -31,21 +31,25 @@ export class Cleanup extends Construct {
         const prefix = generatePrefix(this);
 
         // Extract CDK knowledge base IDs to preserve them during cleanup
-        const cdkKnowledgeBaseIds = Object.values(props.knowledgeBases)
-            .map((kb) => kb.knowledgeBase.knowledgeBaseId)
-            .join(",");
+        const cdkKnowledgeBaseIds = props.knowledgeBases
+            ? Object.values(props.knowledgeBases)
+                  .map((kb) => kb.knowledgeBase.knowledgeBaseId)
+                  .join(",")
+            : "";
 
         // Extract exact CDK EventBridge rule names from knowledge base constructs
         // These are the s3DataSource rules that should be preserved
         const cdkRuleNames: string[] = [];
-        Object.values(props.knowledgeBases).forEach((kb) => {
-            // Collect all EventBridge rule names from each knowledge base
-            kb.s3DataSourceRules.forEach((rule: any) => {
-                if (rule.ruleName) {
-                    cdkRuleNames.push(rule.ruleName);
-                }
+        if (props.knowledgeBases) {
+            Object.values(props.knowledgeBases).forEach((kb) => {
+                // Collect all EventBridge rule names from each knowledge base
+                kb.s3DataSourceRules.forEach((rule: any) => {
+                    if (rule.ruleName) {
+                        cdkRuleNames.push(rule.ruleName);
+                    }
+                });
             });
-        });
+        }
 
         const cdkRuleNamesStr = cdkRuleNames.join(",");
 
