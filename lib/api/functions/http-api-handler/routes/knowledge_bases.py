@@ -48,15 +48,15 @@ EVENTS_CLIENT = boto3.client("events")
 # -------------------------------------------------------------------- #
 
 # ------------------------- Environment Variables ------------------------ #
-AWS_REGION = os.environ.get("AWS_DEFAULT_REGION")
+AWS_REGION = os.environ["AWS_DEFAULT_REGION"]
 AWS_ACCOUNT = boto3.client("sts").get_caller_identity().get("Account")
-ENV_PREFIX = os.environ.get("ENV_PREFIX")
+ENV_PREFIX = os.environ["ENV_PREFIX"]
 DOCUMENT_TABLE_NAME = os.environ.get("DOCUMENT_TABLE_NAME")
-KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE_NAME")
+KB_INVENTORY_TABLE_NAME = os.environ["KB_INVENTORY_TABLE_NAME"]
 KB_ROLE_ARN = os.environ.get("KB_ROLE_ARN")
-COLLECTION_ID = os.environ.get("COLLECTION_ID")
+COLLECTION_ID = os.environ["COLLECTION_ID"]
 STACK_NAME = os.environ.get("STACK_NAME", "logos")
-DATA_BUCKET_ARN = os.environ.get("DATA_BUCKET_ARN")
+DATA_BUCKET_ARN = os.environ["DATA_BUCKET_ARN"]
 START_PIPELINE_QUEUE_ARN = os.environ["START_PIPELINE_QUEUE_ARN"]
 # ------------------------------------------------------------------------ #
 
@@ -197,7 +197,7 @@ def list_documents(user_id: str, prefixes: Sequence[str]) -> Sequence[Mapping]:
     if not DOCUMENT_TABLE_NAME:
         raise ValueError("Environment variable DOCUMENT_TABLE_NAME is not defined")
 
-    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)  # type: ignore
 
     def _query() -> Sequence:
         filter_expression = Attr("DataSourcePrefix").is_in(prefixes)
@@ -288,7 +288,7 @@ def get_input_prefix(user_id: str, kbId: str, dataSourceID: str) -> str:
     """
     if not KB_INVENTORY_TABLE_NAME:
         raise ValueError("Environment variable KB_INVENTORY_TABLE_NAME is not defined")
-    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)  # type: ignore
 
     logger.info(
         f"User {user_id} is asking for the input data prefix associated with data source [{dataSourceID}] of the KB [{kbId}]"
@@ -471,7 +471,7 @@ def create_knowledge_base(user_id: str, kbName: str, props: str) -> Dict:
         logger.error("Invalid configuration")
         return {"status": StatusResponse.INVALID_CONFIG.value}
 
-    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)  # type: ignore
 
     # Check if Kb created by user exists already
     try:
@@ -598,7 +598,7 @@ def create_data_source(user_id: str, kbId: str, dsName: str, props: str) -> Dict
         logger.exception(err)
         return {"status": StatusResponse.UNKNOWN_ERROR.value}
 
-    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)  # type: ignore
 
     try:
         ds_id = _create_data_source(table, user_id, kbId, parsed_props)
@@ -636,7 +636,7 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
     kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
     tags = kb_tags.get("tags", {})
     created_by = tags.get("CreatedBy", "CDK")
-    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)  # type: ignore
 
     if created_by != user_id:
         logger.warning(
@@ -754,7 +754,7 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
     kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
     tags = kb_tags.get("tags", {})
     created_by = tags.get("CreatedBy", "CDK")
-    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)  # type: ignore
 
     if created_by != user_id:
         logger.warning(
@@ -839,7 +839,7 @@ def sync_knowledge_base(user_id: str, kbId: str) -> Dict:
     logger.info(
         f"User [{user_id}] is starting a sync job on all the data sources associated with the Knowledge base {kbId}"
     )
-    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)  # type: ignore
     try:
         response = BEDROCK_AGENT_CLIENT.list_data_sources(knowledgeBaseId=kbId)
         for data_source in response.get("dataSourceSummaries", []):
@@ -874,7 +874,7 @@ def sync_knowledge_base(user_id: str, kbId: str) -> Dict:
 
 ### Helpers ###
 def _batch_get_documents(
-    s3ObjectNames: Sequence[str], projection_expression: str = None
+    s3ObjectNames: Sequence[str], projection_expression: Optional[str] = None
 ) -> tuple[list, list]:
     """Common function to get documents from DynamoDB.
 
@@ -896,12 +896,12 @@ def _batch_get_documents(
 
     logger.info(key_values)
 
-    request_items = {"Keys": key_values}
+    request_items: dict[str, Any] = {"Keys": key_values}
     if projection_expression:
         request_items["ProjectionExpression"] = projection_expression
 
     try:
-        response = DYNAMO_DB_RESOURCE.meta.client.batch_get_item(
+        response = DYNAMO_DB_RESOURCE.meta.client.batch_get_item(  # type: ignore
             RequestItems={DOCUMENT_TABLE_NAME: request_items}
         )
     except ClientError as err:
@@ -959,13 +959,24 @@ def _create_data_source(
     table: Any, user_id: str, kb_id: str, props: DataSourceInput
 ) -> str:
     """Implementation of association of a data source to an existing knowledge base"""
-    chunking_configuration = {"chunkingStrategy": props.chunkingProps.type.value}
+    chunking_configuration: dict[str, Any] = {
+        "chunkingStrategy": props.chunkingProps.type.value
+    }
     if props.chunkingProps.type == ChunkingType.FIXED:
+        if props.chunkingProps.fixedChunkingProps is None:
+            raise AssertionError(
+                "Illogical error: `props.chunkingProps.fixedChunkingProps` cannot be none for `ChunkingType.FIXED`"
+            )
         chunking_configuration["fixedSizeChunkingConfiguration"] = {
             "maxTokens": props.chunkingProps.fixedChunkingProps.maxTokens,
             "overlapPercentage": props.chunkingProps.fixedChunkingProps.overlapPercentage,
         }
     elif props.chunkingProps.type == ChunkingType.HIERARCHICAL:
+        if props.chunkingProps.hierarchicalChunkingProps is None:
+            raise AssertionError(
+                "Illogical error: `props.chunkingProps.hierarchicalChunkingProps` cannot be none for `ChunkingType.HIERARCHICAL`"
+            )
+
         chunking_configuration["hierarchicalChunkingConfiguration"] = {
             "levelConfigurations": [
                 {
@@ -978,6 +989,11 @@ def _create_data_source(
             "overlapTokens": props.chunkingProps.hierarchicalChunkingProps.overlapTokens,
         }
     elif props.chunkingProps.type == ChunkingType.SEMANTIC:
+        if props.chunkingProps.semanticChunkingProps is None:
+            raise AssertionError(
+                "Illogical error: `props.chunkingProps.semanticChunkingProps` cannot be none for `ChunkingType.SEMANTIC`"
+            )
+
         chunking_configuration["semanticChunkingConfiguration"] = {
             "breakpointPercentileThreshold": props.chunkingProps.semanticChunkingProps.breakpointPercentileThreshold,
             "bufferSize": props.chunkingProps.semanticChunkingProps.bufferSize,
