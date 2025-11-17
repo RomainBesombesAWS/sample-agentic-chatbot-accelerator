@@ -5,9 +5,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 File:
     Definition of `Generative AI` backend construct
 */
-import { bedrock } from "@cdklabs/generative-ai-cdk-constructs";
 import * as cdk from "aws-cdk-lib";
-import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
@@ -23,11 +21,8 @@ interface GenAIConstructProps {
     readonly shared: Shared;
     readonly config: SystemConfig;
     readonly sessionsTable: dynamodb.Table;
-    readonly agentTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly messagesTopic: sns.Topic;
-    readonly knowledgeBases: bedrock.VectorKnowledgeBase[];
-    readonly api: appsync.GraphqlApi;
 }
 
 export class GenAIInterface extends Construct {
