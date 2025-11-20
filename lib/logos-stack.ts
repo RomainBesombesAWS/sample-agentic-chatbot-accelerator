@@ -135,11 +135,13 @@ export class LogosStack extends cdk.Stack {
             knowledgeBases: knowledgeBases,
         });
 
-        // Enable observability for AgentCore runtime
-        new Observability(this, "Observability", {
-            enableTransactionSearch: true,
-            indexingPercentage: 10, // 10% indexing percentage
-        });
+        if (props.config.agentCoreObservability) {
+            new Observability(this, "Observability", {
+                enableTransactionSearch:
+                    props.config.agentCoreObservability.enableTransactionSearch,
+                indexingPercentage: props.config.agentCoreObservability.indexingPercentage,
+            });
+        }
 
         // Suppressing CDK-NAG errors:
         NagSuppressions.addResourceSuppressionsByPath(

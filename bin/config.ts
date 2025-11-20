@@ -85,6 +85,11 @@ export function getConfig(): SystemConfig {
             timeoutInMinutes: 3,
             reservedConcurrency: 20,
         },
+
+        agentCoreObservability: {
+            enableTransactionSearch: true,
+            indexingPercentage: 10,
+        },
     };
 }
 

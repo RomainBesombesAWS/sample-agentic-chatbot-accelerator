@@ -89,6 +89,7 @@ The CDK stack is configured through the `SystemConfig` interface defined in [lib
 - **supportedModels**: Map of foundation model names to Bedrock model identifiers used by agents, with [REGION-PREFIX] placeholder for cross-region inference profiles
 - **toolRegistry**: Array of available tools with name, description, and sub-agent invocation flags
 - **ingestionLambdaProps**: Lambda function configuration for chatbot message ingestion including timeout in minutes and reserved concurrency (optional)
+- **agentCoreObservability**: if defined, enables AgentCore observability.
 
 ### Example of Configuration File
 
@@ -142,7 +143,12 @@ toolRegistry:
 ingestionLambdaProps:
     timeoutInMinutes: 3
     reservedConcurrency: 20
+agentCoreObservability:
+    enableTransactionSearch: true
+    indexingPercentage: 10
 ```
+
+⚠️ If you have enabled already transaction search in the account where you want to deploy the stack, set `enableTransactionSearch` to `false` otherwise the deployment will fail.
 
 ## Post-Deployment Steps
 

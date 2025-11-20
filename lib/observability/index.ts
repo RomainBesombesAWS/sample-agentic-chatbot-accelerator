@@ -8,12 +8,13 @@ import * as cdk from "aws-cdk-lib";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as xray from "aws-cdk-lib/aws-xray";
-import { Construct } from "constructs";
 import { NagSuppressions } from "cdk-nag";
+import { Construct } from "constructs";
+import { generatePrefix } from "../shared/utils";
 
 export interface ObservabilityProps {
-  readonly enableTransactionSearch?: boolean;
-  readonly indexingPercentage?: number;
+    readonly enableTransactionSearch?: boolean;
+    readonly indexingPercentage?: number;
 }
 
 /**
@@ -36,189 +37,187 @@ export interface ObservabilityProps {
  * ```
  */
 export class Observability extends Construct {
+    constructor(scope: Construct, id: string, props?: ObservabilityProps) {
+        super(scope, id);
 
-  constructor(scope: Construct, id: string, props?: ObservabilityProps) {
-    super(scope, id);
+        const prefix = generatePrefix(this);
 
-    const enableTransactionSearch = props?.enableTransactionSearch ?? true;
-    const indexingPercentage = props?.indexingPercentage ?? 10; // 10% default
+        const enableTransactionSearch = props?.enableTransactionSearch ?? true;
+        const indexingPercentage = props?.indexingPercentage ?? 10; // 10% default
 
-    if (enableTransactionSearch) {
-      // Create the resource policy for X-Ray to write to CloudWatch Logs
-      const logResourcePolicy = new logs.CfnResourcePolicy(
-        this,
-        "XRayLogResourcePolicy",
-        {
-          policyName: "TransactionSearchAccess",
-          policyDocument: JSON.stringify({
-            Version: "2012-10-17",
-            Statement: [
-              {
-                Sid: "TransactionSearchXRayAccess",
-                Effect: "Allow",
-                Principal: {
-                  Service: "xray.amazonaws.com",
+        if (enableTransactionSearch) {
+            // Create the resource policy for X-Ray to write to CloudWatch Logs
+            const logResourcePolicy = new logs.CfnResourcePolicy(this, "XRayLogResourcePolicy", {
+                policyName: "TransactionSearchAccess",
+                policyDocument: JSON.stringify({
+                    Version: "2012-10-17",
+                    Statement: [
+                        {
+                            Sid: "TransactionSearchXRayAccess",
+                            Effect: "Allow",
+                            Principal: {
+                                Service: "xray.amazonaws.com",
+                            },
+                            Action: "logs:PutLogEvents",
+                            Resource: [
+                                `arn:${cdk.Aws.PARTITION}:logs:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:log-group:aws/spans:*`,
+                                `arn:${cdk.Aws.PARTITION}:logs:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:log-group:/aws/application-signals/data:*`,
+                            ],
+                            Condition: {
+                                ArnLike: {
+                                    "aws:SourceArn": `arn:${cdk.Aws.PARTITION}:xray:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:*`,
+                                },
+                                StringEquals: {
+                                    "aws:SourceAccount": cdk.Aws.ACCOUNT_ID,
+                                },
+                            },
+                        },
+                    ],
+                }),
+            });
+
+            // Create the TransactionSearchConfig with dependency
+            const transactionSearchConfig = new xray.CfnTransactionSearchConfig(
+                this,
+                "XRayTransactionSearchConfig",
+                {
+                    indexingPercentage: indexingPercentage,
                 },
-                Action: "logs:PutLogEvents",
-                Resource: [
-                  `arn:${cdk.Aws.PARTITION}:logs:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:log-group:aws/spans:*`,
-                  `arn:${cdk.Aws.PARTITION}:logs:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:log-group:/aws/application-signals/data:*`,
+            );
+
+            // Add the dependency to ensure Resource Policy is created first
+            transactionSearchConfig.addDependency(logResourcePolicy);
+
+            // Output the configuration details
+            new cdk.CfnOutput(this, "TransactionSearchEnabled", {
+                value: enableTransactionSearch.toString(),
+                description:
+                    "Transaction Search is enabled for through CDK AgentCore observability",
+            });
+
+            new cdk.CfnOutput(this, "IndexingPercentage", {
+                value: indexingPercentage.toString(),
+                description: "X-Ray trace indexing percentage",
+            });
+
+            // CDK NAG suppressions
+            NagSuppressions.addResourceSuppressions(
+                logResourcePolicy,
+                [
+                    {
+                        id: "AwsSolutions-IAM5",
+                        reason: "Resource policy for X-Ray service to write spans to CloudWatch Logs",
+                    },
                 ],
-                Condition: {
-                  ArnLike: {
-                    "aws:SourceArn": `arn:${cdk.Aws.PARTITION}:xray:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:*`,
-                  },
-                  StringEquals: {
-                    "aws:SourceAccount": cdk.Aws.ACCOUNT_ID,
-                  },
-                },
-              },
-            ],
-          }),
+                true,
+            );
+
+            NagSuppressions.addResourceSuppressions(
+                transactionSearchConfig,
+                [
+                    {
+                        id: "AwsSolutions-IAM5",
+                        reason: "X-Ray TransactionSearchConfig requires wildcard permissions",
+                    },
+                ],
+                true,
+            );
         }
-      );
 
-      // Create the TransactionSearchConfig with dependency
-      const transactionSearchConfig = new xray.CfnTransactionSearchConfig(
-        this,
-        "XRayTransactionSearchConfig",
-        {
-          indexingPercentage: indexingPercentage,
-        }
-      );
+        // Create CloudWatch Dashboard for AgentCore metrics
+        const dashboard = new cloudwatch.Dashboard(this, "AgentCoreDashboard", {
+            dashboardName: `${prefix}-agentCore-observability`,
+        });
 
-      // Add the dependency to ensure Resource Policy is created first
-      transactionSearchConfig.addDependency(logResourcePolicy);
+        dashboard.addWidgets(
+            new cloudwatch.GraphWidget({
+                title: "Agent Response Latency",
+                width: 12,
+                left: [
+                    new cloudwatch.MathExpression({
+                        expression: "m1/1000",
+                        usingMetrics: {
+                            m1: new cloudwatch.Metric({
+                                namespace: "AWS/Bedrock",
+                                metricName: "InvocationLatency",
+                                statistic: "Average",
+                            }),
+                        },
+                        label: "Bedrock Latency (s)",
+                    }),
+                    new cloudwatch.MathExpression({
+                        expression: "m2/1000",
+                        usingMetrics: {
+                            m2: new cloudwatch.Metric({
+                                namespace: "AWS/X-Ray",
+                                metricName: "ResponseTime",
+                                statistic: "p99",
+                            }),
+                        },
+                        label: "X-Ray P99 (s)",
+                    }),
+                ],
+                leftYAxis: { min: 0, label: "Seconds" },
+            }),
+            new cloudwatch.GraphWidget({
+                title: "Error Rate & Faults",
+                width: 12,
+                left: [
+                    new cloudwatch.Metric({
+                        namespace: "AWS/Bedrock",
+                        metricName: "InvocationErrors",
+                        statistic: "Sum",
+                        unit: cloudwatch.Unit.COUNT,
+                    }),
+                    new cloudwatch.Metric({
+                        namespace: "AWS/X-Ray",
+                        metricName: "ErrorRate",
+                        statistic: "Average",
+                        unit: cloudwatch.Unit.PERCENT,
+                    }),
+                ],
+                leftYAxis: { min: 0, label: "Count/Percent" },
+            }),
+        );
 
-      // Output the configuration details
-      new cdk.CfnOutput(this, "TransactionSearchEnabled", {
-        value: "true",
-        description: "Transaction Search is enabled for AgentCore observability",
-      });
+        dashboard.addWidgets(
+            new cloudwatch.GraphWidget({
+                title: "Token Usage",
+                width: 12,
+                left: [
+                    new cloudwatch.Metric({
+                        namespace: "AWS/Bedrock",
+                        metricName: "InputTokenCount",
+                        statistic: "Sum",
+                        unit: cloudwatch.Unit.COUNT,
+                    }),
+                    new cloudwatch.Metric({
+                        namespace: "AWS/Bedrock",
+                        metricName: "OutputTokenCount",
+                        statistic: "Sum",
+                        unit: cloudwatch.Unit.COUNT,
+                    }),
+                ],
+                leftYAxis: { min: 0, label: "Tokens" },
+            }),
+            new cloudwatch.GraphWidget({
+                title: "Invocation Volume",
+                width: 12,
+                left: [
+                    new cloudwatch.Metric({
+                        namespace: "AWS/Bedrock",
+                        metricName: "Invocations",
+                        statistic: "Sum",
+                        unit: cloudwatch.Unit.COUNT,
+                    }),
+                ],
+                leftYAxis: { min: 0, label: "Count" },
+            }),
+        );
 
-      new cdk.CfnOutput(this, "IndexingPercentage", {
-        value: indexingPercentage.toString(),
-        description: "X-Ray trace indexing percentage",
-      });
-
-      // CDK NAG suppressions
-      NagSuppressions.addResourceSuppressions(
-        logResourcePolicy,
-        [
-          {
-            id: "AwsSolutions-IAM5",
-            reason: "Resource policy for X-Ray service to write spans to CloudWatch Logs",
-          },
-        ],
-        true
-      );
-
-      NagSuppressions.addResourceSuppressions(
-        transactionSearchConfig,
-        [
-          {
-            id: "AwsSolutions-IAM5",
-            reason: "X-Ray TransactionSearchConfig requires wildcard permissions",
-          },
-        ],
-        true
-      );
+        new cdk.CfnOutput(this, "DashboardUrl", {
+            value: `https://${cdk.Aws.REGION}.console.aws.amazon.com/cloudwatch/home?region=${cdk.Aws.REGION}#dashboards:name=${dashboard.dashboardName}`,
+            description: "CloudWatch Dashboard URL for AgentCore observability",
+        });
     }
-
-    // Create CloudWatch Dashboard for AgentCore metrics
-    const dashboard = new cloudwatch.Dashboard(this, "AgentCoreDashboard", {
-      dashboardName: "AgentCore-Observability",
-    });
-
-    dashboard.addWidgets(
-      new cloudwatch.GraphWidget({
-        title: "Agent Response Latency",
-        width: 12,
-        left: [
-          new cloudwatch.MathExpression({
-            expression: "m1/1000",
-            usingMetrics: {
-              m1: new cloudwatch.Metric({
-                namespace: "AWS/Bedrock",
-                metricName: "InvocationLatency",
-                statistic: "Average",
-              }),
-            },
-            label: "Bedrock Latency (s)",
-          }),
-          new cloudwatch.MathExpression({
-            expression: "m2/1000",
-            usingMetrics: {
-              m2: new cloudwatch.Metric({
-                namespace: "AWS/X-Ray",
-                metricName: "ResponseTime",
-                statistic: "p99",
-              }),
-            },
-            label: "X-Ray P99 (s)",
-          }),
-        ],
-        leftYAxis: { min: 0, label: "Seconds" },
-      }),
-      new cloudwatch.GraphWidget({
-        title: "Error Rate & Faults",
-        width: 12,
-        left: [
-          new cloudwatch.Metric({
-            namespace: "AWS/Bedrock",
-            metricName: "InvocationErrors",
-            statistic: "Sum",
-            unit: cloudwatch.Unit.COUNT,
-          }),
-          new cloudwatch.Metric({
-            namespace: "AWS/X-Ray",
-            metricName: "ErrorRate",
-            statistic: "Average",
-            unit: cloudwatch.Unit.PERCENT,
-          }),
-        ],
-        leftYAxis: { min: 0, label: "Count/Percent" },
-      })
-    );
-
-    dashboard.addWidgets(
-      new cloudwatch.GraphWidget({
-        title: "Token Usage",
-        width: 12,
-        left: [
-          new cloudwatch.Metric({
-            namespace: "AWS/Bedrock",
-            metricName: "InputTokenCount",
-            statistic: "Sum",
-            unit: cloudwatch.Unit.COUNT,
-          }),
-          new cloudwatch.Metric({
-            namespace: "AWS/Bedrock",
-            metricName: "OutputTokenCount",
-            statistic: "Sum",
-            unit: cloudwatch.Unit.COUNT,
-          }),
-        ],
-        leftYAxis: { min: 0, label: "Tokens" },
-      }),
-      new cloudwatch.GraphWidget({
-        title: "Invocation Volume",
-        width: 12,
-        left: [
-          new cloudwatch.Metric({
-            namespace: "AWS/Bedrock",
-            metricName: "Invocations",
-            statistic: "Sum",
-            unit: cloudwatch.Unit.COUNT,
-          }),
-        ],
-        leftYAxis: { min: 0, label: "Count" },
-      })
-    );
-
-    new cdk.CfnOutput(this, "DashboardUrl", {
-      value: `https://${cdk.Aws.REGION}.console.aws.amazon.com/cloudwatch/home?region=${cdk.Aws.REGION}#dashboards:name=AgentCore-Observability`,
-      description: "CloudWatch Dashboard URL for AgentCore observability",
-    });
-  }
 }

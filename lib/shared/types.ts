@@ -144,6 +144,11 @@ interface IngestionLambdaProps {
     reservedConcurrency?: number;
 }
 
+interface ObservabilityProps {
+    enableTransactionSearch: boolean;
+    indexingPercentage: number;
+}
+
 /**
  * Configuration interface for the CDK deployment
  *
@@ -162,6 +167,7 @@ interface IngestionLambdaProps {
  * @property supportedModels - Record mapping model names to their identifiers
  * @property toolRegistry - Array of Tool objects defining available tools
  * @property ingestionLambdaProps - Configuration properties for ingestion Lambda function
+ * @property agentCoreObservability - If defined, enables AgentCore Observability
  */
 
 export interface SystemConfig {
@@ -194,4 +200,6 @@ export interface SystemConfig {
     toolRegistry: Tool[];
 
     ingestionLambdaProps: IngestionLambdaProps;
+
+    agentCoreObservability?: ObservabilityProps;
 }
