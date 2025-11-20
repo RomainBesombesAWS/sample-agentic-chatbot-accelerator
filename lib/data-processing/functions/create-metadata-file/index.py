@@ -100,6 +100,11 @@ def handler(event: InputModel, _) -> Mapping:
             "statusCode": 400,
             "body": str(err),
         }
+    if record is None:
+        raise ValueError(
+            f"The document {event.documentId} is not part of the dynamoDB table"
+        )
+
     doc_metadata = record.get("Metadata", {})
     if not doc_metadata:
         logger.info(
@@ -112,14 +117,18 @@ def handler(event: InputModel, _) -> Mapping:
 
     indexed_key = f"{event.prefixDataSource}/{event.documentId}{event.extension}"
     logger.info(f"Indexed key {indexed_key}")
-    metadata_file_content = {
-        "metadataAttributes": {
-            "fileName": Path(event.key).name,
-            **doc_metadata,
+    parts = Path(event.key).parts
+    if len(parts) > 0:
+        metadata_file_content = {
+            "metadataAttributes": {
+                "documentName": "/".join(parts[1:]) if len(parts) > 1 else parts[0],
+                **doc_metadata,
+            }
         }
-    }
+    else:
+        metadata_file_content = {}
     metadata_key = f"{indexed_key}.metadata.json"
-    s3_object = S3_RESOURCE.Object(event.bucket, metadata_key)
+    s3_object = S3_RESOURCE.Object(event.bucket, metadata_key)  # type: ignore # this is correct is just that pylint cannot access boto3 resources
     try:
         s3_object.put(
             Body=(

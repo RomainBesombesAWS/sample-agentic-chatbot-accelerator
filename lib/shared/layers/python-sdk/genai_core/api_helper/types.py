@@ -3,7 +3,6 @@
 # This is AWS Content subject to the terms of the Customer Agreement
 # ----------------------------------------------------------------------
 from enum import Enum
-from pathlib import Path
 from typing import Optional, Sequence
 
 from pydantic import BaseModel, Field, computed_field, model_validator
@@ -80,7 +79,7 @@ class S3Document(BaseModel):
     def as_query_response(self):
         return {
             "id": self.DocumentId,
-            "name": Path(self.ObjectName).stem,
+            "name": ".".join(self.ObjectName.split(".")[:-1]),
             "uri": self._get_uri(),
             "documentType": self.DocumentType,
             "inputPrefix": self.RawInputPrefix,

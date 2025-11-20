@@ -5,7 +5,6 @@
 # ------------------------------------------------------------------------ #
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from strands.experimental.hooks import (
@@ -152,8 +151,8 @@ class FormatCitations:
                     "pageNumber": str(ref.get_page_number()),
                     "content": ref.content.get_content(),
                     "documentTitle": (
-                        Path(ref.metadata["fileName"]).stem  # type: ignore
-                        if "fileName" in ref.metadata
+                        ".".join(ref.metadata["documentName"].split(".")[:-1])  # type: ignore
+                        if "documentName" in ref.metadata
                         else ref.location.get_id()
                     ),
                 }
