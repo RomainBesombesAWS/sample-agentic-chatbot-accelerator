@@ -18,18 +18,18 @@ export interface ObservabilityProps {
 
 /**
  * Observability construct for AgentCore Runtime.
- * 
+ *
  * This construct enables comprehensive observability for AgentCore agents by setting up:
  * - AWS X-Ray Transaction Search for distributed tracing
  * - CloudWatch Logs integration for span ingestion
  * - Application Signals for automatic agent performance metrics
- * 
+ *
  * When enabled, this provides:
  * - Automatic agent performance metrics (token usage, errors, latency)
  * - Distributed tracing with session correlation
  * - GenAI Observability dashboard in CloudWatch
  * - Transaction search capabilities for troubleshooting
- * 
+ *
  * The implementation follows the suggestion at:
  * https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Transaction-Search-Cloudformation.html
  * https://strandsagents.com/latest/documentation/docs/user-guide/deploy/deploy_to_bedrock_agentcore/#step-3-viewing-your-agents-observability-data
