@@ -77,7 +77,7 @@ export class WebsocketApiBackend extends Construct {
             entry: path.join(__dirname, "functions/outgoing-message-handler/index.ts"),
             layers: [powertoolsLayerJS],
             handler: "index.handler",
-            runtime: Runtime.NODEJS_22_X,
+            runtime: Runtime.NODEJS_24_X,
             loggingFormat: LoggingFormat.JSON,
             environment: {
                 GRAPHQL_ENDPOINT: props.api.graphqlUrl,

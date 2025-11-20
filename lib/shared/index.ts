@@ -14,8 +14,8 @@ import * as path from "path";
 import { Layer } from "../layer";
 import { SharedAssetBundler } from "./shared-asset-bundler";
 
-const pythonRuntime = lambda.Runtime.PYTHON_3_13;
-const powerToolsLayerVersion = "5";
+const pythonRuntime = lambda.Runtime.PYTHON_3_14;
+const powerToolsLayerVersion = "27";
 
 /**
  * Shared utilities for Lambda functions

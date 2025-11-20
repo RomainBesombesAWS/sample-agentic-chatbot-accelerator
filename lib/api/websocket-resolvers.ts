@@ -82,7 +82,7 @@ export class WebsocketResolvers extends Construct {
                 SNS_TOPIC_ARN: snsTopic.topicArn,
             },
             layers: [props.shared.powerToolsLayer],
-            runtime: lambda.Runtime.PYTHON_3_13,
+            runtime: lambda.Runtime.PYTHON_3_14,
             timeout: cdk.Duration.minutes(1),
         });
         snsTopic.grantPublish(resolverFunction);
