@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from typing import AsyncGenerator
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp, RequestContext
+from opentelemetry import baggage
+from opentelemetry.context import attach
 from src.agentcore_memory import create_session_manager
 from src.data_source import parse_configuration
 from src.factory import create_agent
@@ -174,6 +176,10 @@ async def invoke(payload, context: RequestContext):
     user_id = payload.get("userId")
     message_id = payload.get("messageId")
     session_id = context.session_id
+
+    # Propagate session ID for observability
+    ctx = baggage.set_baggage("session.id", session_id)
+    attach(ctx)
 
     # Initialize agent once per session (or if session changes) (should not happen)
     if AGENT is None or CURRENT_SESSION_ID != session_id:

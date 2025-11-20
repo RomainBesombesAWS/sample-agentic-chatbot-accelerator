@@ -11,6 +11,7 @@ import { Cleanup } from "./cleanup";
 import { DataProcessing } from "./data-processing";
 import { GenAIInterface } from "./genai-interface";
 import { VectorKnowledgeBase } from "./knowledge-base";
+import { Observability } from "./observability";
 import { Shared } from "./shared";
 import { Direction, Framework, SystemConfig } from "./shared/types";
 import { UserInterface } from "./user-interface";
@@ -132,6 +133,12 @@ export class LogosStack extends cdk.Stack {
             shared: shared,
             kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
             knowledgeBases: knowledgeBases,
+        });
+
+        // Enable observability for AgentCore runtime
+        new Observability(this, "Observability", {
+            enableTransactionSearch: true,
+            indexingPercentage: 10, // 10% indexing percentage
         });
 
         // Suppressing CDK-NAG errors:
