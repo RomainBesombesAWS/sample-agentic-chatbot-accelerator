@@ -95,11 +95,36 @@ class AgentCallbacks:
                 ]
             )
             formatter = FormatCitations([citations])
-            refs = formatter.get_references()
-            if "references" in self._metadata:
-                self._metadata["references"].append(refs)
-            else:
-                self._metadata["references"] = refs
+
+            # Get existing unique references (RetrievedReference objects)
+            existing_unique_refs = self._metadata.get("_unique_references", [])
+
+            # Combine with new ones using set to deduplicate (leveraging __hash__ and __eq__)
+            all_unique_refs = list(
+                set(existing_unique_refs + list(formatter._unique_references))
+            )
+
+            # Store the unique references for future deduplication
+            self._metadata["_unique_references"] = all_unique_refs
+
+            # Format references with sequential IDs
+            references = []
+            for ref_id, ref in enumerate(all_unique_refs):
+                references.append(
+                    {
+                        "referenceId": str(ref_id + 1),
+                        "uri": ref.location.get_id(),
+                        "pageNumber": str(ref.get_page_number()),
+                        "content": ref.content.get_content(),
+                        "documentTitle": (
+                            ".".join(ref.metadata["documentName"].split(".")[:-1])  # type: ignore
+                            if "documentName" in ref.metadata
+                            else ref.location.get_id()
+                        ),
+                    }
+                )
+
+            self._metadata["references"] = references
 
 
 class FormatCitations:

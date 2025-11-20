@@ -117,7 +117,13 @@ export default function ChatMessage(props: ChatMessageProps) {
                         <MessageToolbox message={props.message} sessionId={props.sessionId} />
                     )}
                     {props.message.references &&
-                        JSON.parse(props.message.references).length > 0 && (
+                        JSON.parse(props.message.references).filter(
+                            (ref: Reference) =>
+                                ref.documentTitle &&
+                                ref.documentTitle.trim() !== "" &&
+                                ref.content &&
+                                ref.content.trim() !== "",
+                        ).length > 0 && (
                             <ExpandableSection headerText="Sources">
                                 <ul>
                                     {JSON.parse(props.message.references).map(
