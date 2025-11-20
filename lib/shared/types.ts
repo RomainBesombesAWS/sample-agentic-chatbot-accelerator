@@ -106,8 +106,11 @@ export interface KnowledgeBaseParameters {
     chunkingStrategy: ChunkingStrategyProps;
 
     embeddingModel: {
-        modelId: string;
-        vectorDimension: number;
+        modelId:
+            | "amazon.titan-embed-text-v2:0"
+            | "cohere.embed-english-v3"
+            | "cohere.embed-multilingual-v3";
+        vectorDimension: 256 | 512 | 1024;
     };
 
     dataProcessings: Set<string>;

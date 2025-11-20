@@ -28,14 +28,6 @@ import { createLambda, createQueue, generatePrefix } from "../shared/utils";
 
 import { DefaultMap } from "../shared/utils";
 
-const VALID_EMBEDDING_MODELS = [
-    "amazon.titan-embed-text-v2:0",
-    "cohere.embed-english-v3",
-    "cohere.embed-multilingual-v3",
-];
-
-const VALID_DIMENSIONS = [256, 512, 1024];
-
 /**
  * Properties for initializing a VectorKnowledgeBase construct
  * @interface VectorKnowledgeBaseProps
@@ -95,21 +87,6 @@ export class VectorKnowledgeBase extends Construct {
 
         const embeddingModelConfig = props.knowledgeBaseParameters.embeddingModel;
 
-        if (!VALID_EMBEDDING_MODELS.includes(embeddingModelConfig.modelId)) {
-            throw new Error(
-                `${
-                    props.knowledgeBaseParameters.embeddingModel.modelId
-                } is not supported. Valid options are ${VALID_EMBEDDING_MODELS.join(", ")}`,
-            );
-        }
-        if (!VALID_DIMENSIONS.includes(embeddingModelConfig.vectorDimension)) {
-            throw new Error(
-                `${
-                    embeddingModelConfig.vectorDimension
-                } is not supported. Valid options are ${VALID_DIMENSIONS.join(", ")}`,
-            );
-        }
-
         if (
             embeddingModelConfig.modelId.startsWith("cohere.") &&
             embeddingModelConfig.vectorDimension !== 1024
@@ -129,6 +106,8 @@ export class VectorKnowledgeBase extends Construct {
             vectorField: vectoField,
             vectorDimensions: embeddingModelConfig.vectorDimension,
             mappings: [],
+            precision: "float",
+            distanceType: "l2",
         });
 
         this.knowledgeBase = new bedrock.VectorKnowledgeBase(this, `${props.name}-knowledgeBase`, {
