@@ -919,7 +919,7 @@ export default function AgentCoreRuntimeCreatorWizard({
                                     }));
 
                                     if (!detail.checked) {
-                                        // Remove searchType from config when unchecked
+                                        // Remove overrideSearchType from config when unchecked
                                         setConfig((prev) => {
                                             const newToolParameters = { ...prev.toolParameters };
                                             const kbParams = {
@@ -930,7 +930,7 @@ export default function AgentCoreRuntimeCreatorWizard({
                                                     ...kbParams.retrieval_cfg
                                                         .vectorSearchConfiguration,
                                                 };
-                                                delete vectorConfig.searchType;
+                                                delete vectorConfig.overrideSearchType;
                                                 kbParams.retrieval_cfg = {
                                                     ...kbParams.retrieval_cfg,
                                                     vectorSearchConfiguration: vectorConfig,
@@ -957,12 +957,12 @@ export default function AgentCoreRuntimeCreatorWizard({
                                 <Select
                                     selectedOption={
                                         currentKbParams?.retrieval_cfg?.vectorSearchConfiguration
-                                            ?.searchType
+                                            ?.overrideSearchType
                                             ? {
                                                   label: currentKbParams.retrieval_cfg
-                                                      .vectorSearchConfiguration.searchType,
+                                                      .vectorSearchConfiguration.overrideSearchType,
                                                   value: currentKbParams.retrieval_cfg
-                                                      .vectorSearchConfiguration.searchType,
+                                                      .vectorSearchConfiguration.overrideSearchType,
                                               }
                                             : null
                                     }
@@ -970,7 +970,7 @@ export default function AgentCoreRuntimeCreatorWizard({
                                         if (detail.selectedOption?.value) {
                                             updateToolParameter(
                                                 selectedKbForConfig,
-                                                "retrieval_cfg.vectorSearchConfiguration.searchType",
+                                                "retrieval_cfg.vectorSearchConfiguration.overrideSearchType",
                                                 detail.selectedOption.value,
                                             );
                                         }

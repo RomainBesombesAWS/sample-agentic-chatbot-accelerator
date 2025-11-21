@@ -194,7 +194,9 @@ class RetrieverTool(AbstractToolObject):
         """
         payload = {
             "knowledgeBaseId": self._kb_id,
-            "retrievalConfiguration": self._cfg.model_dump(exclude_none=True),
+            "retrievalConfiguration": self._cfg.model_dump(
+                mode="json", exclude_none=True
+            ),
             "retrievalQuery": {"text": query},
         }
         response = self._runtime_client.retrieve(**payload)
