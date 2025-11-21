@@ -33,7 +33,7 @@ import {
     listKnowledgeBases as listKnowledgeBasesQuery,
     listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
-import { AgentCoreRuntimeConfiguration } from "./types";
+import { AgentCoreRuntimeConfiguration, SearchType } from "./types";
 
 interface AgentCoreRuntimeCreatorWizardProps {
     onSubmit: (config: AgentCoreRuntimeConfiguration) => void;
@@ -59,6 +59,7 @@ export default function AgentCoreRuntimeCreatorWizard({
     const [selectedKbForConfig, setSelectedKbForConfig] = useState<string | null>(null);
     const [selectedToolForConfig, setSelectedToolForConfig] = useState<string | null>(null);
     const [availableEndpoints, setAvailableEndpoints] = useState<string[]>([]);
+    const [enableSearchType, setEnableSearchType] = useState<{ [key: string]: boolean }>({});
 
     const [config, setConfig] = useState<AgentCoreRuntimeConfiguration>({
         agentName: initialData?.agentName || "",
@@ -904,6 +905,84 @@ export default function AgentCoreRuntimeCreatorWizard({
                                 placeholder="5"
                             />
                         </FormField>
+
+                        <FormField
+                            label="Search Type Configuration"
+                            description="Configure the search strategy for retrieval"
+                        >
+                            <Checkbox
+                                checked={enableSearchType[selectedKbForConfig] || false}
+                                onChange={({ detail }) => {
+                                    setEnableSearchType((prev) => ({
+                                        ...prev,
+                                        [selectedKbForConfig]: detail.checked,
+                                    }));
+
+                                    if (!detail.checked) {
+                                        // Remove searchType from config when unchecked
+                                        setConfig((prev) => {
+                                            const newToolParameters = { ...prev.toolParameters };
+                                            const kbParams = {
+                                                ...newToolParameters[selectedKbForConfig],
+                                            };
+                                            if (kbParams.retrieval_cfg?.vectorSearchConfiguration) {
+                                                const vectorConfig = {
+                                                    ...kbParams.retrieval_cfg
+                                                        .vectorSearchConfiguration,
+                                                };
+                                                delete vectorConfig.searchType;
+                                                kbParams.retrieval_cfg = {
+                                                    ...kbParams.retrieval_cfg,
+                                                    vectorSearchConfiguration: vectorConfig,
+                                                };
+                                                newToolParameters[selectedKbForConfig] = kbParams;
+                                            }
+                                            return {
+                                                ...prev,
+                                                toolParameters: newToolParameters,
+                                            };
+                                        });
+                                    }
+                                }}
+                            >
+                                Enable Search Type selection
+                            </Checkbox>
+                        </FormField>
+
+                        {enableSearchType[selectedKbForConfig] && (
+                            <FormField
+                                label="Search Type"
+                                description="Select between semantic or hybrid search"
+                            >
+                                <Select
+                                    selectedOption={
+                                        currentKbParams?.retrieval_cfg?.vectorSearchConfiguration
+                                            ?.searchType
+                                            ? {
+                                                  label: currentKbParams.retrieval_cfg
+                                                      .vectorSearchConfiguration.searchType,
+                                                  value: currentKbParams.retrieval_cfg
+                                                      .vectorSearchConfiguration.searchType,
+                                              }
+                                            : null
+                                    }
+                                    onChange={({ detail }) => {
+                                        if (detail.selectedOption?.value) {
+                                            updateToolParameter(
+                                                selectedKbForConfig,
+                                                "retrieval_cfg.vectorSearchConfiguration.searchType",
+                                                detail.selectedOption.value,
+                                            );
+                                        }
+                                    }}
+                                    options={[
+                                        { label: "SEMANTIC", value: SearchType.SEMANTIC },
+                                        { label: "HYBRID", value: SearchType.HYBRID },
+                                    ]}
+                                    placeholder="Select search type..."
+                                />
+                            </FormField>
+                        )}
                     </SpaceBetween>
                 )}
                 {selectedToolForConfig && selectedToolForConfig.startsWith("invoke_subagent_") && (

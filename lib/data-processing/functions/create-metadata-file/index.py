@@ -94,16 +94,16 @@ def handler(event: InputModel, _) -> Mapping:
     try:
         doc_store = DocumentStore(table_name=TABLE_NAME, logger=logger)
         record = doc_store.get_document(event.documentId)
+        if record is None:
+            raise LogosException(
+                f"The document {event.documentId} is not part of the dynamoDB table"
+            )
     except LogosException as err:
         logger.exception(err)
         return {
             "statusCode": 400,
             "body": str(err),
         }
-    if record is None:
-        raise ValueError(
-            f"The document {event.documentId} is not part of the dynamoDB table"
-        )
 
     doc_metadata = record.get("Metadata", {})
     if not doc_metadata:

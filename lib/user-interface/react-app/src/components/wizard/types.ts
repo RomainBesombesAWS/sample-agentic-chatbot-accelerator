@@ -54,3 +54,8 @@ export interface AgentCoreRuntimeConfiguration {
     conversationManager: "null" | "sliding_window" | "summarizing";
     useMemory?: boolean;
 }
+
+export enum SearchType {
+    SEMANTIC = "SEMANTIC",
+    HYBRID = "HYBRID",
+}
