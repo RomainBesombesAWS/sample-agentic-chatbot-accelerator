@@ -225,6 +225,16 @@ export default function AgentCoreRuntimeCreatorWizard({
     const openConfigureModal = async (toolName: string) => {
         if (toolName.startsWith("retrieve_from_kb_")) {
             setSelectedKbForConfig(toolName);
+
+            // Check if overrideSearchType exists in config and update enableSearchType
+            const hasOverrideSearchType =
+                config.toolParameters[toolName]?.retrieval_cfg?.vectorSearchConfiguration
+                    ?.overrideSearchType;
+
+            setEnableSearchType((prev) => ({
+                ...prev,
+                [toolName]: !!hasOverrideSearchType,
+            }));
         } else {
             setSelectedToolForConfig(toolName);
             if (toolName.startsWith("invoke_subagent_")) {
