@@ -33,8 +33,6 @@ import {
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
-import SpeechToText from "./speech-to-text";
-
 export interface ChatInputPanelProps {
     running: boolean;
     setRunning: Dispatch<SetStateAction<boolean>>;
@@ -397,13 +395,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         }
     };
 
-    const stt = (transcript: string): void => {
-        setState((state) => ({
-            ...state,
-            value: `${state.value} ${transcript}`.trim(),
-        }));
-    };
-
     const isSelectedAgentReady = () => {
         if (!agentRuntimeId) return false;
         const selectedAgent = availableAgents.find((agent) => agent.value === agentRuntimeId);
@@ -445,7 +436,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
             <SpaceBetween direction="vertical" size="s" alignItems="end">
                 <SpaceBetween direction="horizontal" size="s" alignItems="end">
-                    <SpeechToText callback={stt} />
                     <SpaceBetween direction="vertical" size="s" alignItems="start">
                         <Button onClick={props.handleNewChat} iconName="add-plus">
                             {"New Thread"}

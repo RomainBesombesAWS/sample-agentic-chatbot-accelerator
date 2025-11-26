@@ -84,8 +84,6 @@ The CDK stack is configured through the `SystemConfig` interface defined in [lib
 - **allowedGeoRegions**: Array of allowed geographic regions when restrictions are enabled
 - **dataProcessingParameters**: Configuration for data processing workflows including file prefixes and language settings
 - **knowledgeBaseParameters**: Knowledge base configuration including chunking strategies (FIXED_SIZE, HIERARCHICAL, SEMANTIC, NONE), embedding models, and descriptions
-- **pollyDefaultParameters**: Amazon Polly voice synthesis settings (voiceId, languageCode, engine)
-- **transcribeDefaultParameters**: Amazon Transcribe speech-to-text settings
 - **supportedModels**: Map of foundation model names to Bedrock model identifiers used by agents, with [REGION-PREFIX] placeholder for cross-region inference profiles
 - **toolRegistry**: Array of available tools with name, description, and sub-agent invocation flags
 - **mcpServerRegistry**: Array of available mcp servers with name, description, and URL
@@ -120,12 +118,6 @@ knowledgeBaseParameters:
         dataProcessings:
             - default
         description: Knowledge Base that contains resources on AWS services.
-pollyDefaultParameters:
-    voiceId: Danielle
-    languageCode: en-US
-    engine: neural
-transcribeDefaultParameters:
-    languageCode: en-US
 supportedModels:
     Claude Haiku 3.5: "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0"
     Claude Sonnet 4.0: "[REGION-PREFIX].anthropic.claude-sonnet-4-20250514-v1:0"

@@ -46,16 +46,6 @@ export function getConfig(): SystemConfig {
             },
         },
 
-        pollyDefaultParameters: {
-            voiceId: "Danielle",
-            languageCode: "en-US",
-            engine: "neural",
-        },
-
-        transcribeDefaultParameters: {
-            languageCode: "en-US",
-        },
-
         supportedModels: {
             "Claude Haiku 3.5": "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0",
             "Claude Sonnet 4.0": "[REGION-PREFIX].anthropic.claude-sonnet-4-20250514-v1:0",

@@ -167,12 +167,6 @@ interface ObservabilityProps {
  * @property dataProcessingParameters - Configuration for data processing
  * @property guardrailParameters - Optional map of guardrail parameters by key
  * @property knowledgeBaseParameters - Map of knowledge base parameters by key
- * @property pollyDefaultParameters - Default parameters for Amazon Polly
- *   - voiceId: ID of voice to use
- *   - languageCode: Language code
- *   - engine: Engine type
- * @property transcribeDefaultParameters - Default parameters for Amazon Transcribe
- *   - languageCode: Language code
  * @property supportedModels - Record mapping model names to their identifiers
  * @property toolRegistry - Array of Tool objects defining available tools
  * @property ingestionLambdaProps - Configuration properties for ingestion Lambda function
@@ -192,16 +186,6 @@ export interface SystemConfig {
 
     knowledgeBaseParameters: {
         [key: string]: KnowledgeBaseParameters;
-    };
-
-    pollyDefaultParameters: {
-        voiceId: string;
-        languageCode: string;
-        engine: string;
-    };
-
-    transcribeDefaultParameters: {
-        languageCode: string;
     };
 
     supportedModels: Record<string, string>;

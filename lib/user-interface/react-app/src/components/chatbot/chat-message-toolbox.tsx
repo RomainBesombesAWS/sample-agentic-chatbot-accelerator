@@ -3,20 +3,19 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
+import {
+    Button,
+    ButtonGroup,
+    Container,
+    FormField,
+    SpaceBetween,
+    StatusIndicator,
+    Textarea,
+} from "@cloudscape-design/components";
 import { generateClient } from "aws-amplify/api";
 import { useState } from "react";
-import {
-    ButtonGroup,
-    SpaceBetween,
-    Button,
-    FormField,
-    Textarea,
-    Container,
-    StatusIndicator,
-} from "@cloudscape-design/components";
-import { ChatBotHistoryItem } from "./types";
 import { publishFeedback as publishFeedbackMut } from "../../graphql/mutations";
-import TextToSpeech from "./text-to-speech";
+import { ChatBotHistoryItem } from "./types";
 
 export interface MessageToolboxProps {
     message: ChatBotHistoryItem;
@@ -160,7 +159,6 @@ export default function MessageToolbox(props: MessageToolboxProps) {
                     ]}
                     variant="icon"
                 />
-                <TextToSpeech text={props.message.content} />
             </SpaceBetween>
             {showNotes && (
                 <SpaceBetween size="s" direction="horizontal">

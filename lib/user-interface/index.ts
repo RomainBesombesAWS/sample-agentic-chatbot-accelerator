@@ -102,13 +102,6 @@ export class UserInterface extends Construct {
             aws_appsync_graphqlEndpoint: props.api.graphqlApi.graphqlUrl,
             aws_appsync_region: cdk.Aws.REGION,
             aws_appsync_authenticationType: "AMAZON_COGNITO_USER_POOLS",
-            aws_polly_region: cdk.Aws.REGION,
-            aws_polly_default_engine: props.config.pollyDefaultParameters.engine,
-            aws_polly_default_languageCode: props.config.pollyDefaultParameters.languageCode,
-            aws_polly_default_voiceId: props.config.pollyDefaultParameters.voiceId,
-            aws_transcribe_region: cdk.Aws.REGION,
-            aws_transcribe_default_languageCode:
-                props.config.transcribeDefaultParameters.languageCode,
             // Allow authenticated users to upload-delete files
             aws_user_files_s3_bucket: props.dataBucket.bucketName,
             aws_user_files_s3_bucket_region: cdk.Aws.REGION,
