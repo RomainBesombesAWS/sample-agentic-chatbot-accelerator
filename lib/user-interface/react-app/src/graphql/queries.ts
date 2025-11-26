@@ -158,6 +158,19 @@ export const listAvailableTools = /* GraphQL */ `query ListAvailableTools {
   APITypes.ListAvailableToolsQueryVariables,
   APITypes.ListAvailableToolsQuery
 >;
+export const listAvailableMcpServers = /* GraphQL */ `query ListAvailableMcpServers {
+  listAvailableMcpServers {
+    name
+    mcpUrl
+    identityName
+    description
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListAvailableMcpServersQueryVariables,
+  APITypes.ListAvailableMcpServersQuery
+>;
 export const listRuntimeAgents = /* GraphQL */ `query ListRuntimeAgents {
   listRuntimeAgents {
     agentName

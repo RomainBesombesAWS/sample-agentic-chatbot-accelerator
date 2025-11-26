@@ -142,6 +142,13 @@ interface Tool {
     invokesSubAgent: boolean;
 }
 
+interface McpServer {
+    name: string;
+    mcpUrl: string;
+    identityName: string;
+    description: string;
+}
+
 interface IngestionLambdaProps {
     timeoutInMinutes: number;
     reservedConcurrency?: number;
@@ -201,6 +208,8 @@ export interface SystemConfig {
     supportedModels: Record<string, string>;
 
     toolRegistry: Tool[];
+
+    mcpServerRegistry: McpServer[];
 
     ingestionLambdaProps: IngestionLambdaProps;
 

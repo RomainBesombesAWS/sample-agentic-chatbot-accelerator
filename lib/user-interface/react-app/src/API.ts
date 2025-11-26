@@ -96,6 +96,14 @@ export type Tool = {
   invokesSubAgent: boolean,
 };
 
+export type McpServer = {
+  __typename: "McpServer",
+  name: string,
+  mcpUrl: string,
+  identityName: string,
+  description: string,
+};
+
 export type RuntimeSummary = {
   __typename: "RuntimeSummary",
   agentName: string,
@@ -505,6 +513,19 @@ export type ListAvailableToolsQuery = {
     name: string,
     description: string,
     invokesSubAgent: boolean,
+  } > | null,
+};
+
+export type ListAvailableMcpServersQueryVariables = {
+};
+
+export type ListAvailableMcpServersQuery = {
+  listAvailableMcpServers?:  Array< {
+    __typename: "McpServer",
+    name: string,
+    mcpUrl: string,
+    identityName: string,
+    description: string,
   } > | null,
 };
 

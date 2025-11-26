@@ -81,6 +81,18 @@ export function getConfig(): SystemConfig {
             },
         ],
 
+        mcpServerRegistry: [
+            // Example MCP server configuration
+            // Uncomment and modify to add MCP servers
+            // {
+            //     name: "example_mcp_server",
+            //     mcpUrl: "https://example.com/mcp",
+            //     identityName: "example_identity",
+            //     description: "Example MCP server for demonstration",
+            //     runtimeID: "runtime_001",
+            // },
+        ],
+
         ingestionLambdaProps: {
             timeoutInMinutes: 3,
             reservedConcurrency: 20,

@@ -76,6 +76,13 @@ type Tool @aws_cognito_user_pools {
     invokesSubAgent: Boolean!
 }
 
+type McpServer @aws_cognito_user_pools {
+    name: String!
+    mcpUrl: String!
+    identityName: String!
+    description: String!
+}
+
 type RuntimeSummary @aws_cognito_user_pools {
     agentName: String!
     agentRuntimeId: String!
@@ -150,6 +157,7 @@ type Query {
     getDocumentMetadata(documentId: String!): String! @aws_cognito_user_pools
     # AgentCore
     listAvailableTools: [Tool!] @aws_cognito_user_pools
+    listAvailableMcpServers: [McpServer!] @aws_cognito_user_pools
     listRuntimeAgents: [RuntimeSummary!] @aws_cognito_user_pools
     getRuntimeConfigurationByVersion(agentName: String!, agentVersion: String!): String! @aws_cognito_user_pools
     getRuntimeConfigurationByQualifier(agentName: String!, qualifier: String!): String! @aws_cognito_user_pools
