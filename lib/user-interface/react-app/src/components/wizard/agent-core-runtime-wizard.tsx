@@ -25,11 +25,12 @@ import {
     Wizard,
 } from "@cloudscape-design/components";
 import ReactMarkdown from "react-markdown";
-import { KnowledgeBase, RuntimeSummary, Tool } from "../../API";
+import { KnowledgeBase, RuntimeSummary, Tool, McpServer } from "../../API";
 import { AppContext } from "../../common/app-context";
 import {
     listAgentEndpoints as listAgentEndpointsQuery,
     listAvailableTools as listAvailableToolsQuery,
+    listAvailableMcpServers as listAvailableMcpServersQuery,
     listKnowledgeBases as listKnowledgeBasesQuery,
     listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
@@ -53,6 +54,7 @@ export default function AgentCoreRuntimeCreatorWizard({
     const [activeStepIndex, setActiveStepIndex] = useState(0);
     const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
     const [availableTools, setAvailableTools] = useState<Tool[]>([]);
+    const [availableMcpServers, setAvailableMcpServers] = useState<McpServer[]>([]);
     const [availableAgents, setAvailableAgents] = useState<RuntimeSummary[]>([]);
     const [modelOptions, setModelOptions] = useState<{ label: string; value: string }[]>([]);
     const [configureModalVisible, setConfigureModalVisible] = useState(false);
@@ -66,6 +68,7 @@ export default function AgentCoreRuntimeCreatorWizard({
         instructions: initialData?.instructions || "",
         tools: initialData?.tools || [],
         toolParameters: initialData?.toolParameters || {},
+        mcpServers: initialData?.mcpServers || [],
         conversationManager: initialData?.conversationManager || "sliding_window",
         useMemory: initialData?.useMemory || false,
         modelInferenceParameters: initialData?.modelInferenceParameters || {
@@ -89,15 +92,19 @@ export default function AgentCoreRuntimeCreatorWizard({
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [kbResult, toolsResult, agentsResult] = await Promise.all([
+                const [kbResult, toolsResult, mcpServersResult, agentsResult] = await Promise.all([
                     apiClient.graphql({ query: listKnowledgeBasesQuery }),
                     apiClient.graphql({ query: listAvailableToolsQuery }),
+                    apiClient.graphql({ query: listAvailableMcpServersQuery }),
                     apiClient.graphql({ query: listRuntimeAgentsQuery }),
                 ]);
 
                 setKnowledgeBases(kbResult.data!.listKnowledgeBases);
                 if (toolsResult.data?.listAvailableTools) {
                     setAvailableTools(toolsResult.data.listAvailableTools);
+                }
+                if (mcpServersResult.data?.listAvailableMcpServers) {
+                    setAvailableMcpServers(mcpServersResult.data.listAvailableMcpServers);
                 }
                 if (agentsResult.data?.listRuntimeAgents) {
                     setAvailableAgents(agentsResult.data.listRuntimeAgents);
@@ -152,6 +159,23 @@ export default function AgentCoreRuntimeCreatorWizard({
                 ...prev.toolParameters,
                 [toolName]: {},
             },
+        }));
+    };
+
+
+    const addMcpServer = (serverName: string | undefined) => {
+        if (!serverName || config.mcpServers.includes(serverName)) return;
+
+        setConfig((prev) => ({
+            ...prev,
+            mcpServers: [...prev.mcpServers, serverName],
+        }));
+    };
+
+    const removeMcpServer = (serverName: string) => {
+        setConfig((prev) => ({
+            ...prev,
+            mcpServers: prev.mcpServers.filter((server) => server !== serverName),
         }));
     };
 
@@ -311,6 +335,24 @@ export default function AgentCoreRuntimeCreatorWizard({
             label: agent.agentName,
             value: agent.agentName,
         }));
+    
+    const availableMcpServersOptions = availableMcpServers
+        .filter((mcpServer) => !config.mcpServers.includes(mcpServer.name))
+        .map((mcpServer) => ({
+            label: mcpServer.name,
+            value: mcpServer.name,
+            description: mcpServer.description,
+        }));
+
+    const selectedMcpServersData = config.mcpServers.map((serverName) => {
+        const serverInfo = availableMcpServers.find((s) => s.name === serverName);
+        return {
+            name: serverName,
+            description: serverInfo?.description || "No description available",
+            identityName: serverInfo?.identityName || "Unknown",
+            mcpUrl: serverInfo?.mcpUrl || "",
+        };
+    });
 
     const selectedToolsData = config.tools
         .filter(
@@ -708,6 +750,102 @@ export default function AgentCoreRuntimeCreatorWizard({
                                                 color="inherit"
                                             >
                                                 Select sub-agents from the dropdown above.
+                                            </Box>
+                                        </Box>
+                                    }
+                                />
+                            )}
+                        </Container>
+                    </SpaceBetween>
+                </Container>
+            ),
+        },
+        {
+            title: "MCP Servers Configuration",
+            content: (
+                <Container header={<Header variant="h2">Configure MCP Servers</Header>}>
+                    <SpaceBetween direction="vertical" size="l">
+                        <FormField 
+                            label="Available MCP Servers"
+                            description="Model Context Protocol servers provide additional capabilities to your agent"
+                        >
+                            <Select
+                                placeholder={
+                                    availableMcpServersOptions.length === 0
+                                        ? "No MCP servers available"
+                                        : "Select an MCP server to add"
+                                }
+                                options={availableMcpServersOptions}
+                                disabled={availableMcpServersOptions.length === 0}
+                                onChange={({ detail }) => {
+                                    if (detail.selectedOption) {
+                                        addMcpServer(detail.selectedOption.value);
+                                    }
+                                }}
+                                selectedOption={null}
+                            />
+                        </FormField>
+
+                        <Container header={<Header variant="h3">Selected MCP Servers</Header>}>
+                            {selectedMcpServersData.length === 0 ? (
+                                <Alert type="info">No MCP servers selected</Alert>
+                            ) : (
+                                <Table
+                                    columnDefinitions={[
+                                        {
+                                            id: "name",
+                                            header: "Server Name",
+                                            cell: (item) => item.name,
+                                        },
+                                        {
+                                            id: "identityName", 
+                                            header: "Identity Name",
+                                            cell: (item) => item.identityName,
+                                        },
+                                        {
+                                            id: "description",
+                                            header: "Description",
+                                            cell: (item) => (
+                                                <Popover
+                                                    dismissButton={false}
+                                                    position="top"
+                                                    size="medium"
+                                                    triggerType="custom"
+                                                    content={
+                                                        <Box padding="xs">
+                                                            <ReactMarkdown>
+                                                                {item.description}
+                                                            </ReactMarkdown>
+                                                        </Box>
+                                                    }
+                                                >
+                                                    <Icon name="status-info" />
+                                                </Popover>
+                                            ),
+                                        },
+                                        {
+                                            id: "actions",
+                                            header: "Actions",
+                                            cell: (item) => (
+                                                <Button
+                                                    variant="icon"
+                                                    iconName="close"
+                                                    onClick={() => removeMcpServer(item.name)}
+                                                />
+                                            ),
+                                        },
+                                    ]}
+                                    items={selectedMcpServersData}
+                                    loadingText="Loading MCP servers"
+                                    empty={
+                                        <Box textAlign="center" color="inherit">
+                                            <b>No MCP servers selected</b>
+                                            <Box
+                                                padding={{ bottom: "s" }}
+                                                variant="p"
+                                                color="inherit"
+                                            >
+                                                Select MCP servers from the dropdown above.
                                             </Box>
                                         </Box>
                                     }

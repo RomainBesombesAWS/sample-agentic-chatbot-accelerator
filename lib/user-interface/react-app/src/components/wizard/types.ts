@@ -51,6 +51,7 @@ export interface AgentCoreRuntimeConfiguration {
     toolParameters: {
         [toolName: string]: any;
     };
+    mcpServers: string[];
     conversationManager: "null" | "sliding_window" | "summarizing";
     useMemory?: boolean;
 }
