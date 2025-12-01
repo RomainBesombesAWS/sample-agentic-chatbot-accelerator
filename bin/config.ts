@@ -86,9 +86,7 @@ export function getConfig(): SystemConfig {
             // {
             //     name: "mcp_server_iam",
             //     mcpUrl: "https://bedrock-agentcore.{region_name}.amazonaws.com/...",
-            //     // identityName: "example_identity",
             //     description: "Example MCP server for demonstration",
-            //     // runtimeID: "runtime_001",
             // },
         ],
 
