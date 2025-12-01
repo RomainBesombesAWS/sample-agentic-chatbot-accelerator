@@ -209,6 +209,7 @@ class AgentConfiguration(BaseModel):
     instructions: str
     tools: list[str]
     toolParameters: dict[str, dict]
+    mcpServers: list[str]
     conversationManager: EConversationManagerType = (
         EConversationManagerType.SLIDING_WINDOW
     )

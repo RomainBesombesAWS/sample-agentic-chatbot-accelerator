@@ -151,13 +151,15 @@ export class ChatbotDynamoDBTables extends Construct {
             },
         });
 
+        // console.log('MCP Server Registry config:', JSON.stringify(config.mcpServerRegistry, null, 2));
         new DynamoDBSeeder(this, "McpServerRegistrySeeder", {
             table: mcpServerRegistry,
             seeds: Seeds.fromInline(
                 config.mcpServerRegistry.map((server) => ({
                     McpServerName: server.name,
                     McpUrl: server.mcpUrl,
-                    IdentityName: server.identityName,
+                    //...(server.identityName && { IdentityName: server.identityName }), //ommitted if not provided in config
+                    //...(server.runtimeID && { RuntimeID: server.runtimeID }), //ommitted if not provided in config
                     Description: server.description,
                 })),
             ),

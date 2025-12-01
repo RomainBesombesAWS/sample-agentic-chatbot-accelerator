@@ -46,11 +46,18 @@ ACCOUNT_ID = os.environ.get("accountId")
 
 # -------------------------------------------------------------------- #
 
-TABLE = None
+TOOLS_TABLE = None
 if "toolRegistry" in os.environ:
-    TABLE = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION")).Table(os.environ["toolRegistry"])  # type: ignore
+    TOOLS_TABLE = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION")).Table(os.environ["toolRegistry"])  # type: ignore
 else:
     raise ValueError("toolRegistry environment variable is required")
+
+
+MCP_SERVER_TABLE = None
+if "mcpServerRegistry" in os.environ:
+    MCP_SERVER_TABLE = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION")).Table(os.environ["mcpServerRegistry"])  # type: ignore
+else:
+    raise ValueError("mcpServerRegistry environment variable is required")
 
 
 # -------------------------------------------------------------------- #
@@ -376,7 +383,7 @@ class ToolFactory:
 ## Build tool registry from DynamoDB
 def _load_tools_from_dynamodb() -> dict[str, dict[str, Any]]:
     """Load tools from DynamoDB and map to factory methods."""
-    response = TABLE.scan(Limit=100)  # type: ignore
+    response = TOOLS_TABLE.scan(Limit=100)  # type: ignore
     tools = {}
 
     # Handle pagination for large tool registries
@@ -393,7 +400,7 @@ def _load_tools_from_dynamodb() -> dict[str, dict[str, Any]]:
         # Check if there are more items to scan
         if "LastEvaluatedKey" not in response:
             break
-        response = TABLE.scan(Limit=100, ExclusiveStartKey=response["LastEvaluatedKey"])  # type: ignore
+        response = TOOLS_TABLE.scan(Limit=100, ExclusiveStartKey=response["LastEvaluatedKey"])  # type: ignore
 
     # Add special tools
     tools[RETRIEVE_FROM_KB_PREFIX] = {
@@ -402,6 +409,28 @@ def _load_tools_from_dynamodb() -> dict[str, dict[str, Any]]:
     }
 
     return tools
+
+
+## Build MCP registry from DynamoDB
+def _load_mcps_from_dynamodb() -> dict[str, dict[str, Any]]:
+    """Load MCPs from DynamoDB and map to factory methods."""
+    response = MCP_SERVER_TABLE.scan(Limit=100)  # type: ignore
+    mcp_servers = {}
+
+    # Handle pagination for large tool registries
+    while True:
+        for item in response.get("Items", []):
+            mcp_server_name = item.get("McpServerName", "")
+            mcp_servers[mcp_server_name] = {
+                "McpUrl": item.get("McpUrl", ""),
+            }
+
+        # Check if there are more items to scan
+        if "LastEvaluatedKey" not in response:
+            break
+        response = MCP_SERVER_TABLE.scan(Limit=100, ExclusiveStartKey=response["LastEvaluatedKey"])  # type: ignore
+
+    return mcp_servers
 
 
 # Tool name to factory mapping
@@ -413,3 +442,5 @@ TOOL_FACTORY_MAP = {
 
 # Replace the hardcoded AVAILABLE_TOOLS with:
 AVAILABLE_TOOLS: dict[str, dict[str, Any]] = _load_tools_from_dynamodb()
+AVAILABLE_MCPS: dict[str, dict[str, Any]] = _load_mcps_from_dynamodb()
+

@@ -28,6 +28,8 @@ from .types import (
     RetrievalConfiguration,
 )
 
+from .mcp_client import MCPClientManager
+
 if TYPE_CHECKING:
     from logging import Logger
 
@@ -45,14 +47,18 @@ MODELS_WITHOUT_TOP_P = {"anthropic.claude-haiku-4-5-20251001-v1:0"}
 
 
 def create_agent(
-    configuration: AgentConfiguration, logger: Logger, session_manager=None
+    configuration: AgentConfiguration,
+    logger: Logger, 
+    mcp_client_manager: MCPClientManager | None,
+    session_manager=None
 ) -> tuple[Agent, AgentCallbacks]:
+    """Create Strands Agent"""
     model = _create_model(configuration.modelInferenceParameters)
 
     agent = Agent(
         model=model,
         system_prompt=configuration.instructions,
-        tools=_initialize_tools(configuration, logger),
+        tools=_initialize_tools(configuration, mcp_client_manager, logger),
         callback_handler=None,
         conversation_manager=_create_conversation_manager(
             configuration.conversationManager, logger
@@ -122,7 +128,7 @@ def _create_conversation_manager(
     return out
 
 
-def _initialize_tools(agent_configuration: AgentConfiguration, logger: Logger):
+def _initialize_custom_tools(agent_configuration: AgentConfiguration, logger: Logger):
     from .constants import INVOKE_SUBAGENT_PREFIX, RETRIEVE_FROM_KB_PREFIX
     from .registry import AVAILABLE_TOOLS
 
@@ -160,3 +166,26 @@ def _initialize_tools(agent_configuration: AgentConfiguration, logger: Logger):
             logger.info(f"Added tool {tool_name} to the agent")
 
     return agent_tools
+
+
+def _initialize_tools(agent_configuration: AgentConfiguration, mcp_client_manager:MCPClientManager, logger: Logger):
+    """
+    Initialize tools from the agent configuration.
+    Creates a unified list that combines MCP tools + custom local tools
+
+    Args:
+        agent_configuration (AgentConfiguration): The configuration for the agent.
+        logger: Logger instance for logging warnings
+    """
+
+    mcp_tools = []
+    if mcp_client_manager:
+        mcp_tools = mcp_client_manager.load_mcp_tools()
+    
+    custom_tools = _initialize_custom_tools(agent_configuration, logger)
+    
+    logger.info(
+        f"Found {len(mcp_tools)} MCP tools and {len(custom_tools)} custom tools."
+    )
+
+    return mcp_tools + custom_tools

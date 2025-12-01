@@ -20,6 +20,7 @@ from src.factory import create_agent
 from src.runner import StrandsAgentCaller
 from src.types import ChatbotAction, EStreamEvent, Token
 from src.utils import JSONFormatter
+from src.mcp_client import MCPClientManager
 
 handler = logging.StreamHandler(sys.stdout)
 handler.setFormatter(JSONFormatter())
@@ -33,6 +34,7 @@ app = BedrockAgentCoreApp()
 AGENT = None
 CURRENT_SESSION_ID = None
 CALLBACKS = None
+MCP_CLIENT_MANAGER: MCPClientManager = None
 
 MEMORY_ID = os.environ.get("memoryId")
 AWS_REGION = os.environ.get("AWS_REGION")
@@ -170,7 +172,7 @@ async def _handle_stream(
 @app.entrypoint
 async def invoke(payload, context: RequestContext):
     """Process user input and return a response"""
-    global AGENT, CURRENT_SESSION_ID, CALLBACKS
+    global AGENT, CURRENT_SESSION_ID, CALLBACKS, MCP_CLIENT_MANAGER
 
     user_message = payload.get("prompt", "Hello")
     user_id = payload.get("userId")
@@ -188,6 +190,10 @@ async def invoke(payload, context: RequestContext):
         # and remote agentcore memory. for resumed sessions,
         # AgentCoreMemorySessionManager will rehydrate state from agentcore memory
 
+        # Clean up previous session's MCP connections if session changed (should not happen)
+        if MCP_CLIENT_MANAGER and CURRENT_SESSION_ID != session_id:
+            MCP_CLIENT_MANAGER.cleanup_connections()
+
         logger.info(
             "Initializing agent for session",
             extra={
@@ -200,6 +206,12 @@ async def invoke(payload, context: RequestContext):
 
         try:
             configuration = parse_configuration(logger)
+            logger.info(f"Agent configuration: {configuration.model_dump_json()}")
+
+            # Init MCP Clients if provided in agent config
+            if configuration.mcpServers:
+                MCP_CLIENT_MANAGER = MCPClientManager(mcp_servers=configuration.mcpServers, logger=logger)
+                MCP_CLIENT_MANAGER.init_mcp_clients()
 
             # Create session manager if memory is enabled
             session_manager = None
@@ -215,14 +227,16 @@ async def invoke(payload, context: RequestContext):
                     region_name=AWS_REGION,
                 )
 
-            AGENT, CALLBACKS = create_agent(configuration, logger, session_manager)
+            AGENT, CALLBACKS = create_agent(configuration, logger, MCP_CLIENT_MANAGER, session_manager)
             CURRENT_SESSION_ID = session_id
 
         except Exception as err:
             logger.error(
                 "Failed to initialize agent", extra={"rawErrorMessage": str(err)}
             )
-            raise err
+            if MCP_CLIENT_MANAGER:
+                MCP_CLIENT_MANAGER.cleanup_connections() #cleanup mcp connection if agent creation fails
+            raise err 
 
     # Clean up metadata originated by the agent from a previous message in the same session
     if CALLBACKS:

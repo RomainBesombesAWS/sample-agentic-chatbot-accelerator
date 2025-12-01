@@ -32,6 +32,7 @@ export interface AgentCoreApisProps {
     readonly agentCoreRuntimeTable: dynamodb.Table;
     readonly agentCoreSummaryTable: dynamodb.Table;
     readonly toolRegistryTable: dynamodb.Table;
+    readonly mcpServerRegistryTable: dynamodb.Table;
     agentCoreExecutionRole: iam.Role;
 }
 
@@ -76,6 +77,7 @@ export class AgentCoreApis extends Construct {
                 AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
                 AGENT_CORE_SUMMARY_TABLE: props.agentCoreSummaryTable.tableName,
                 TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
+                MCP_SERVER_REGISTRY_TABLE: props.mcpServerRegistryTable.tableName,
                 ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
                 STACK_TAG: transformedTags.Stack || "logos",
                 ENVIRONMENT_TAG: transformedTags.Environment || "",
@@ -97,7 +99,10 @@ export class AgentCoreApis extends Construct {
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
                 actions: ["dynamodb:Scan"],
-                resources: [props.toolRegistryTable.tableArn],
+                resources: [
+                    props.toolRegistryTable.tableArn,
+                    props.mcpServerRegistryTable.tableArn,
+                ],
             }),
         );
         props.agentCoreRuntimeTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
@@ -582,6 +587,7 @@ export class AgentCoreApis extends Construct {
                 AGENT_CORE_RUNTIME_ROLE_ARN: props.agentCoreExecutionRole.roleArn,
                 AGENT_CORE_RUNTIME_TABLE: props.agentCoreRuntimeTable.tableName,
                 TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
+                MCP_SERVER_REGISTRY_TABLE: props.mcpServerRegistryTable.tableName,
                 ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
                 ENVIRONMENT_TAG: transformedTags.Environment,
                 STACK_TAG: transformedTags.Stack,

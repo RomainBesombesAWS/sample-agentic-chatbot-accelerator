@@ -91,6 +91,14 @@ export function getConfig(): SystemConfig {
             //     description: "Example MCP server for demonstration",
             //     runtimeID: "runtime_001",
             // },
+            {
+                name: "mcp_server_iam",
+                mcpUrl: 
+                    "https://bedrock-agentcore.us-east-1.amazonaws.com/runtimes/arn%3Aaws%3Abedrock-agentcore%3Aus-east-1%3A207567795090%3Aruntime%2Fmcp_server_iam-K0VJjIGNxs/invocations?qualifier=DEFAULT",
+                // identityName: "example_identity",
+                description: "Example MCP server for demonstration",
+                // runtimeID: "runtime_001",
+            },
         ],
 
         ingestionLambdaProps: {

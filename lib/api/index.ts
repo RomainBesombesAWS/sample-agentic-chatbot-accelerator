@@ -120,6 +120,7 @@ export class ChatbotApi extends Construct {
             agentCoreRuntimeTable: chatTables.agentCoreRuntimeTable,
             agentCoreSummaryTable: chatTables.agentCoreSummaryTable,
             toolRegistryTable: chatTables.toolRegistryTable,
+            mcpServerRegistryTable: chatTables.mcpServerRegistryTable,
             agentCoreExecutionRole: props.agentCoreExecutionRole,
         });
 
