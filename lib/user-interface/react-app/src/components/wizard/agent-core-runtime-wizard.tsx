@@ -335,7 +335,7 @@ export default function AgentCoreRuntimeCreatorWizard({
             label: agent.agentName,
             value: agent.agentName,
         }));
-    
+
     const availableMcpServersOptions = availableMcpServers
         .filter((mcpServer) => !config.mcpServers.includes(mcpServer.name))
         .map((mcpServer) => ({
@@ -765,7 +765,7 @@ export default function AgentCoreRuntimeCreatorWizard({
             content: (
                 <Container header={<Header variant="h2">Configure MCP Servers</Header>}>
                     <SpaceBetween direction="vertical" size="l">
-                        <FormField 
+                        <FormField
                             label="Available MCP Servers"
                             description="Model Context Protocol servers provide additional capabilities to your agent"
                         >
@@ -798,7 +798,7 @@ export default function AgentCoreRuntimeCreatorWizard({
                                             cell: (item) => item.name,
                                         },
                                         {
-                                            id: "identityName", 
+                                            id: "identityName",
                                             header: "Identity Name",
                                             cell: (item) => item.identityName,
                                         },

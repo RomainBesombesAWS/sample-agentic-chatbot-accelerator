@@ -17,10 +17,10 @@ from opentelemetry.context import attach
 from src.agentcore_memory import create_session_manager
 from src.data_source import parse_configuration
 from src.factory import create_agent
+from src.mcp_client import MCPClientManager
 from src.runner import StrandsAgentCaller
 from src.types import ChatbotAction, EStreamEvent, Token
 from src.utils import JSONFormatter
-from src.mcp_client import MCPClientManager
 
 handler = logging.StreamHandler(sys.stdout)
 handler.setFormatter(JSONFormatter())
@@ -210,7 +210,9 @@ async def invoke(payload, context: RequestContext):
 
             # Init MCP Clients if provided in agent config
             if configuration.mcpServers:
-                MCP_CLIENT_MANAGER = MCPClientManager(mcp_servers=configuration.mcpServers, logger=logger)
+                MCP_CLIENT_MANAGER = MCPClientManager(
+                    mcp_servers=configuration.mcpServers, logger=logger
+                )
                 MCP_CLIENT_MANAGER.init_mcp_clients()
 
             # Create session manager if memory is enabled
@@ -227,7 +229,9 @@ async def invoke(payload, context: RequestContext):
                     region_name=AWS_REGION,
                 )
 
-            AGENT, CALLBACKS = create_agent(configuration, logger, MCP_CLIENT_MANAGER, session_manager)
+            AGENT, CALLBACKS = create_agent(
+                configuration, logger, MCP_CLIENT_MANAGER, session_manager
+            )
             CURRENT_SESSION_ID = session_id
 
         except Exception as err:
@@ -235,8 +239,8 @@ async def invoke(payload, context: RequestContext):
                 "Failed to initialize agent", extra={"rawErrorMessage": str(err)}
             )
             if MCP_CLIENT_MANAGER:
-                MCP_CLIENT_MANAGER.cleanup_connections() #cleanup mcp connection if agent creation fails
-            raise err 
+                MCP_CLIENT_MANAGER.cleanup_connections()  # cleanup mcp connection if agent creation fails
+            raise err
 
     # Clean up metadata originated by the agent from a previous message in the same session
     if CALLBACKS:

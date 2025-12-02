@@ -443,4 +443,3 @@ TOOL_FACTORY_MAP = {
 # Replace the hardcoded AVAILABLE_TOOLS with:
 AVAILABLE_TOOLS: dict[str, dict[str, Any]] = _load_tools_from_dynamodb()
 AVAILABLE_MCPS: dict[str, dict[str, Any]] = _load_mcps_from_dynamodb()
-

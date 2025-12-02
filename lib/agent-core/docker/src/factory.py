@@ -21,14 +21,13 @@ from strands.models import BedrockModel
 
 from .callbacks import AgentCallbacks
 from .constants import RETRIEVE_FROM_KB_PREFIX
+from .mcp_client import MCPClientManager
 from .types import (
     AgentConfiguration,
     EConversationManagerType,
     ModelConfiguration,
     RetrievalConfiguration,
 )
-
-from .mcp_client import MCPClientManager
 
 if TYPE_CHECKING:
     from logging import Logger
@@ -48,9 +47,9 @@ MODELS_WITHOUT_TOP_P = {"anthropic.claude-haiku-4-5-20251001-v1:0"}
 
 def create_agent(
     configuration: AgentConfiguration,
-    logger: Logger, 
+    logger: Logger,
     mcp_client_manager: MCPClientManager | None,
-    session_manager=None
+    session_manager=None,
 ) -> tuple[Agent, AgentCallbacks]:
     """Create Strands Agent"""
     model = _create_model(configuration.modelInferenceParameters)
@@ -168,7 +167,11 @@ def _initialize_custom_tools(agent_configuration: AgentConfiguration, logger: Lo
     return agent_tools
 
 
-def _initialize_tools(agent_configuration: AgentConfiguration, mcp_client_manager:MCPClientManager, logger: Logger):
+def _initialize_tools(
+    agent_configuration: AgentConfiguration,
+    mcp_client_manager: MCPClientManager,
+    logger: Logger,
+):
     """
     Initialize tools from the agent configuration.
     Creates a unified list that combines MCP tools + custom local tools
@@ -181,9 +184,9 @@ def _initialize_tools(agent_configuration: AgentConfiguration, mcp_client_manage
     mcp_tools = []
     if mcp_client_manager:
         mcp_tools = mcp_client_manager.load_mcp_tools()
-    
+
     custom_tools = _initialize_custom_tools(agent_configuration, logger)
-    
+
     logger.info(
         f"Found {len(mcp_tools)} MCP tools and {len(custom_tools)} custom tools."
     )

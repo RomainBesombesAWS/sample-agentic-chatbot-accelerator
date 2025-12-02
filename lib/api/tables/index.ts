@@ -158,8 +158,8 @@ export class ChatbotDynamoDBTables extends Construct {
                 config.mcpServerRegistry.map((server) => ({
                     McpServerName: server.name,
                     McpUrl: server.mcpUrl,
-                    //...(server.identityName && { IdentityName: server.identityName }), //ommitted if not provided in config
-                    //...(server.runtimeID && { RuntimeID: server.runtimeID }), //ommitted if not provided in config
+                    //...(server.identityName && { IdentityName: server.identityName }), //omitted if not provided in config
+                    //...(server.runtimeID && { RuntimeID: server.runtimeID }), //omitted if not provided in config
                     Description: server.description,
                 })),
             ),
