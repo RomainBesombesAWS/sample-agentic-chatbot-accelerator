@@ -37,7 +37,6 @@ class MCPClientManager:
             )
 
         try:
-            self.logger.info(AVAILABLE_MCPS)
             mcp_url = AVAILABLE_MCPS[mcp_server_name]["McpUrl"]
             self.logger.info(
                 f"initializing {mcp_server_name} MCP server with URL: {mcp_url}"

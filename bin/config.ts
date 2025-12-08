@@ -84,9 +84,14 @@ export function getConfig(): SystemConfig {
         mcpServerRegistry: [
             // Example MCP server configuration
             // {
-            //     name: "mcp_server_iam",
-            //     mcpUrl: "https://bedrock-agentcore.{region_name}.amazonaws.com/...",
-            //     description: "Example MCP server for demonstration",
+            //     name: "mcp_server_runtime",
+            //     mcpUrl: "https://bedrock-agentcore.{region_name}.amazonaws.com/runtimes/{runtime_arn}/invocations?qualifier={endpoint_name}",
+            //     description: "Example MCP server deployed on Agentcore Runtime,
+            // },
+            // {
+            //     name: "mcp_server_gateway",
+            //     mcpUrl: "https://{gateway_id}.gateway.bedrock-agentcore.{region_name}.amazonaws.com/mcp",
+            //     description: "Example MCP server deployed on Agentcore Gateway",
             // },
         ],
 

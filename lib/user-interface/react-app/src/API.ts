@@ -100,7 +100,6 @@ export type McpServer = {
   __typename: "McpServer",
   name: string,
   mcpUrl: string,
-  identityName: string,
   description: string,
 };
 
@@ -524,7 +523,6 @@ export type ListAvailableMcpServersQuery = {
     __typename: "McpServer",
     name: string,
     mcpUrl: string,
-    identityName: string,
     description: string,
   } > | null,
 };

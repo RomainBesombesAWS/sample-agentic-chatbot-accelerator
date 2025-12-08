@@ -145,9 +145,7 @@ interface Tool {
 interface McpServer {
     name: string;
     mcpUrl: string;
-    identityName?: string;
     description: string;
-    runtimeID?: string;
 }
 
 interface IngestionLambdaProps {

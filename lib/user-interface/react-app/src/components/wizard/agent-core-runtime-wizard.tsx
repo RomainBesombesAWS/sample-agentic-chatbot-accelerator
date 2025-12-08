@@ -349,7 +349,7 @@ export default function AgentCoreRuntimeCreatorWizard({
         return {
             name: serverName,
             description: serverInfo?.description || "No description available",
-            identityName: serverInfo?.identityName || "Unknown",
+            // identityName: serverInfo?.identityName || "Unknown",
             mcpUrl: serverInfo?.mcpUrl || "",
         };
     });
@@ -797,11 +797,11 @@ export default function AgentCoreRuntimeCreatorWizard({
                                             header: "Server Name",
                                             cell: (item) => item.name,
                                         },
-                                        {
-                                            id: "identityName",
-                                            header: "Identity Name",
-                                            cell: (item) => item.identityName,
-                                        },
+                                        // {
+                                        //     id: "identityName",
+                                        //     header: "Identity Name",
+                                        //     cell: (item) => item.identityName,
+                                        // },
                                         {
                                             id: "description",
                                             header: "Description",

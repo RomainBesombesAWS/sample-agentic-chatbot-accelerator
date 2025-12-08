@@ -162,7 +162,6 @@ export const listAvailableMcpServers = /* GraphQL */ `query ListAvailableMcpServ
   listAvailableMcpServers {
     name
     mcpUrl
-    identityName
     description
     __typename
   }

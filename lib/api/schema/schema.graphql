@@ -79,7 +79,6 @@ type Tool @aws_cognito_user_pools {
 type McpServer @aws_cognito_user_pools {
     name: String!
     mcpUrl: String!
-    identityName: String!
     description: String!
 }
 

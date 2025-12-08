@@ -51,7 +51,7 @@ def list_mcp_servers(user_id: str) -> Sequence[Mapping]:
         {
             "name": elem.get("McpServerName", ""),
             "mcpUrl": elem.get("McpUrl", ""),
-            "identityName": elem.get("IdentityName", ""),
+            # "identityName": elem.get("IdentityName", ""),
             "description": elem.get("Description", ""),
         }
         for elem in response.get("Items", [])
