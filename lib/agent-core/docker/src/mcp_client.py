@@ -48,7 +48,8 @@ class MCPClientManager:
                     credentials=CREDENTIALS,
                     service="bedrock-agentcore",
                     region=os.environ.get("AWS_REGION"),
-                )
+                ),
+                prefix=mcp_server_name
             )
 
             self.logger.info(

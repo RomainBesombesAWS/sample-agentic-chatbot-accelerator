@@ -32,6 +32,7 @@ The following table documents the [GraphQL API schema](../../lib/api/schema/sche
 | updateMetadata | Mutation | Update the metadata of a single document | Yes | User authenticated via Cognito |  |
 | batchUpdateMetadata | Mutation | Update the metadata of a set of documents | Yes | User authenticated via Cognito | Used to upload the metadata as JSONL |
 | listAvailableTools | Query | List the AI tools that can be attached to an agent | Yes | User authenticated via Cognito |  |
+| listAvailableMcpServers | Query | List the MCP Servers that can be attached to an agent | Yes | User authenticated via Cognito |  |
 | listRuntimeAgents | Query | List AgentCore runtimes | Yes | User authenticated via Cognito | This filters on AWS tags: stack name and environment |
 | getRuntimeConfigurationByVersion | Query | Get the configuration (model, agent instructions, tools, and knowledge bases) associated with a specific runtime version | Yes | User authenticated via Cognito |  |
 | getRuntimeConfigurationByQualifier | Query | Get the configuration (model, agent instructions, tools, and knowledge bases) associated with a specific endpoint label | Yes | User authenticated via Cognito | Qualifier = endpoint name |

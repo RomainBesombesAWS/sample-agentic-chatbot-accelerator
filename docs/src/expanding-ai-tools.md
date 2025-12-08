@@ -12,6 +12,33 @@ The tool system consists of three main components:
 
 ## Tool Types
 
+### MCP-Based Tools
+Model Context Protocol (MCP) servers provide external tool capabilities that can be integrated into your agents. To include MCP server tools, you need to create an MCP server **in the same AWS region and account used to deploy the agentic-chatbot-accelerator stack.**
+
+#### Supported MCP Hosting Options
+The system supports two types of MCP hosting options:
+
+**AgentCore Runtime** - Host your MCP server on Bedrock AgentCore Runtime with AWS IAM for Inbound Authorization. [Example](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/02-AgentCore-gateway/01-transform-lambda-into-mcp-tools/02-gateway-target-lambda-iam.ipynb).
+
+**AgentCore Gateway** - Host your MCP server on Bedrock AgentCore Gateway with AWS IAM for Inbound Authorization. [Example](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/01-AgentCore-runtime/02-hosting-MCP-server/hosting_mcp_server_iam_auth.ipynb)
+
+#### Configuration
+Add MCP server details in the `bin/config.ts` file:
+```json
+// Example MCP server configuration
+{
+  name: "mcp_server_runtime",
+  mcpUrl: "https://bedrock-agentcore.{region_name}.amazonaws.com/runtimes/{runtime_arn}/invocations?qualifier={endpoint_name}",
+  description: "Example MCP server deployed on Agentcore Runtime",
+},
+{
+  name: "mcp_server_gateway", 
+  mcpUrl: "https://{gateway_id}.gateway.bedrock-agentcore.{region_name}.amazonaws.com/mcp",
+  description: "Example MCP server deployed on Agentcore Gateway",
+}
+```
+
+
 ### Function-Based Tools
 Simple tools implemented as decorated Python functions:
 
@@ -39,7 +66,7 @@ class MyTool(AbstractToolObject):
         return result
 ```
 
-## Adding New Tools
+## Adding New Custom Tools
 
 ### 1. Implement Tool Logic
 
