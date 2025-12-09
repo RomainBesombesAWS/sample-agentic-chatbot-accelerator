@@ -19,6 +19,10 @@ logger = Logger(service="graphQL-strandsCfgRoute")
 TOOL_TABLE = boto3.resource("dynamodb").Table(os.environ["TOOL_REGISTRY_TABLE"])  # type: ignore
 MCP_SERVER_TABLE = boto3.resource("dynamodb").Table(os.environ["MCP_SERVER_REGISTRY_TABLE"])  # type: ignore
 
+# ----------------------- Environment Variables ---------------------- #
+REGION_NAME = os.environ["REGION_NAME"]
+# -------------------------------------------------------------------- #
+
 
 # ---- Queries ---- #
 @router.resolver(field_name="listAvailableTools")
@@ -54,4 +58,8 @@ def list_mcp_servers(user_id: str) -> Sequence[Mapping]:
             "description": elem.get("Description", ""),
         }
         for elem in response.get("Items", [])
+        if REGION_NAME
+        in elem.get(
+            "McpUrl", ""
+        )  # only display mcp servers that are in the same region as the stack
     ]

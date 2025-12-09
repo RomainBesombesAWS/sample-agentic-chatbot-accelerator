@@ -43,6 +43,8 @@ ACC_CLIENT = boto3.client(
     "bedrock-agentcore-control", region_name=os.environ.get("AWS_REGION")
 )
 ACCOUNT_ID = os.environ.get("accountId")
+REGION_NAME = os.environ.get("AWS_REGION")
+
 
 # -------------------------------------------------------------------- #
 
@@ -421,9 +423,12 @@ def _load_mcps_from_dynamodb() -> dict[str, dict[str, Any]]:
     while True:
         for item in response.get("Items", []):
             mcp_server_name = item.get("McpServerName", "")
-            mcp_servers[mcp_server_name] = {
-                "McpUrl": item.get("McpUrl", ""),
-            }
+            if REGION_NAME in item.get(
+                "McpUrl", ""
+            ):  # only use mcp servers deployed in the same region.
+                mcp_servers[mcp_server_name] = {
+                    "McpUrl": item.get("McpUrl", ""),
+                }
 
         # Check if there are more items to scan
         if "LastEvaluatedKey" not in response:
