@@ -22,19 +22,44 @@ from mcp.client.streamable_http import (
     StreamableHTTPTransport,
     streamablehttp_client,
 )
+
+# Note: _httpx_utils is a private module in the MCP library. This import may
+# need updating if the MCP library restructures its internals in future versions.
 from mcp.shared._httpx_utils import McpHttpClientFactory, create_mcp_http_client
 from mcp.shared.message import SessionMessage
 
 
 class SigV4HTTPXAuth(httpx.Auth):
-    """HTTPX Auth class that signs requests with AWS SigV4."""
+    """
+    HTTPX Auth class that signs requests with AWS SigV4.
+
+    This auth handler can be used with any HTTPX client to automatically
+    sign requests using AWS Signature Version 4.
+
+    Args:
+        credentials: AWS credentials for signing requests.
+        service: AWS service name (e.g., 'bedrock-agentcore', 'lambda').
+        region: AWS region (e.g., 'us-east-1').
+
+    Raises:
+        ValueError: If credentials, service, or region are not provided.
+    """
+
+    __slots__ = ("credentials", "service", "region", "signer")
 
     def __init__(
         self,
         credentials: Credentials,
         service: str,
         region: str,
-    ):
+    ) -> None:
+        if not credentials:
+            raise ValueError("AWS credentials are required for SigV4 signing")
+        if not service:
+            raise ValueError("AWS service name is required for SigV4 signing")
+        if not region:
+            raise ValueError("AWS region is required for SigV4 signing")
+
         self.credentials = credentials
         self.service = service
         self.region = region
@@ -43,8 +68,18 @@ class SigV4HTTPXAuth(httpx.Auth):
     def auth_flow(
         self, request: httpx.Request
     ) -> Generator[httpx.Request, httpx.Response, None]:
-        """Signs the request with SigV4 and adds the signature to the request headers."""
+        """
+        Signs the request with SigV4 and adds the signature to the request headers.
 
+        Args:
+            request: The HTTPX request to sign.
+
+        Yields:
+            The signed request with SigV4 authorization headers.
+
+        Raises:
+            RuntimeError: If request signing fails.
+        """
         # Create an AWS request
         headers = dict(request.headers)
         # Header 'connection' = 'keep-alive' is not used in calculating the request
@@ -59,7 +94,13 @@ class SigV4HTTPXAuth(httpx.Auth):
         )
 
         # Sign the request with SigV4
-        self.signer.add_auth(aws_request)
+        try:
+            self.signer.add_auth(aws_request)
+        except Exception as e:
+            raise RuntimeError(
+                f"Failed to sign request with SigV4 for service '{self.service}' "
+                f"in region '{self.region}': {e}"
+            ) from e
 
         # Add the signature header to the original request
         request.headers.update(dict(aws_request.headers))
@@ -73,6 +114,10 @@ class StreamableHTTPTransportWithSigV4(StreamableHTTPTransport):
 
     This transport enables communication with MCP servers that authenticate using AWS IAM,
     such as servers behind a Lambda function URL or API Gateway.
+
+    Note: This class is available for direct transport instantiation when fine-grained
+    control is needed. For most use cases, prefer the `streamablehttp_client_with_sigv4`
+    async context manager function which provides a simpler interface.
     """
 
     def __init__(
