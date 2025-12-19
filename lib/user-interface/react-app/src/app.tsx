@@ -10,6 +10,7 @@ import Playground from "./pages/chatbot/playground";
 import NotFound from "./pages/not-found";
 import "./styles/app.scss";
 
+import AgentCoreCreatePage from "./pages/admin/agent-core-create";
 import AgentCoreManagerPage from "./pages/admin/agent-core-manager";
 import DocumentManagerPage from "./pages/admin/documents";
 import KnowledgeBaseManagerPage from "./pages/admin/kb-manager";
@@ -32,6 +33,7 @@ function App() {
                         <Route path="/documents" element={<DocumentManagerPage />} />
                         <Route path="/knowledgebase" element={<KnowledgeBaseManagerPage />} />
                         <Route path="/agent-core" element={<AgentCoreManagerPage />} />
+                        <Route path="/agent-core/create" element={<AgentCoreCreatePage />} />
                         <Route path="*" element={<NotFound />} />
                     </Routes>
                 </div>

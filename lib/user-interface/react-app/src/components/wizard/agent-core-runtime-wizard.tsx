@@ -25,12 +25,12 @@ import {
     Wizard,
 } from "@cloudscape-design/components";
 import ReactMarkdown from "react-markdown";
-import { KnowledgeBase, RuntimeSummary, Tool, McpServer } from "../../API";
+import { KnowledgeBase, McpServer, RuntimeSummary, Tool } from "../../API";
 import { AppContext } from "../../common/app-context";
 import {
     listAgentEndpoints as listAgentEndpointsQuery,
-    listAvailableTools as listAvailableToolsQuery,
     listAvailableMcpServers as listAvailableMcpServersQuery,
+    listAvailableTools as listAvailableToolsQuery,
     listKnowledgeBases as listKnowledgeBasesQuery,
     listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
@@ -161,7 +161,6 @@ export default function AgentCoreRuntimeCreatorWizard({
             },
         }));
     };
-
 
     const addMcpServer = (serverName: string | undefined) => {
         if (!serverName || config.mcpServers.includes(serverName)) return;
@@ -981,34 +980,27 @@ export default function AgentCoreRuntimeCreatorWizard({
 
     return (
         <>
-            <Modal
-                visible={true}
-                onDismiss={onCancel}
-                header="Create AgentCore Runtime Endpoint"
-                size="max"
-            >
-                <Wizard
-                    i18nStrings={{
-                        stepNumberLabel: (stepNumber) => `Step ${stepNumber}`,
-                        collapsedStepsLabel: (stepNumber, stepsCount) =>
-                            `Step ${stepNumber} of ${stepsCount}`,
-                        navigationAriaLabel: "Steps",
-                        cancelButton: "Cancel",
-                        previousButton: "Previous",
-                        nextButton: "Next",
-                        submitButton: isCreating ? "Creating..." : "Create Runtime",
-                    }}
-                    onNavigate={({ detail }) => setActiveStepIndex(detail.requestedStepIndex)}
-                    activeStepIndex={activeStepIndex}
-                    onCancel={onCancel}
-                    onSubmit={() => onSubmit(config)}
-                    steps={steps.map((step) => ({
-                        title: step.title,
-                        content: step.content,
-                    }))}
-                    isLoadingNextStep={!isStepValid(activeStepIndex) || isCreating}
-                />
-            </Modal>
+            <Wizard
+                i18nStrings={{
+                    stepNumberLabel: (stepNumber) => `Step ${stepNumber}`,
+                    collapsedStepsLabel: (stepNumber, stepsCount) =>
+                        `Step ${stepNumber} of ${stepsCount}`,
+                    navigationAriaLabel: "Steps",
+                    cancelButton: "Cancel",
+                    previousButton: "Previous",
+                    nextButton: "Next",
+                    submitButton: isCreating ? "Creating..." : "Create Runtime",
+                }}
+                onNavigate={({ detail }) => setActiveStepIndex(detail.requestedStepIndex)}
+                activeStepIndex={activeStepIndex}
+                onCancel={onCancel}
+                onSubmit={() => onSubmit(config)}
+                steps={steps.map((step) => ({
+                    title: step.title,
+                    content: step.content,
+                }))}
+                isLoadingNextStep={!isStepValid(activeStepIndex) || isCreating}
+            />
 
             <Modal
                 visible={configureModalVisible}

@@ -23,13 +23,13 @@ import {
 } from "@cloudscape-design/components";
 import CopyToClipboard from "@cloudscape-design/components/copy-to-clipboard";
 import { useCallback, useContext, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { generateClient } from "aws-amplify/api";
 import { RuntimeSummary } from "../../API";
 import { AppContext } from "../../common/app-context";
 import { Utils } from "../../common/utils";
 import {
-    createAgentCoreRuntime as createAgentCoreRuntimeMut,
     deleteAgentRuntimeEndpoints as deleteAgentRuntimeEndpointsMut,
     deleteAgentRuntime as deleteAgentRuntimeMut,
     resetFavoriteRuntime as resetFavoriteRuntimeMut,
@@ -44,7 +44,6 @@ import {
     listRuntimeAgents as listRuntimeAgentsQuery,
 } from "../../graphql/queries";
 import { receiveUpdateNotification } from "../../graphql/subscriptions";
-import AgentCoreRuntimeCreatorWizard from "../wizard/agent-core-runtime-wizard";
 import { AgentCoreRuntimeConfiguration } from "../wizard/types";
 import DeleteAgentModal from "./agent-core/delete-agent-modal";
 import TagVersionModal from "./agent-core/tag-version-modal";
@@ -56,16 +55,13 @@ export interface AgentManagerProps {
 
 export default function AgentCoreEndpointManager(props: AgentManagerProps) {
     const appContext = useContext(AppContext);
+    const navigate = useNavigate();
 
     // States
     const [agents, setAgents] = useState<RuntimeSummary[]>([]);
     const [selectedItems, setSelectedItems] = useState<RuntimeSummary[]>([]);
     const [preferences, setPreferences] = useState({ pageSize: 20 });
     const [isLoading, setIsLoading] = useState<boolean>(false);
-    const [showCreateWizard, setShowCreateWizard] = useState(false);
-    const [isCreating, setIsCreating] = useState(false);
-    const [initialConfigForNewVersion, setInitialConfigForNewVersion] =
-        useState<AgentCoreRuntimeConfiguration | null>(null);
     const [showTagModal, setShowTagModal] = useState(false);
     const [availableVersions, setAvailableVersions] = useState<string[]>([]);
     const [isTagging, setIsTagging] = useState(false);
@@ -184,47 +180,6 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
         }
     };
 
-    const handleCreateAgent = async (config: AgentCoreRuntimeConfiguration) => {
-        setIsCreating(true);
-        try {
-            const { agentName, ...configValues } = config;
-            await apiClient.graphql({
-                query: createAgentCoreRuntimeMut,
-                variables: {
-                    agentName: config.agentName,
-                    configValue: JSON.stringify(configValues),
-                },
-            });
-
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-
-            setShowCreateWizard(false);
-            await fetchAgents(); // Refresh the list
-
-            const subscription = apiClient
-                .graphql({
-                    query: receiveUpdateNotification,
-                    variables: { agentName: config.agentName },
-                })
-                .subscribe({
-                    next: (data) => {
-                        if (data.data?.receiveUpdateNotification?.agentName === config.agentName) {
-                            fetchAgents(); // Refresh to show "Ready" status
-                            subscription.unsubscribe();
-                        }
-                    },
-                    error: (error) => {
-                        console.error("Subscription error:", error);
-                        subscription.unsubscribe();
-                    },
-                });
-        } catch (error) {
-            console.error("Failed to create agent:", error);
-        } finally {
-            setIsCreating(false);
-        }
-    };
-
     const handleCreateNewVersion = async () => {
         if (selectedItems.length === 1) {
             const agent = selectedItems[0];
@@ -238,8 +193,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
             ) as AgentCoreRuntimeConfiguration;
             config.agentName = agent.agentName;
 
-            setInitialConfigForNewVersion(config);
-            setShowCreateWizard(true);
+            navigate("/agent-core/create", { state: { initialData: config } });
         }
     };
 
@@ -528,7 +482,9 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
             empty: (
                 <EmptyState
                     title="No agents found"
-                    action={<Button onClick={() => setShowCreateWizard(true)}>Create Agent</Button>}
+                    action={
+                        <Button onClick={() => navigate("/agent-core/create")}>Create Agent</Button>
+                    }
                 />
             ),
             noMatch: (
@@ -583,10 +539,7 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                                     <Button
                                         iconName="add-plus"
                                         variant="inline-link"
-                                        onClick={() => {
-                                            setInitialConfigForNewVersion(null);
-                                            setShowCreateWizard(true);
-                                        }}
+                                        onClick={() => navigate("/agent-core/create")}
                                     >
                                         New Agent
                                     </Button>
@@ -770,14 +723,6 @@ export default function AgentCoreEndpointManager(props: AgentManagerProps) {
                     ]}
                 />
             </Container>
-            {showCreateWizard && (
-                <AgentCoreRuntimeCreatorWizard
-                    onSubmit={handleCreateAgent}
-                    onCancel={() => setShowCreateWizard(false)}
-                    isCreating={isCreating}
-                    initialData={initialConfigForNewVersion || undefined}
-                />
-            )}
             {showTagModal && selectedItems.length === 1 && (
                 <TagVersionModal
                     visible={showTagModal}
