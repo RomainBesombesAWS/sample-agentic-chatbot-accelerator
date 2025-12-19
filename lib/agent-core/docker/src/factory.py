@@ -5,7 +5,7 @@
 # ------------------------------------------------------------------------ #
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from strands import Agent
 from strands.agent.conversation_manager import (
@@ -49,9 +49,20 @@ def create_agent(
     configuration: AgentConfiguration,
     logger: Logger,
     mcp_client_manager: MCPClientManager | None,
-    session_manager=None,
+    session_manager: Any | None = None,
 ) -> tuple[Agent, AgentCallbacks]:
-    """Create Strands Agent"""
+    """
+    Create and configure a Strands Agent with tools, callbacks, and conversation management.
+
+    Args:
+        configuration: Agent configuration including model parameters, tools, and instructions.
+        logger: Logger instance for logging agent initialization and callbacks.
+        mcp_client_manager: Optional MCP client manager for loading MCP tools.
+        session_manager: Optional session manager for conversation state persistence.
+
+    Returns:
+        A tuple containing the configured Agent and its AgentCallbacks handler.
+    """
     model = _create_model(configuration.modelInferenceParameters)
 
     agent = Agent(
@@ -81,8 +92,18 @@ def create_agent(
 
 
 def _create_model(configuration: ModelConfiguration) -> BedrockModel:
-    model_args = {
+    """
+    Create a BedrockModel instance from the model configuration.
+
+    Args:
+        configuration: Model configuration including model ID and inference parameters.
+
+    Returns:
+        A configured BedrockModel instance.
+    """
+    model_args: dict[str, Any] = {
         "model_id": configuration.modelId,
+        # TODO: Re-enable prompt caching when fully supported
         # "cache_prompt": (
         #     "default" if configuration.modelId in MODELS_THAT_SUPPORT_CACHING else None
         # ),
@@ -127,13 +148,39 @@ def _create_conversation_manager(
     return out
 
 
-def _initialize_custom_tools(agent_configuration: AgentConfiguration, logger: Logger):
+def _initialize_custom_tools(
+    agent_configuration: AgentConfiguration, logger: Logger
+) -> list[Any]:
+    """
+    Initialize custom tools defined in the agent configuration.
+
+    Handles two types of tools:
+    - Knowledge Base retrieval tools (RETRIEVE_FROM_KB_PREFIX)
+    - Standard tools and sub-agent invocation tools (INVOKE_SUBAGENT_PREFIX)
+
+    Args:
+        agent_configuration: Agent configuration containing tool definitions and parameters.
+        logger: Logger instance for logging tool initialization.
+
+    Returns:
+        List of initialized tool instances.
+
+    Raises:
+        KeyError: If a tool is missing from toolParameters.
+    """
+    # Import here to avoid circular dependency between factory and registry modules
     from .constants import INVOKE_SUBAGENT_PREFIX, RETRIEVE_FROM_KB_PREFIX
     from .registry import AVAILABLE_TOOLS
 
-    agent_tools = []
+    agent_tools: list[Any] = []
     for tool_name in agent_configuration.tools:
-        params = agent_configuration.toolParameters[tool_name]
+        if tool_name not in agent_configuration.toolParameters:
+            logger.warning(f"Tool '{tool_name}' not found in toolParameters, skipping")
+            continue
+
+        # Copy params to avoid mutating the original configuration
+        params = agent_configuration.toolParameters[tool_name].copy()
+
         if tool_name.startswith(RETRIEVE_FROM_KB_PREFIX):
             kb_id = params["kb_id"]
             retrieval_cfg = RetrievalConfiguration.model_validate(
@@ -143,9 +190,11 @@ def _initialize_custom_tools(agent_configuration: AgentConfiguration, logger: Lo
             tool = tool_factory(kb_id=kb_id, cfg=retrieval_cfg)
 
             agent_tools.append(tool)
-
             logger.info(f"Connected knowledge base {kb_id} to the agent")
-        if tool_name in AVAILABLE_TOOLS or tool_name.startswith(INVOKE_SUBAGENT_PREFIX):
+
+        elif tool_name in AVAILABLE_TOOLS or tool_name.startswith(
+            INVOKE_SUBAGENT_PREFIX
+        ):
             record = (
                 AVAILABLE_TOOLS[tool_name]
                 if tool_name in AVAILABLE_TOOLS
@@ -153,35 +202,42 @@ def _initialize_custom_tools(agent_configuration: AgentConfiguration, logger: Lo
             )
             tool_factory = record["factory"]
             logger.info(
-                f"Initializing the tool named [{tool_name}]",
-                extra={"parameters": agent_configuration.toolParameters.get(tool_name)},
+                f"Initializing tool '{tool_name}'",
+                extra={"parameters": params},
             )
             if record.get("invokes_sub_agent", False):
                 logger.info("The tool invokes a sub-agent")
 
-            if "invokesSubAgent" in params:
-                del params["invokesSubAgent"]
+            # Remove internal flag before passing to factory
+            params.pop("invokesSubAgent", None)
             agent_tools.append(tool_factory(**params))
-            logger.info(f"Added tool {tool_name} to the agent")
+            logger.info(f"Added tool '{tool_name}' to the agent")
+        else:
+            logger.warning(f"Unknown tool '{tool_name}', skipping")
 
     return agent_tools
 
 
 def _initialize_tools(
     agent_configuration: AgentConfiguration,
-    mcp_client_manager: MCPClientManager,
+    mcp_client_manager: MCPClientManager | None,
     logger: Logger,
-):
+) -> list[Any]:
     """
     Initialize tools from the agent configuration.
-    Creates a unified list that combines MCP tools + custom local tools
+
+    Creates a unified list that combines MCP tools from connected MCP servers
+    with custom local tools defined in the agent configuration.
 
     Args:
-        agent_configuration (AgentConfiguration): The configuration for the agent.
-        logger: Logger instance for logging warnings
-    """
+        agent_configuration: The configuration for the agent containing tool definitions.
+        mcp_client_manager: Optional MCP client manager for loading MCP tools.
+        logger: Logger instance for logging tool initialization.
 
-    mcp_tools = []
+    Returns:
+        Combined list of MCP tools and custom tools.
+    """
+    mcp_tools: list[Any] = []
     if mcp_client_manager:
         mcp_tools = mcp_client_manager.load_mcp_tools()
 

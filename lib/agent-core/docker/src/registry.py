@@ -3,6 +3,18 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ----------------------------------------------------------------------
+"""
+Tool and MCP Server Registry Module.
+
+This module provides:
+- Tool implementations (get_current_time, get_weather_forecast)
+- Tool object classes (RetrieverTool, InvokeSubAgentTool)
+- Tool factory for creating tool instances
+- Registry loading from DynamoDB for tools and MCP servers
+
+The registries are loaded at module initialization from DynamoDB tables
+specified via environment variables (toolRegistry, mcpServerRegistry).
+"""
 from __future__ import annotations
 
 import json
@@ -10,7 +22,7 @@ import os
 import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable
 
 import boto3
 from botocore.exceptions import ClientError
@@ -26,10 +38,11 @@ from .constants import (
 from .types import RetrievalConfiguration
 
 if TYPE_CHECKING:
-    # from logging import Logger
-
     from botocore.client import BaseClient
     from strands.tools.decorator import DecoratedFunctionTool
+
+# --------------------------- CONSTANTS --------------------------- #
+DYNAMODB_SCAN_LIMIT = 100  # Maximum items to retrieve per DynamoDB scan
 
 # --------------------------- AWS CLIENTS --------------------------- #
 BEDROCK_AGENT_CLIENT = boto3.client(
@@ -47,19 +60,54 @@ REGION_NAME = os.environ.get("AWS_REGION")
 
 
 # -------------------------------------------------------------------- #
-
-TOOLS_TABLE = None
-if "toolRegistry" in os.environ:
-    TOOLS_TABLE = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION")).Table(os.environ["toolRegistry"])  # type: ignore
-else:
-    raise ValueError("toolRegistry environment variable is required")
+# DynamoDB Table Access (lazy initialization)
+# -------------------------------------------------------------------- #
+_tools_table = None
+_mcp_server_table = None
 
 
-MCP_SERVER_TABLE = None
-if "mcpServerRegistry" in os.environ:
-    MCP_SERVER_TABLE = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION")).Table(os.environ["mcpServerRegistry"])  # type: ignore
-else:
-    raise ValueError("mcpServerRegistry environment variable is required")
+def _get_tools_table():
+    """
+    Get the DynamoDB tools registry table with lazy initialization.
+
+    Returns:
+        The DynamoDB Table resource for the tool registry.
+
+    Raises:
+        ValueError: If the toolRegistry environment variable is not set.
+    """
+    global _tools_table
+    if _tools_table is None:
+        if "toolRegistry" not in os.environ:
+            raise ValueError(
+                "toolRegistry environment variable is required. "
+                "Set it to the name of your DynamoDB tool registry table."
+            )
+        dynamodb = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION"))
+        _tools_table = dynamodb.Table(os.environ["toolRegistry"])  # type: ignore[union-attr]
+    return _tools_table
+
+
+def _get_mcp_server_table():
+    """
+    Get the DynamoDB MCP server registry table with lazy initialization.
+
+    Returns:
+        The DynamoDB Table resource for the MCP server registry.
+
+    Raises:
+        ValueError: If the mcpServerRegistry environment variable is not set.
+    """
+    global _mcp_server_table
+    if _mcp_server_table is None:
+        if "mcpServerRegistry" not in os.environ:
+            raise ValueError(
+                "mcpServerRegistry environment variable is required. "
+                "Set it to the name of your DynamoDB MCP server registry table."
+            )
+        dynamodb = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION"))
+        _mcp_server_table = dynamodb.Table(os.environ["mcpServerRegistry"])  # type: ignore[union-attr]
+    return _mcp_server_table
 
 
 # -------------------------------------------------------------------- #
@@ -67,14 +115,14 @@ else:
 # -------------------------------------------------------------------- #
 @tool(description=TOOL_DESCRIPTIONS.get("get_current_time"))
 def get_current_time(
-    timezone: str = DEFAULT_TIME_ZONE, format: str = "%Y-%m-%d %H:%M:%S.%f"
+    timezone: str = DEFAULT_TIME_ZONE, time_format: str = "%Y-%m-%d %H:%M:%S.%f"
 ) -> str:
     """
-    Tool for the LLM to know what time it is
+    Tool for the LLM to know what time it is.
 
     Args:
         timezone: The timezone to get the current date and time for (e.g., "UTC", "America/New_York")
-        format: Optional format for the date and time (e.g., %Y-%m-%d %H:%M:%S.%f)
+        time_format: Optional format for the date and time (e.g., %Y-%m-%d %H:%M:%S.%f)
 
     Returns:
         str: Current date-time formatted string
@@ -83,9 +131,9 @@ def get_current_time(
     now_tz = datetime.now(tz=tz.gettz(timezone))
 
     # Convert to string
-    now_tz_str = now_tz.strftime(format)
+    now_tz_str = now_tz.strftime(time_format)
 
-    return f"Current date-time is {now_tz_str} in time zone {timezone}, formatted as {format}"
+    return f"Current date-time is {now_tz_str} in time zone {timezone}, formatted as {time_format}"
 
 
 @tool(description=TOOL_DESCRIPTIONS.get("get_weather_forecast"))
@@ -145,10 +193,13 @@ class AbstractToolObject(ABC):
         return self._tool
 
     @abstractmethod
-    def _tool_implementation(self, **kwargs):
+    def _tool_implementation(self, **kwargs) -> Any:
         """Abstract method that must be implemented by concrete tool classes.
 
         This method should contain the actual implementation logic for the tool.
+
+        Returns:
+            The result of the tool execution.
         """
         pass
 
@@ -237,7 +288,7 @@ class InvokeSubAgentTool(AbstractToolObject):
         self._agent_name = agent_name
         self._agent_runtime_arn = self._fetch_agent_runtime()
         if self._agent_runtime_arn is None:
-            raise RuntimeError(f"Did not found agent name {agent_name}")
+            raise RuntimeError(f"Agent runtime not found for agent name: {agent_name}")
         self._qualifier = qualifier
 
         super().__init__(
@@ -246,8 +297,13 @@ class InvokeSubAgentTool(AbstractToolObject):
             context=True,
         )
 
-    def _fetch_agent_runtime(self) -> Optional[str]:
-        """Map agent name to runtime ARN - assume that agent exists!"""
+    def _fetch_agent_runtime(self) -> str | None:
+        """
+        Map agent name to runtime ARN.
+
+        Returns:
+            The agent runtime ID if found, None otherwise.
+        """
         next_token = None
         agent_runtime_id = None
         while True:
@@ -299,14 +355,11 @@ class InvokeSubAgentTool(AbstractToolObject):
             )
             response_body = response["response"].read()
             sub_agent_response = json.loads(response_body)
-
-            # self._logger.info(
-            #     f"The tool {self._tool.tool_name} generated a final response",
-            #     extra={"agentResponse": sub_agent_response},
-            # )
         except ClientError as err:
-            # self._logger.error("The subagent failed", extra={"errMessage": str(err)})
-            sub_agent_response = f"Error in the sub-agent responsible for {self.get_tool_description()}: {str(err)}"
+            sub_agent_response = (
+                f"Error in the sub-agent responsible for "
+                f"{self.get_tool_description()}: {str(err)}"
+            )
 
         return sub_agent_response
 
@@ -382,11 +435,22 @@ class ToolFactory:
         return tool_instance.tool
 
 
-## Build tool registry from DynamoDB
 def _load_tools_from_dynamodb() -> dict[str, dict[str, Any]]:
-    """Load tools from DynamoDB and map to factory methods."""
-    response = TOOLS_TABLE.scan(Limit=100)  # type: ignore
-    tools = {}
+    """
+    Load tools from DynamoDB and map to factory methods.
+
+    Scans the tool registry table and creates a mapping of tool names
+    to their factory functions and metadata.
+
+    Returns:
+        Dictionary mapping tool names to their configuration and factory functions.
+
+    Raises:
+        ValueError: If the toolRegistry environment variable is not set.
+    """
+    tools_table = _get_tools_table()
+    response = tools_table.scan(Limit=DYNAMODB_SCAN_LIMIT)
+    tools: dict[str, dict[str, Any]] = {}
 
     # Handle pagination for large tool registries
     while True:
@@ -402,7 +466,10 @@ def _load_tools_from_dynamodb() -> dict[str, dict[str, Any]]:
         # Check if there are more items to scan
         if "LastEvaluatedKey" not in response:
             break
-        response = TOOLS_TABLE.scan(Limit=100, ExclusiveStartKey=response["LastEvaluatedKey"])  # type: ignore
+        response = tools_table.scan(
+            Limit=DYNAMODB_SCAN_LIMIT,
+            ExclusiveStartKey=response["LastEvaluatedKey"],
+        )
 
     # Add special tools
     tools[RETRIEVE_FROM_KB_PREFIX] = {
@@ -413,27 +480,42 @@ def _load_tools_from_dynamodb() -> dict[str, dict[str, Any]]:
     return tools
 
 
-## Build MCP registry from DynamoDB
 def _load_mcps_from_dynamodb() -> dict[str, dict[str, Any]]:
-    """Load MCPs from DynamoDB and map to factory methods."""
-    response = MCP_SERVER_TABLE.scan(Limit=100)  # type: ignore
-    mcp_servers = {}
+    """
+    Load MCP servers from DynamoDB.
 
-    # Handle pagination for large tool registries
+    Scans the MCP server registry table and creates a mapping of server names
+    to their URLs. Only includes servers deployed in the same AWS region.
+
+    Returns:
+        Dictionary mapping MCP server names to their configuration.
+
+    Raises:
+        ValueError: If the mcpServerRegistry environment variable is not set.
+    """
+    mcp_server_table = _get_mcp_server_table()
+    response = mcp_server_table.scan(Limit=DYNAMODB_SCAN_LIMIT)
+    mcp_servers: dict[str, dict[str, Any]] = {}
+
+    # Handle pagination for large registries
     while True:
         for item in response.get("Items", []):
             mcp_server_name = item.get("McpServerName", "")
-            if REGION_NAME in item.get(
-                "McpUrl", ""
-            ):  # only use mcp servers deployed in the same region.
+            mcp_url = item.get("McpUrl", "")
+            # Only use MCP servers deployed in the same region
+            # Check if region appears in the URL (e.g., in the endpoint domain)
+            if REGION_NAME and REGION_NAME in mcp_url:
                 mcp_servers[mcp_server_name] = {
-                    "McpUrl": item.get("McpUrl", ""),
+                    "McpUrl": mcp_url,
                 }
 
         # Check if there are more items to scan
         if "LastEvaluatedKey" not in response:
             break
-        response = MCP_SERVER_TABLE.scan(Limit=100, ExclusiveStartKey=response["LastEvaluatedKey"])  # type: ignore
+        response = mcp_server_table.scan(
+            Limit=DYNAMODB_SCAN_LIMIT,
+            ExclusiveStartKey=response["LastEvaluatedKey"],
+        )
 
     return mcp_servers
 
