@@ -32,9 +32,9 @@ app = BedrockAgentCoreApp()
 
 # Global agent variable - initialized once per session
 AGENT = None
-CURRENT_SESSION_ID = None
+CURRENT_SESSION_ID: str | None = None
 CALLBACKS = None
-MCP_CLIENT_MANAGER: MCPClientManager = None
+MCP_CLIENT_MANAGER: MCPClientManager | None = None
 
 MEMORY_ID = os.environ.get("memoryId")
 AWS_REGION = os.environ.get("AWS_REGION")
