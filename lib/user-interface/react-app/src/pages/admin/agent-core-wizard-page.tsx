@@ -4,7 +4,13 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 //
 // -----------------------------------------------------------------------
-import { BreadcrumbGroup, ContentLayout, Header } from "@cloudscape-design/components";
+import {
+    Alert,
+    BreadcrumbGroup,
+    ContentLayout,
+    Header,
+    SpaceBetween,
+} from "@cloudscape-design/components";
 import { generateClient } from "aws-amplify/api";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -27,6 +33,7 @@ export default function AgentCoreWizardPage() {
         undefined,
     );
     const [isLoadingInitialData, setIsLoadingInitialData] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const fromAgentName = searchParams.get("from");
 
@@ -60,6 +67,7 @@ export default function AgentCoreWizardPage() {
 
     const handleSubmit = async (config: AgentCoreRuntimeConfiguration) => {
         setIsCreating(true);
+        setError(null); // Clear previous errors
         try {
             const { agentName, ...configValues } = config;
             await apiClient.graphql({
@@ -73,8 +81,13 @@ export default function AgentCoreWizardPage() {
             // Navigate back to the manager page with subscribeAgent param
             // to trigger the subscription for tracking the creation progress
             navigate(`/agent-core?subscribeAgent=${encodeURIComponent(config.agentName)}`);
-        } catch (error) {
-            console.error("Failed to create agent:", error);
+        } catch (err) {
+            console.error("Failed to create agent:", err);
+            const errorMessage =
+                err instanceof Error
+                    ? err.message
+                    : "An unexpected error occurred while creating the agent.";
+            setError(`Failed to create agent: ${errorMessage}`);
             setIsCreating(false);
         }
     };
@@ -152,13 +165,25 @@ export default function AgentCoreWizardPage() {
                         </Header>
                     }
                 >
-                    <AgentCoreRuntimeCreatorWizard
-                        onSubmit={handleSubmit}
-                        onCancel={handleCancel}
-                        isCreating={isCreating}
-                        initialData={initialData}
-                        asPage={true}
-                    />
+                    <SpaceBetween direction="vertical" size="l">
+                        {error && (
+                            <Alert
+                                type="error"
+                                dismissible
+                                onDismiss={() => setError(null)}
+                                header="Agent creation failed"
+                            >
+                                {error}
+                            </Alert>
+                        )}
+                        <AgentCoreRuntimeCreatorWizard
+                            onSubmit={handleSubmit}
+                            onCancel={handleCancel}
+                            isCreating={isCreating}
+                            initialData={initialData}
+                            asPage={true}
+                        />
+                    </SpaceBetween>
                 </ContentLayout>
             }
         />
