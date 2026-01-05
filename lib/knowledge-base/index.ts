@@ -39,18 +39,29 @@ interface VectorKnowledgeBaseProps {
     readonly shared: Shared;
 }
 
+/**
+ * VectorKnowledgeBase class that sets up a Bedrock Knowledge Base with OpenSearch Serverless vector store
+ *
+ * @export
+ * @class VectorKnowledgeBase
+ * @extends {Construct}
+ *
+ * @property {bedrock.VectorKnowledgeBase} knowledgeBase - The Bedrock Knowledge Base
+ * @property {events.Rule} s3DataSourceRule - EventBridge rule for S3 data source events
+ * @property {dynamodb.Table} kbInventoryTable - DynamoDB table for KB inventory
+ * @property {sqs.Queue} queueSyncPipeline - SQS queue for sync operations
+ * @property {lambda.Function} funcStartSync - Lambda function for starting sync
+ * @property {oss.VectorCollection} vectorCollection - OpenSearch Serverless vector collection
+ * @property {iam.Role} kbRole - IAM role for the Knowledge Base
+ */
 export class VectorKnowledgeBase extends Construct {
     public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
     public readonly s3DataSourceRule: events.Rule;
-
-    // KB syncs are handled universally for all instances of the VectorKnowledgeBase
-    // leveraging singleton/static resources at the class level
-    public static _kbInventoryTable: dynamodb.Table;
-    private static _queueSyncPipeline: sqs.Queue;
-    private static _funcStartSync: lambda.Function;
-    private static _vectorCollection: oss.VectorCollection;
-    private static _kbRole: iam.Role;
-    private static _dataSourceBucket: s3.Bucket;
+    public readonly kbInventoryTable: dynamodb.Table;
+    public readonly queueSyncPipeline: sqs.Queue;
+    public readonly funcStartSync: lambda.Function;
+    public readonly vectorCollection: oss.VectorCollection;
+    public readonly kbRole: iam.Role;
 
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
@@ -58,24 +69,15 @@ export class VectorKnowledgeBase extends Construct {
         const prefix = generatePrefix(scope);
         const kbName = "kb";
 
-        // static components
-        const ossVectorCollection = VectorKnowledgeBase.getOrCreateOssVectorStore(scope, prefix);
-        const kbInventoryTable = VectorKnowledgeBase.getOrCreateTable(scope, prefix);
-        const [queueSyncPipeline, funcStartSync] = VectorKnowledgeBase.getOrCreateSyncQueue(
-            scope,
+        // Create resources
+        this.vectorCollection = this.createOssVectorStore(prefix);
+        this.kbInventoryTable = this.createInventoryTable(prefix);
+        [this.queueSyncPipeline, this.funcStartSync] = this.createSyncQueue(
             props.shared,
             prefix,
-            kbInventoryTable,
+            this.kbInventoryTable,
         );
-        const dataSourceBucket = VectorKnowledgeBase.getOrCreateDataSourceBucket(
-            props.dataSourceBucket,
-        );
-        const kbRole = VectorKnowledgeBase.getOrCreateKbRole(
-            scope,
-            prefix,
-            dataSourceBucket,
-            ossVectorCollection,
-        );
+        this.kbRole = this.createKbRole(prefix, props.dataSourceBucket, this.vectorCollection);
 
         const embeddingModelConfig = props.knowledgeBaseParameters.embeddingModel;
 
@@ -94,7 +96,7 @@ export class VectorKnowledgeBase extends Construct {
         const vectorField = "vector-field";
         const indexName = `${prefix}-${kbName}-index`;
         const vectorIndex = new osvi.VectorIndex(this, "vectorIndex", {
-            collection: ossVectorCollection,
+            collection: this.vectorCollection,
             indexName: indexName,
             vectorField: vectorField,
             vectorDimensions: embeddingModelConfig.vectorDimension,
@@ -106,14 +108,14 @@ export class VectorKnowledgeBase extends Construct {
         this.knowledgeBase = new bedrock.VectorKnowledgeBase(this, "knowledgeBase", {
             embeddingsModel: embeddingModel,
             name: `${prefix}-${kbName}`,
-            vectorStore: ossVectorCollection,
+            vectorStore: this.vectorCollection,
             vectorIndex: vectorIndex,
             vectorField: vectorField,
             indexName: indexName,
             description:
                 props.knowledgeBaseParameters.description ||
                 "Knowledge Base for searching helpful information.",
-            existingRole: kbRole,
+            existingRole: this.kbRole,
         });
 
         let chunkingStrategy = undefined;
@@ -175,7 +177,7 @@ export class VectorKnowledgeBase extends Construct {
         // Create single S3 data source
         const dataSource = new bedrock.S3DataSource(this, "dataSource", {
             dataSourceName: `${prefix}-${kbName}-dataSource`,
-            bucket: dataSourceBucket,
+            bucket: props.dataSourceBucket,
             knowledgeBase: this.knowledgeBase,
             description: "S3 Data Source for the Knowledge Base.",
             inclusionPrefixes: [dataSourcePrefix],
@@ -189,14 +191,14 @@ export class VectorKnowledgeBase extends Construct {
                 source: ["aws.s3"],
                 detailType: ["Object Created", "Object Deleted"],
                 detail: {
-                    bucket: { name: [dataSourceBucket.bucketName] },
+                    bucket: { name: [props.dataSourceBucket.bucketName] },
                     object: { key: [{ prefix: `${dataSourcePrefix}/` }] },
                 },
             },
         });
 
         this.s3DataSourceRule.addTarget(
-            new targets.SqsQueue(queueSyncPipeline, {
+            new targets.SqsQueue(this.queueSyncPipeline, {
                 message: events.RuleTargetInput.fromObject({
                     bucket: events.EventField.fromPath("$.detail.bucket.name"),
                     key: events.EventField.fromPath("$.detail.object.key"),
@@ -209,7 +211,7 @@ export class VectorKnowledgeBase extends Construct {
 
         // Seed the inventory table with KB info
         new DynamoDBSeeder(this, `seederKbInventory`, {
-            table: kbInventoryTable,
+            table: this.kbInventoryTable,
             seeds: Seeds.fromInline([
                 {
                     KnowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
@@ -221,7 +223,7 @@ export class VectorKnowledgeBase extends Construct {
         });
 
         // Grant Bedrock permissions
-        funcStartSync.addToRolePolicy(
+        this.funcStartSync.addToRolePolicy(
             new iam.PolicyStatement({
                 actions: [
                     "bedrock:StartIngestionJob",
@@ -233,67 +235,32 @@ export class VectorKnowledgeBase extends Construct {
         );
     }
 
-    private static getOrCreateOssVectorStore(
-        scope: Construct,
-        prefix: string,
-    ): oss.VectorCollection {
-        if (!this._vectorCollection) {
-            this._vectorCollection = new oss.VectorCollection(scope, "OssVectorCollection", {
-                collectionName: `${prefix.toLowerCase().replace(/[^a-z0-9-]/g, "")}-knowledgebase`,
-                description: `Knowledge Base Vector Collection`,
-                collectionType: oss.VectorCollectionType.VECTORSEARCH,
-            });
-        }
-        return this._vectorCollection;
+    private createOssVectorStore(prefix: string): oss.VectorCollection {
+        return new oss.VectorCollection(this, "OssVectorCollection", {
+            collectionName: `${prefix.toLowerCase().replace(/[^a-z0-9-]/g, "")}-knowledgebase`,
+            description: `Knowledge Base Vector Collection`,
+            collectionType: oss.VectorCollectionType.VECTORSEARCH,
+        });
     }
 
-    public static getOssVectorStore(): oss.VectorCollection {
-        if (!this._vectorCollection) {
-            throw new Error("Vector collection has not been initialized");
-        }
-        return this._vectorCollection;
-    }
-
-    private static getOrCreateDataSourceBucket(dataSourceBucket: s3.Bucket): s3.Bucket {
-        if (!this._dataSourceBucket) {
-            this._dataSourceBucket = dataSourceBucket;
-        }
-        if (this._dataSourceBucket.bucketName != dataSourceBucket.bucketName) {
-            throw new Error("This construct assumes you always use the same dataSourceBucket");
-        }
-        return this._dataSourceBucket;
-    }
-
-    public static getKbRole(): iam.Role {
-        if (!this._kbRole) {
-            throw new Error("Role has not been initialized");
-        }
-        return this._kbRole;
-    }
-
-    private static getOrCreateKbRole(
-        scope: Construct,
+    private createKbRole(
         prefix: string,
         bucket: s3.Bucket,
         ossVectorCollection: oss.VectorCollection,
     ): iam.Role {
-        if (!this._kbRole) {
-            console.log("Creating KB Role", `${prefix}-kbRole`);
-            this._kbRole = new iam.Role(scope, "KnowledgeBaseRole", {
-                roleName: `${prefix}-kbRole`,
-                assumedBy: new iam.ServicePrincipal("bedrock.amazonaws.com").withConditions({
-                    StringEquals: {
-                        "aws:SourceAccount": cdk.Aws.ACCOUNT_ID,
-                    },
-                    ArnLike: {
-                        "aws:SourceArn": `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:knowledge-base/*`,
-                    },
-                }),
-            });
-        }
+        const kbRole = new iam.Role(this, "KnowledgeBaseRole", {
+            roleName: `${prefix}-kbRole`,
+            assumedBy: new iam.ServicePrincipal("bedrock.amazonaws.com").withConditions({
+                StringEquals: {
+                    "aws:SourceAccount": cdk.Aws.ACCOUNT_ID,
+                },
+                ArnLike: {
+                    "aws:SourceArn": `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:knowledge-base/*`,
+                },
+            }),
+        });
 
-        // Add the policy statements to the role
-        this._kbRole.addToPolicy(
+        kbRole.addToPolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
                 actions: ["bedrock:CreateKnowledgeBase"],
@@ -301,7 +268,7 @@ export class VectorKnowledgeBase extends Construct {
             }),
         );
 
-        this._kbRole.addToPolicy(
+        kbRole.addToPolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
                 actions: [
@@ -315,7 +282,7 @@ export class VectorKnowledgeBase extends Construct {
             }),
         );
 
-        this._kbRole.addToPolicy(
+        kbRole.addToPolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
                 actions: ["iam:PassRole"],
@@ -323,8 +290,7 @@ export class VectorKnowledgeBase extends Construct {
             }),
         );
 
-        // Add the new statements
-        this._kbRole.addToPolicy(
+        kbRole.addToPolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
                 actions: ["bedrock:InvokeModel"],
@@ -332,7 +298,7 @@ export class VectorKnowledgeBase extends Construct {
             }),
         );
 
-        this._kbRole.addToPolicy(
+        kbRole.addToPolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
                 actions: ["s3:GetBucket*", "s3:GetObject*", "s3:List*"],
@@ -343,7 +309,7 @@ export class VectorKnowledgeBase extends Construct {
             }),
         );
 
-        this._kbRole.addToPolicy(
+        kbRole.addToPolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
                 actions: ["aoss:APIAccessAll"],
@@ -351,75 +317,70 @@ export class VectorKnowledgeBase extends Construct {
             }),
         );
 
-        return this._kbRole;
+        return kbRole;
     }
 
-    private static getOrCreateTable(scope: Construct, prefix: string): dynamodb.Table {
-        if (!this._kbInventoryTable) {
-            console.log("Creating table", `${prefix}-knowledgeBaseInventory`);
-            this._kbInventoryTable = new dynamodb.Table(scope, "KnowledgeBaseInventory", {
-                tableName: `${prefix}-knowledgeBaseInventory`,
-                partitionKey: { name: "KnowledgeBaseId", type: dynamodb.AttributeType.STRING },
-                sortKey: { name: "DataSourceId", type: dynamodb.AttributeType.STRING },
-                billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-                removalPolicy: cdk.RemovalPolicy.DESTROY,
-                pointInTimeRecoverySpecification: {
-                    pointInTimeRecoveryEnabled: true,
-                },
-            });
-        }
-        return this._kbInventoryTable;
+    private createInventoryTable(prefix: string): dynamodb.Table {
+        return new dynamodb.Table(this, "KnowledgeBaseInventory", {
+            tableName: `${prefix}-knowledgeBaseInventory`,
+            partitionKey: { name: "KnowledgeBaseId", type: dynamodb.AttributeType.STRING },
+            sortKey: { name: "DataSourceId", type: dynamodb.AttributeType.STRING },
+            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            pointInTimeRecoverySpecification: {
+                pointInTimeRecoveryEnabled: true,
+            },
+        });
     }
 
-    private static getOrCreateSyncQueue(
-        scope: Construct,
+    private createSyncQueue(
         shared: Shared,
         prefix: string,
         kbInventoryTable: dynamodb.Table,
     ): [sqs.Queue, lambda.Function] {
-        if (!this._queueSyncPipeline) {
-            this._funcStartSync = createLambda(scope, {
-                name: `${prefix}-syncKnowledgeBase`,
-                asset: "sync-knowledgebase",
-                handler: "index.handler",
-                timeout: 1,
-                memorySize: 128,
-                shared: shared,
-                dir: __dirname,
-                envs: {
-                    KNOWLEDGEBASE_TABLE_NAME: kbInventoryTable.tableName,
+        const funcStartSync = createLambda(this, {
+            name: `${prefix}-syncKnowledgeBase`,
+            asset: "sync-knowledgebase",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: shared,
+            dir: __dirname,
+            envs: {
+                KNOWLEDGEBASE_TABLE_NAME: kbInventoryTable.tableName,
+            },
+        });
+        kbInventoryTable.grantReadWriteData(funcStartSync);
+
+        const queueSyncPipeline = createQueue(this, {
+            name: `${prefix}-syncKnowledgeBase`,
+            maxReceiveCount: 3,
+            visibilityTimeout: 3,
+        });
+
+        funcStartSync.addEventSource(
+            new eventsources.SqsEventSource(queueSyncPipeline, {
+                batchSize: 10,
+                maxBatchingWindow: cdk.Duration.seconds(10),
+                reportBatchItemFailures: true,
+            }),
+        );
+
+        NagSuppressions.addResourceSuppressions(
+            funcStartSync,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK.",
                 },
-            });
-            kbInventoryTable.grantReadWriteData(this._funcStartSync);
-            this._queueSyncPipeline = createQueue(scope, {
-                name: `${prefix}-syncKnowledgeBase`,
-                maxReceiveCount: 3,
-                visibilityTimeout: 3,
-            });
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true,
+        );
 
-            this._funcStartSync.addEventSource(
-                new eventsources.SqsEventSource(this._queueSyncPipeline, {
-                    batchSize: 10,
-                    maxBatchingWindow: cdk.Duration.seconds(10),
-                    reportBatchItemFailures: true,
-                }),
-            );
-
-            NagSuppressions.addResourceSuppressions(
-                this._funcStartSync,
-                [
-                    {
-                        id: "AwsSolutions-IAM4",
-                        reason: "IAM role implicitly created by CDK.",
-                    },
-                    {
-                        id: "AwsSolutions-IAM5",
-                        reason: "IAM role implicitly created by CDK.",
-                    },
-                ],
-                true,
-            );
-        }
-        return [this._queueSyncPipeline, this._funcStartSync];
+        return [queueSyncPipeline, funcStartSync];
     }
 }

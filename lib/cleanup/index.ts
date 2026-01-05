@@ -19,7 +19,7 @@ import { generatePrefix, getTagConditions } from "../shared/utils";
 
 export interface CleanupProps {
     shared: Shared;
-    kbInventoryTable: dynamodb.Table;
+    kbInventoryTable?: dynamodb.Table;
     knowledgeBase?: VectorKnowledgeBase;
 }
 
@@ -48,24 +48,31 @@ export class Cleanup extends Construct {
             ]),
         );
 
+        const environmentVariables: Record<string, string> = {
+            CDK_KNOWLEDGE_BASE_IDS: cdkKnowledgeBaseIds,
+            CDK_RULE_NAMES: cdkRuleNamesStr,
+            STACK_TAG: transformedTags.Stack || "_logos",
+            ENVIRONMENT_TAG: transformedTags.Environment || "_tag",
+        };
+
+        if (props.kbInventoryTable) {
+            environmentVariables.KB_INVENTORY_TABLE = props.kbInventoryTable.tableName;
+        }
+
         const cleanupLambda = new lambda.Function(this, "CleanupLambda", {
             runtime: props.shared.pythonRuntime,
             functionName: `${prefix}-cleanCustomResources`,
             handler: "index.handler",
             code: lambda.Code.fromAsset(path.join(__dirname, "functions", "cleanup-handler")),
             timeout: Duration.minutes(15),
-            environment: {
-                KB_INVENTORY_TABLE: props.kbInventoryTable.tableName,
-                CDK_KNOWLEDGE_BASE_IDS: cdkKnowledgeBaseIds,
-                CDK_RULE_NAMES: cdkRuleNamesStr,
-                STACK_TAG: transformedTags.Stack || "_logos",
-                ENVIRONMENT_TAG: transformedTags.Environment || "_tag",
-            },
+            environment: environmentVariables,
             layers: [props.shared.boto3Layer, props.shared.powerToolsLayer],
             tracing: lambda.Tracing.ACTIVE,
         });
 
-        props.kbInventoryTable.grantReadData(cleanupLambda);
+        if (props.kbInventoryTable) {
+            props.kbInventoryTable.grantReadData(cleanupLambda);
+        }
 
         // Add permissions for Bedrock knowledge base cleanup
         // Restricted to resources tagged with "logos"
@@ -137,7 +144,9 @@ export class Cleanup extends Construct {
 
         // Add dependencies to ensure cleanup runs before tables are deleted
         // This prevents race conditions during stack destruction
-        this.customResource.node.addDependency(props.kbInventoryTable);
+        if (props.kbInventoryTable) {
+            this.customResource.node.addDependency(props.kbInventoryTable);
+        }
 
         NagSuppressions.addResourceSuppressions(
             cleanupLambda,

@@ -43,8 +43,7 @@ export class LogosStack extends cdk.Stack {
 
         const shared = new Shared(this, "Shared", lambdaArchitecture);
 
-        new DataProcessing(this, "DataProcessingPipeline", {
-            name: "default",
+        const dataProcessing = new DataProcessing(this, "DataProcessingPipeline", {
             shared: shared,
             config: props.config,
             dataProcessing: props.config.dataProcessingParameters,
@@ -55,7 +54,7 @@ export class LogosStack extends cdk.Stack {
             ? new VectorKnowledgeBase(this, "KnowledgeBase", {
                   knowledgeBaseParameters: props.config.knowledgeBaseParameters,
                   config: props.config,
-                  dataSourceBucket: DataProcessing._dataBucket,
+                  dataSourceBucket: dataProcessing.dataBucket,
                   shared: shared,
               })
             : undefined;
@@ -69,12 +68,12 @@ export class LogosStack extends cdk.Stack {
             shared,
             config: props.config,
             userPool: auth.userPool,
-            dataBucket: DataProcessing._dataBucket,
-            documentTable: DataProcessing._documentTable,
-            kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
-            vectorCollection: VectorKnowledgeBase.getOssVectorStore(),
-            kbRole: VectorKnowledgeBase.getKbRole(),
-            queueStartPipeline: DataProcessing._queueStartPipeline,
+            dataBucket: dataProcessing.dataBucket,
+            documentTable: dataProcessing.documentTable,
+            kbInventoryTable: knowledgeBase?.kbInventoryTable,
+            vectorCollection: knowledgeBase?.vectorCollection,
+            kbRole: knowledgeBase?.kbRole,
+            queueStartPipeline: dataProcessing.queueStartPipeline,
             agentCoreContainer: agentCoreInfra.imageAsset,
             agentCoreExecutionRole: agentCoreInfra.executionRole,
         });
@@ -110,12 +109,12 @@ export class LogosStack extends cdk.Stack {
             userPoolClientId: auth.userPoolClient.userPoolClientId,
             identityPool: auth.identityPool,
             api: api,
-            dataBucket: DataProcessing._dataBucket,
+            dataBucket: dataProcessing.dataBucket,
         });
 
         new Cleanup(this, "Cleanup", {
             shared: shared,
-            kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
+            kbInventoryTable: knowledgeBase?.kbInventoryTable,
             knowledgeBase: knowledgeBase,
         });
 

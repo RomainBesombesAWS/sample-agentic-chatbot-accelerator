@@ -36,9 +36,9 @@ export interface HttpApiBackendProps {
     readonly api: appsync.GraphqlApi;
     readonly dataBucket: s3.Bucket;
     readonly documentTable: dynamodb.Table;
-    readonly kbInventoryTable: dynamodb.Table;
-    readonly vectorCollection: VectorCollection;
-    readonly kbRole: iam.IRole;
+    readonly kbInventoryTable?: dynamodb.Table;
+    readonly vectorCollection?: VectorCollection;
+    readonly kbRole?: iam.IRole;
     readonly queueStartPipeline: cdk.aws_sqs.Queue;
     readonly operationToExclude: string[];
 }
@@ -65,6 +65,32 @@ export class HttpApiBackend extends Construct {
             removalPolicy: cdk.RemovalPolicy.DESTROY,
         });
 
+        // Build environment variables, conditionally including KB-related values
+        const environmentVariables: Record<string, string> = {
+            ...props.shared.defaultEnvironmentVariables,
+            SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
+            SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
+            FAVORITE_CONFIGURATION_TABLE_NAME: props.favoriteRuntimeTable.tableName,
+            TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
+            MCP_SERVER_REGISTRY_TABLE: props.mcpServerRegistryTable.tableName,
+            STACK_NAME: transformedTags.Stack || "logos",
+            ENV_PREFIX: transformedTags.Environment || "_tag",
+            DOCUMENT_TABLE_NAME: props.documentTable.tableName,
+            DATA_BUCKET_ARN: props.dataBucket.bucketArn,
+            REGION_NAME: cdk.Aws.REGION,
+            START_PIPELINE_QUEUE_ARN: props.queueStartPipeline.queueArn,
+        };
+
+        if (props.kbInventoryTable) {
+            environmentVariables.KB_INVENTORY_TABLE_NAME = props.kbInventoryTable.tableName;
+        }
+        if (props.kbRole) {
+            environmentVariables.KB_ROLE_ARN = props.kbRole.roleArn;
+        }
+        if (props.vectorCollection) {
+            environmentVariables.COLLECTION_ID = props.vectorCollection.collectionId;
+        }
+
         const lambdaResolver = new lambda.Function(this, "HttpApiResolver", {
             functionName: `${prefix}-httpApiResolver`,
             code: props.shared.sharedCode.bundleWithLambdaAsset(
@@ -75,40 +101,29 @@ export class HttpApiBackend extends Construct {
             layers: [props.shared.powerToolsLayer, props.shared.boto3Layer],
             logGroup: logGroup,
             memorySize: 512,
-            environment: {
-                ...props.shared.defaultEnvironmentVariables,
-                SESSIONS_TABLE_NAME: props.sessionsTable.tableName,
-                SESSIONS_BY_USER_ID_INDEX_NAME: props.byUserIdIndex,
-                FAVORITE_CONFIGURATION_TABLE_NAME: props.favoriteRuntimeTable.tableName,
-                TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
-                MCP_SERVER_REGISTRY_TABLE: props.mcpServerRegistryTable.tableName,
-                STACK_NAME: transformedTags.Stack || "logos",
-                ENV_PREFIX: transformedTags.Environment || "_tag",
-                DOCUMENT_TABLE_NAME: props.documentTable.tableName,
-                KB_INVENTORY_TABLE_NAME: props.kbInventoryTable.tableName,
-                KB_ROLE_ARN: props.kbRole.roleArn,
-                COLLECTION_ID: props.vectorCollection.collectionId,
-                DATA_BUCKET_ARN: props.dataBucket.bucketArn,
-                REGION_NAME: cdk.Aws.REGION,
-                START_PIPELINE_QUEUE_ARN: props.queueStartPipeline.queueArn,
-            },
+            environment: environmentVariables,
             runtime: props.shared.pythonRuntime,
             timeout: cdk.Duration.minutes(15),
             tracing: lambda.Tracing.ACTIVE,
         });
 
-        lambdaResolver.addToRolePolicy(
-            new iam.PolicyStatement({
-                actions: ["aoss:APIAccessAll"],
-                resources: [props.vectorCollection.collectionArn],
-            }),
-        );
-        lambdaResolver.addToRolePolicy(
-            new iam.PolicyStatement({
-                actions: ["iam:PassRole"],
-                resources: [props.kbRole.roleArn],
-            }),
-        );
+        // Add KB-related permissions only if KB resources exist
+        if (props.vectorCollection) {
+            lambdaResolver.addToRolePolicy(
+                new iam.PolicyStatement({
+                    actions: ["aoss:APIAccessAll"],
+                    resources: [props.vectorCollection.collectionArn],
+                }),
+            );
+        }
+        if (props.kbRole) {
+            lambdaResolver.addToRolePolicy(
+                new iam.PolicyStatement({
+                    actions: ["iam:PassRole"],
+                    resources: [props.kbRole.roleArn],
+                }),
+            );
+        }
 
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({
@@ -126,33 +141,36 @@ export class HttpApiBackend extends Construct {
             }),
         );
 
-        new oss.CfnAccessPolicy(this, "ManageIndexPolicyFromLambda", {
-            name: `${prefix}-pol-from-lambda`.substring(0, 32),
-            type: "data",
-            policy: JSON.stringify([
-                {
-                    Rules: [
-                        {
-                            Resource: [`index/${props.vectorCollection.collectionName}/*`],
-                            Permission: [
-                                "aoss:DescribeIndex",
-                                "aoss:CreateIndex",
-                                "aoss:DeleteIndex",
-                                // "aoss:UpdateIndex",
-                            ],
-                            ResourceType: "index",
-                        },
-                        {
-                            Resource: [`collection/${props.vectorCollection.collectionName}`],
-                            Permission: ["aoss:DescribeCollectionItems"],
-                            ResourceType: "collection",
-                        },
-                    ],
-                    Principal: [lambdaResolver.role!.roleArn],
-                    Description: "Accessing from Lambda function",
-                },
-            ]),
-        });
+        // Create OSS access policy only if vector collection exists
+        if (props.vectorCollection) {
+            new oss.CfnAccessPolicy(this, "ManageIndexPolicyFromLambda", {
+                name: `${prefix}-pol-from-lambda`.substring(0, 32),
+                type: "data",
+                policy: JSON.stringify([
+                    {
+                        Rules: [
+                            {
+                                Resource: [`index/${props.vectorCollection.collectionName}/*`],
+                                Permission: [
+                                    "aoss:DescribeIndex",
+                                    "aoss:CreateIndex",
+                                    "aoss:DeleteIndex",
+                                    // "aoss:UpdateIndex",
+                                ],
+                                ResourceType: "index",
+                            },
+                            {
+                                Resource: [`collection/${props.vectorCollection.collectionName}`],
+                                Permission: ["aoss:DescribeCollectionItems"],
+                                ResourceType: "collection",
+                            },
+                        ],
+                        Principal: [lambdaResolver.role!.roleArn],
+                        Description: "Accessing from Lambda function",
+                    },
+                ]),
+            });
+        }
 
         props.dataBucket.grantReadWrite(lambdaResolver);
         props.sessionsTable.grantReadWriteData(lambdaResolver);
@@ -160,7 +178,9 @@ export class HttpApiBackend extends Construct {
         props.toolRegistryTable.grantReadData(lambdaResolver);
         props.mcpServerRegistryTable.grantReadData(lambdaResolver);
         props.documentTable.grantReadWriteData(lambdaResolver);
-        props.kbInventoryTable.grantReadWriteData(lambdaResolver);
+        if (props.kbInventoryTable) {
+            props.kbInventoryTable.grantReadWriteData(lambdaResolver);
+        }
         lambdaResolver.addToRolePolicy(
             new iam.PolicyStatement({
                 actions: [

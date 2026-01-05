@@ -43,6 +43,9 @@ KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE")
 STACK_TAG = os.environ.get("STACK_TAG", "")
 ENVIRONMENT_TAG = os.environ.get("ENVIRONMENT_TAG", "")
 
+# Feature flag to check if Knowledge Base is enabled
+KB_ENABLED = bool(KB_INVENTORY_TABLE_NAME)
+
 # -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #
@@ -52,7 +55,8 @@ EVENTS_CLIENT = boto3.client("events")
 BAC_CLIENT = boto3.client("bedrock-agentcore-control")
 
 
-KB_TABLE = DYNAMODB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)  # type: ignore
+# Only create table reference if KB is enabled
+KB_TABLE = DYNAMODB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME) if KB_ENABLED else None  # type: ignore
 # -------------------------------------------------------------------- #
 
 
@@ -349,41 +353,28 @@ def _remove_memories() -> None:
 def on_delete():
     logger.info("Running cleanup during stack deletion")
 
-    try:
-        logger.info(
-            "CDK resources to preserve",
-            extra={
-                "preservationConfig": {
-                    "knowledgeBaseIds": list(CDK_KNOWLEDGE_BASE_IDS),
-                    "ruleNames": list(CDK_RULE_NAMES),
-                }
-            },
-        )
-
-        # Scan the knowledge base inventory table
-        logger.info("Scanning knowledge base inventory table")
-        response = KB_TABLE.scan()
-
-        cleanup_count = 0
-        processed_kbs = set()  # Track processed KBs to avoid duplicates
-        processed_rules = set()  # Track processed rules to avoid duplicates
-
-        for item in response["Items"]:
-            resource_cleaned = _process_kb_item(
-                item,
-                CDK_KNOWLEDGE_BASE_IDS,
-                CDK_RULE_NAMES,
-                processed_kbs,
-                processed_rules,
-                BEDROCK_AGENT_CLIENT,
-                EVENTS_CLIENT,
+    # Skip KB cleanup if KB feature is not enabled
+    if not KB_ENABLED or KB_TABLE is None:
+        logger.info("Knowledge Base feature not enabled, skipping KB cleanup")
+    else:
+        try:
+            logger.info(
+                "CDK resources to preserve",
+                extra={
+                    "preservationConfig": {
+                        "knowledgeBaseIds": list(CDK_KNOWLEDGE_BASE_IDS),
+                        "ruleNames": list(CDK_RULE_NAMES),
+                    }
+                },
             )
-            cleanup_count += resource_cleaned
 
-        # Handle pagination if there are more items
-        while "LastEvaluatedKey" in response:
-            logger.info("Scanning next page of knowledge base inventory")
-            response = KB_TABLE.scan(ExclusiveStartKey=response["LastEvaluatedKey"])
+            # Scan the knowledge base inventory table
+            logger.info("Scanning knowledge base inventory table")
+            response = KB_TABLE.scan()
+
+            cleanup_count = 0
+            processed_kbs = set()  # Track processed KBs to avoid duplicates
+            processed_rules = set()  # Track processed rules to avoid duplicates
 
             for item in response["Items"]:
                 resource_cleaned = _process_kb_item(
@@ -396,39 +387,57 @@ def on_delete():
                     EVENTS_CLIENT,
                 )
                 cleanup_count += resource_cleaned
-        # Calculate preserved count
-        total_items = len(response.get("Items", []))
-        preserved_count = total_items - cleanup_count
 
-        logger.info(
-            "Cleanup completed successfully",
-            extra={
-                "cleanupSummary": {
-                    "cleanedUp": cleanup_count,
-                    "preserved": preserved_count,
-                }
-            },
-        )
+            # Handle pagination if there are more items
+            while "LastEvaluatedKey" in response:
+                logger.info("Scanning next page of knowledge base inventory")
+                response = KB_TABLE.scan(ExclusiveStartKey=response["LastEvaluatedKey"])
 
-    except ClientError as e:
-        logger.error(
-            "Error during cleanup",
-            extra={
-                "cleanupError": {
-                    "error": str(e),
-                    "errorCode": e.response.get("Error", {}).get("Code"),
-                }
-            },
-        )
-        # Continue with stack deletion even if cleanup fails
-        logger.warning("Continuing with stack deletion despite cleanup errors")
-    except Exception as e:
-        logger.error(
-            "Unexpected error during cleanup",
-            extra={"unexpectedError": {"error": str(e), "type": type(e).__name__}},
-        )
-        # Continue with stack deletion even if cleanup fails
-        logger.warning("Continuing with stack deletion despite cleanup errors")
+                for item in response["Items"]:
+                    resource_cleaned = _process_kb_item(
+                        item,
+                        CDK_KNOWLEDGE_BASE_IDS,
+                        CDK_RULE_NAMES,
+                        processed_kbs,
+                        processed_rules,
+                        BEDROCK_AGENT_CLIENT,
+                        EVENTS_CLIENT,
+                    )
+                    cleanup_count += resource_cleaned
+
+            # Calculate preserved count
+            total_items = len(response.get("Items", []))
+            preserved_count = total_items - cleanup_count
+
+            logger.info(
+                "KB cleanup completed successfully",
+                extra={
+                    "cleanupSummary": {
+                        "cleanedUp": cleanup_count,
+                        "preserved": preserved_count,
+                    }
+                },
+            )
+
+        except ClientError as e:
+            logger.error(
+                "Error during KB cleanup",
+                extra={
+                    "cleanupError": {
+                        "error": str(e),
+                        "errorCode": e.response.get("Error", {}).get("Code"),
+                    }
+                },
+            )
+            # Continue with stack deletion even if cleanup fails
+            logger.warning("Continuing with stack deletion despite cleanup errors")
+        except Exception as e:
+            logger.error(
+                "Unexpected error during KB cleanup",
+                extra={"unexpectedError": {"error": str(e), "type": type(e).__name__}},
+            )
+            # Continue with stack deletion even if cleanup fails
+            logger.warning("Continuing with stack deletion despite cleanup errors")
 
     _remove_runtimes()
     _remove_memories()
