@@ -43,38 +43,22 @@ export class LogosStack extends cdk.Stack {
 
         const shared = new Shared(this, "Shared", lambdaArchitecture);
 
-        Object.fromEntries(
-            Object.entries(props.config.dataProcessingParameters ?? {}).map(([_name, _config]) => [
-                _name,
-                new DataProcessing(this, `DataProcessingPipeline-${_name}`, {
-                    name: _name,
-                    shared: shared,
-                    config: props.config,
-                    dataProcessing: _config,
-                }),
-            ]),
-        );
+        new DataProcessing(this, "DataProcessingPipeline", {
+            name: "default",
+            shared: shared,
+            config: props.config,
+            dataProcessing: props.config.dataProcessingParameters,
+        });
 
-        const knowledgeBases: { [key: string]: VectorKnowledgeBase } = Object.fromEntries(
-            Object.entries(props.config.knowledgeBaseParameters ?? {}).map(([_name, _config]) => [
-                _name,
-                new VectorKnowledgeBase(this, `KnowledgeBase-${_name}`, {
-                    name: _name,
-                    knowledgeBaseParameters: _config,
-                    config: props.config,
-                    dataSourceBucket: DataProcessing._dataBucket,
-                    dataSourcePrefixes: Object.fromEntries(
-                        [..._config.dataProcessings].map((x) => [
-                            x,
-                            props.config.dataProcessingParameters[x].dataSourcePrefix,
-                        ]),
-                    ),
-                    shared: shared,
-                    dataSourcePrefixToInputPrefixes:
-                        DataProcessing._dataSourcePrefixToInputPrefixes,
-                }),
-            ]),
-        );
+        // Create optional single Knowledge Base
+        const knowledgeBase = props.config.knowledgeBaseParameters
+            ? new VectorKnowledgeBase(this, "KnowledgeBase", {
+                  knowledgeBaseParameters: props.config.knowledgeBaseParameters,
+                  config: props.config,
+                  dataSourceBucket: DataProcessing._dataBucket,
+                  shared: shared,
+              })
+            : undefined;
 
         const auth = new Authentication(this, "Authentication", props.config);
 
@@ -132,7 +116,7 @@ export class LogosStack extends cdk.Stack {
         new Cleanup(this, "Cleanup", {
             shared: shared,
             kbInventoryTable: VectorKnowledgeBase._kbInventoryTable,
-            knowledgeBases: knowledgeBases,
+            knowledgeBase: knowledgeBase,
         });
 
         if (props.config.agentCoreObservability) {

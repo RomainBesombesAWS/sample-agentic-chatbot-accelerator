@@ -13,13 +13,14 @@ import { Provider } from "aws-cdk-lib/custom-resources";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 import * as path from "path";
+import { VectorKnowledgeBase } from "../knowledge-base";
 import { Shared } from "../shared";
 import { generatePrefix, getTagConditions } from "../shared/utils";
 
 export interface CleanupProps {
     shared: Shared;
     kbInventoryTable: dynamodb.Table;
-    knowledgeBases?: { [key: string]: any };
+    knowledgeBase?: VectorKnowledgeBase;
 }
 
 export class Cleanup extends Construct {
@@ -30,28 +31,13 @@ export class Cleanup extends Construct {
 
         const prefix = generatePrefix(this);
 
-        // Extract CDK knowledge base IDs to preserve them during cleanup
-        const cdkKnowledgeBaseIds = props.knowledgeBases
-            ? Object.values(props.knowledgeBases)
-                  .map((kb) => kb.knowledgeBase.knowledgeBaseId)
-                  .join(",")
+        // Extract CDK knowledge base ID to preserve during cleanup
+        const cdkKnowledgeBaseIds = props.knowledgeBase
+            ? props.knowledgeBase.knowledgeBase.knowledgeBaseId
             : "";
 
-        // Extract exact CDK EventBridge rule names from knowledge base constructs
-        // These are the s3DataSource rules that should be preserved
-        const cdkRuleNames: string[] = [];
-        if (props.knowledgeBases) {
-            Object.values(props.knowledgeBases).forEach((kb) => {
-                // Collect all EventBridge rule names from each knowledge base
-                kb.s3DataSourceRules.forEach((rule: any) => {
-                    if (rule.ruleName) {
-                        cdkRuleNames.push(rule.ruleName);
-                    }
-                });
-            });
-        }
-
-        const cdkRuleNamesStr = cdkRuleNames.join(",");
+        // Extract CDK EventBridge rule name from the knowledge base construct
+        const cdkRuleNamesStr = props.knowledgeBase?.s3DataSourceRule?.ruleName ?? "";
 
         // Lambda function that runs cleanup logic on stack deletion
         const tags = getTagConditions(this);

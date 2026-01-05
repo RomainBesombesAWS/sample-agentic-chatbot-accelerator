@@ -3,8 +3,6 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // -------------------------------------------------------------------------
-import * as crypto from "crypto";
-
 import {
     bedrock,
     opensearchserverless as oss,
@@ -26,31 +24,24 @@ import { Shared } from "../shared";
 import { ChunkingStrategyType, KnowledgeBaseParameters, SystemConfig } from "../shared/types";
 import { createLambda, createQueue, generatePrefix } from "../shared/utils";
 
-import { DefaultMap } from "../shared/utils";
-
 /**
  * Properties for initializing a VectorKnowledgeBase construct
  * @interface VectorKnowledgeBaseProps
- * @property {string} name - Name of the knowledge base
  * @property {KnowledgeBaseParameters} knowledgeBaseParameters - Parameters for configuring the knowledge base including embedding model and chunking strategy
  * @property {SystemConfig} config - CDK System configuration that contains settings for the knowledge base
  * @property {s3.Bucket} dataSourceBucket - S3 bucket containing the source data to be ingested
- * @property {string[]} dataSourcePrefixes - Prefix path within the S3 bucket where source data is located
  * @property {Shared} shared - Shared resources and configurations used across the stack
  */
 interface VectorKnowledgeBaseProps {
-    readonly name: string;
     readonly knowledgeBaseParameters: KnowledgeBaseParameters;
     readonly config: SystemConfig;
     readonly dataSourceBucket: s3.Bucket;
-    readonly dataSourcePrefixes: { [key: string]: string };
     readonly shared: Shared;
-    readonly dataSourcePrefixToInputPrefixes: DefaultMap<string, string[]>;
 }
 
 export class VectorKnowledgeBase extends Construct {
     public readonly knowledgeBase: bedrock.VectorKnowledgeBase;
-    public readonly s3DataSourceRules: events.Rule[] = [];
+    public readonly s3DataSourceRule: events.Rule;
 
     // KB syncs are handled universally for all instances of the VectorKnowledgeBase
     // leveraging singleton/static resources at the class level
@@ -65,6 +56,7 @@ export class VectorKnowledgeBase extends Construct {
         super(scope, id);
 
         const prefix = generatePrefix(scope);
+        const kbName = "kb";
 
         // static components
         const ossVectorCollection = VectorKnowledgeBase.getOrCreateOssVectorStore(scope, prefix);
@@ -99,34 +91,30 @@ export class VectorKnowledgeBase extends Construct {
             vectorDimensions: embeddingModelConfig.vectorDimension,
         });
 
-        const vectoField = "vector-field";
-        const vectorIndex = new osvi.VectorIndex(this, `${props.name}-vectorIndex`, {
+        const vectorField = "vector-field";
+        const indexName = `${prefix}-${kbName}-index`;
+        const vectorIndex = new osvi.VectorIndex(this, "vectorIndex", {
             collection: ossVectorCollection,
-            indexName: props.name,
-            vectorField: vectoField,
+            indexName: indexName,
+            vectorField: vectorField,
             vectorDimensions: embeddingModelConfig.vectorDimension,
             mappings: [],
             precision: "float",
             distanceType: "l2",
         });
 
-        this.knowledgeBase = new bedrock.VectorKnowledgeBase(this, `${props.name}-knowledgeBase`, {
+        this.knowledgeBase = new bedrock.VectorKnowledgeBase(this, "knowledgeBase", {
             embeddingsModel: embeddingModel,
-            name: `${prefix}-${props.name}-knowledgeBase`,
+            name: `${prefix}-${kbName}`,
             vectorStore: ossVectorCollection,
             vectorIndex: vectorIndex,
-            vectorField: vectoField,
-            indexName: props.name,
+            vectorField: vectorField,
+            indexName: indexName,
             description:
                 props.knowledgeBaseParameters.description ||
                 "Knowledge Base for searching helpful information.",
             existingRole: kbRole,
         });
-
-        // TODO - evaluate whether it is relevant to add advanced parsing Strategy as deployment option
-        // const parsingStrategy = bedrock.ParsingStrategy.foundationModel({
-        //     parsingModel: bedrock.BedrockFoundationModel.ANTHROPIC_CLAUDE_HAIKU_V1_0,
-        // });
 
         let chunkingStrategy = undefined;
         let chunkingStrategyProps = undefined;
@@ -182,69 +170,54 @@ export class VectorKnowledgeBase extends Construct {
             );
         }
 
-        let seeds: Record<string, unknown>[] = [];
-        Object.entries(props.dataSourcePrefixes).forEach(([key, inclusionPrefix]) => {
-            // KB Create data source
-            const dataSource = new bedrock.S3DataSource(this, `${props.name}-${key}-dataSource`, {
-                dataSourceName: `${prefix}-${props.name}-${key}-dataSource`,
-                bucket: dataSourceBucket,
-                knowledgeBase: this.knowledgeBase,
-                description: "Default S3 Data Source that the Logos stack creates at deployment.",
-                inclusionPrefixes: [inclusionPrefix],
-                chunkingStrategy: chunkingStrategy,
-            });
+        const dataSourcePrefix = props.knowledgeBaseParameters.dataSourcePrefix;
 
-            // Create EventBridge rule
-            const s3InputEventRule = new events.Rule(this, `${props.name}-${key}-s3DataSource`, {
-                ruleName: `${prefix}-${props.name}-${key}-s3DataSource`,
-                eventPattern: {
-                    source: ["aws.s3"],
-                    detailType: ["Object Created", "Object Deleted"],
-                    detail: {
-                        bucket: { name: [dataSourceBucket.bucketName] },
-                        object: { key: [{ prefix: `${inclusionPrefix}/` }] },
-                    },
-                },
-            });
-
-            // Add the rule to our collection for cleanup purposes
-            this.s3DataSourceRules.push(s3InputEventRule);
-
-            s3InputEventRule.addTarget(
-                new targets.SqsQueue(queueSyncPipeline, {
-                    message: events.RuleTargetInput.fromObject({
-                        bucket: events.EventField.fromPath("$.detail.bucket.name"),
-                        key: events.EventField.fromPath("$.detail.object.key"),
-                        s3RequestTimestamp: events.EventField.fromPath("$.time"),
-                        knowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
-                        dataSourceId: dataSource.dataSourceId,
-                    }),
-                }),
-            );
-
-            const inputPrefixes = props.dataSourcePrefixToInputPrefixes.get(inclusionPrefix) ?? [];
-            inputPrefixes.forEach((elem: string) => {
-                seeds.push({
-                    KnowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
-                    DataSourceId: dataSource.dataSourceId,
-                    RawInputPrefix: elem,
-                    DataSourcePrefix: inclusionPrefix,
-                    S3DataProcessingRuleName: s3InputEventRule.ruleName,
-                });
-            });
+        // Create single S3 data source
+        const dataSource = new bedrock.S3DataSource(this, "dataSource", {
+            dataSourceName: `${prefix}-${kbName}-dataSource`,
+            bucket: dataSourceBucket,
+            knowledgeBase: this.knowledgeBase,
+            description: "S3 Data Source for the Knowledge Base.",
+            inclusionPrefixes: [dataSourcePrefix],
+            chunkingStrategy: chunkingStrategy,
         });
 
-        seeds.forEach((seed, index) => {
-            const seedHash = crypto
-                .createHash("md5")
-                .update(JSON.stringify(seed))
-                .digest("hex")
-                .substring(0, 8); // Take first 8 characters of hash
+        // Create EventBridge rule for S3 events
+        this.s3DataSourceRule = new events.Rule(this, "s3DataSource-rule", {
+            ruleName: `${prefix}-${kbName}-s3DataSource`,
+            eventPattern: {
+                source: ["aws.s3"],
+                detailType: ["Object Created", "Object Deleted"],
+                detail: {
+                    bucket: { name: [dataSourceBucket.bucketName] },
+                    object: { key: [{ prefix: `${dataSourcePrefix}/` }] },
+                },
+            },
+        });
 
-            new DynamoDBSeeder(this, `seederKbInventory-${seedHash}`, {
-                table: kbInventoryTable,
-                seeds: Seeds.fromInline([seed]),
-            });
+        this.s3DataSourceRule.addTarget(
+            new targets.SqsQueue(queueSyncPipeline, {
+                message: events.RuleTargetInput.fromObject({
+                    bucket: events.EventField.fromPath("$.detail.bucket.name"),
+                    key: events.EventField.fromPath("$.detail.object.key"),
+                    s3RequestTimestamp: events.EventField.fromPath("$.time"),
+                    knowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
+                    dataSourceId: dataSource.dataSourceId,
+                }),
+            }),
+        );
+
+        // Seed the inventory table with KB info
+        new DynamoDBSeeder(this, `seederKbInventory`, {
+            table: kbInventoryTable,
+            seeds: Seeds.fromInline([
+                {
+                    KnowledgeBaseId: this.knowledgeBase.knowledgeBaseId,
+                    DataSourceId: dataSource.dataSourceId,
+                    DataSourcePrefix: dataSourcePrefix,
+                    S3DataProcessingRuleName: this.s3DataSourceRule.ruleName,
+                },
+            ]),
         });
 
         // Grant Bedrock permissions
@@ -267,7 +240,7 @@ export class VectorKnowledgeBase extends Construct {
         if (!this._vectorCollection) {
             this._vectorCollection = new oss.VectorCollection(scope, "OssVectorCollection", {
                 collectionName: `${prefix.toLowerCase().replace(/[^a-z0-9-]/g, "")}-knowledgebase`,
-                description: `Knowledge Bases Common Collection`,
+                description: `Knowledge Base Vector Collection`,
                 collectionType: oss.VectorCollectionType.VECTORSEARCH,
             });
         }
@@ -305,7 +278,7 @@ export class VectorKnowledgeBase extends Construct {
         ossVectorCollection: oss.VectorCollection,
     ): iam.Role {
         if (!this._kbRole) {
-            console.log("Creating KB ROle", `${prefix}-kbRole`);
+            console.log("Creating KB Role", `${prefix}-kbRole`);
             this._kbRole = new iam.Role(scope, "KnowledgeBaseRole", {
                 roleName: `${prefix}-kbRole`,
                 assumedBy: new iam.ServicePrincipal("bedrock.amazonaws.com").withConditions({

@@ -99,7 +99,7 @@ interface ChunkingStrategyProps {
  * @property embeddingModel - Configuration for the embedding model
  *   - modelId: Identifier for the embedding model to use
  *   - vectorDimension: Dimension of the embedding vectors produced by the model
- * @property dataProcessings - Set of data processing steps to apply
+ * @property dataSourcePrefix - S3 prefix path for the knowledge base data source
  * @property description - Optional description of the knowledge base
  */
 export interface KnowledgeBaseParameters {
@@ -113,7 +113,7 @@ export interface KnowledgeBaseParameters {
         vectorDimension: 256 | 512 | 1024;
     };
 
-    dataProcessings: Set<string>;
+    dataSourcePrefix: string;
 
     description?: string;
 }
@@ -166,7 +166,7 @@ interface ObservabilityProps {
  * @property allowedGeoRegions - List of allowed geographic regions
  * @property dataProcessingParameters - Configuration for data processing
  * @property guardrailParameters - Optional map of guardrail parameters by key
- * @property knowledgeBaseParameters - Map of knowledge base parameters by key
+ * @property knowledgeBaseParameters - Optional configuration for the single knowledge base
  * @property supportedModels - Record mapping model names to their identifiers
  * @property toolRegistry - Array of Tool objects defining available tools
  * @property ingestionLambdaProps - Configuration properties for ingestion Lambda function
@@ -180,13 +180,9 @@ export interface SystemConfig {
 
     allowedGeoRegions: string[];
 
-    dataProcessingParameters: {
-        [key: string]: DataProcessingParameters;
-    };
+    dataProcessingParameters: DataProcessingParameters;
 
-    knowledgeBaseParameters: {
-        [key: string]: KnowledgeBaseParameters;
-    };
+    knowledgeBaseParameters?: KnowledgeBaseParameters;
 
     supportedModels: Record<string, string>;
 

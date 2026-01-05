@@ -17,33 +17,29 @@ export function getConfig(): SystemConfig {
         enableGeoRestrictions: false,
         allowedGeoRegions: [],
         dataProcessingParameters: {
-            default: {
-                inputPrefix: "inputs",
-                dataSourcePrefix: "knowledge-base-data-source",
-                processingPrefix: "processing",
-                stagingMidfix: "input",
-                transcribeMidfix: "transcribe",
-                languageCode: "en-US",
-            },
+            inputPrefix: "inputs",
+            dataSourcePrefix: "knowledge-base-data-source",
+            processingPrefix: "processing",
+            stagingMidfix: "input",
+            transcribeMidfix: "transcribe",
+            languageCode: "en-US",
         },
 
         knowledgeBaseParameters: {
-            default: {
-                chunkingStrategy: {
-                    type: ChunkingStrategyType.HIERARCHICAL,
-                    hierarchicalChunkingProps: {
-                        overlapTokens: 60,
-                        maxParentTokenSize: 1500,
-                        maxChildTokenSize: 300,
-                    },
+            chunkingStrategy: {
+                type: ChunkingStrategyType.HIERARCHICAL,
+                hierarchicalChunkingProps: {
+                    overlapTokens: 60,
+                    maxParentTokenSize: 1500,
+                    maxChildTokenSize: 300,
                 },
-                embeddingModel: {
-                    modelId: "amazon.titan-embed-text-v2:0",
-                    vectorDimension: 1024,
-                },
-                dataProcessings: new Set(["default"]),
-                description: "Knowledge Base for searching helpful information.",
             },
+            embeddingModel: {
+                modelId: "amazon.titan-embed-text-v2:0",
+                vectorDimension: 1024,
+            },
+            dataSourcePrefix: "knowledge-base-data-source",
+            description: "Knowledge Base for searching helpful information.",
         },
 
         supportedModels: {
