@@ -66,6 +66,12 @@ export class VectorKnowledgeBase extends Construct {
     constructor(scope: Construct, id: string, props: VectorKnowledgeBaseProps) {
         super(scope, id);
 
+        if (props.config.dataProcessingParameters === undefined) {
+            throw new Error(
+                "dataProcessingParameters is required in config for VectorKnowledgeBase",
+            );
+        }
+
         const prefix = generatePrefix(scope);
         const kbName = "kb";
 

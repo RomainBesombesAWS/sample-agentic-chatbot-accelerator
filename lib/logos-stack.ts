@@ -43,21 +43,24 @@ export class LogosStack extends cdk.Stack {
 
         const shared = new Shared(this, "Shared", lambdaArchitecture);
 
-        const dataProcessing = new DataProcessing(this, "DataProcessingPipeline", {
-            shared: shared,
-            config: props.config,
-            dataProcessing: props.config.dataProcessingParameters,
-        });
-
-        // Create optional single Knowledge Base
-        const knowledgeBase = props.config.knowledgeBaseParameters
-            ? new VectorKnowledgeBase(this, "KnowledgeBase", {
-                  knowledgeBaseParameters: props.config.knowledgeBaseParameters,
-                  config: props.config,
-                  dataSourceBucket: dataProcessing.dataBucket,
+        const dataProcessing = props.config.dataProcessingParameters
+            ? new DataProcessing(this, "DataProcessingPipeline", {
                   shared: shared,
+                  config: props.config,
+                  dataProcessing: props.config.dataProcessingParameters,
               })
             : undefined;
+
+        // Create optional single Knowledge Base
+        const knowledgeBase =
+            dataProcessing && props.config.knowledgeBaseParameters
+                ? new VectorKnowledgeBase(this, "KnowledgeBase", {
+                      knowledgeBaseParameters: props.config.knowledgeBaseParameters,
+                      config: props.config,
+                      dataSourceBucket: dataProcessing.dataBucket,
+                      shared: shared,
+                  })
+                : undefined;
 
         const auth = new Authentication(this, "Authentication", props.config);
 
@@ -68,14 +71,14 @@ export class LogosStack extends cdk.Stack {
             shared,
             config: props.config,
             userPool: auth.userPool,
-            dataBucket: dataProcessing.dataBucket,
-            documentTable: dataProcessing.documentTable,
+            agentCoreContainer: agentCoreInfra.imageAsset,
+            agentCoreExecutionRole: agentCoreInfra.executionRole,
+            dataBucket: dataProcessing?.dataBucket,
+            documentTable: dataProcessing?.documentTable,
+            queueStartPipeline: dataProcessing?.queueStartPipeline,
             kbInventoryTable: knowledgeBase?.kbInventoryTable,
             vectorCollection: knowledgeBase?.vectorCollection,
             kbRole: knowledgeBase?.kbRole,
-            queueStartPipeline: dataProcessing.queueStartPipeline,
-            agentCoreContainer: agentCoreInfra.imageAsset,
-            agentCoreExecutionRole: agentCoreInfra.executionRole,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {
@@ -109,7 +112,7 @@ export class LogosStack extends cdk.Stack {
             userPoolClientId: auth.userPoolClient.userPoolClientId,
             identityPool: auth.identityPool,
             api: api,
-            dataBucket: dataProcessing.dataBucket,
+            dataBucket: dataProcessing?.dataBucket,
         });
 
         new Cleanup(this, "Cleanup", {
@@ -132,9 +135,6 @@ export class LogosStack extends cdk.Stack {
             [
                 `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/Resource`,
                 `/${this.stackName}/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/DefaultPolicy/Resource`,
-                `/${this.stackName}/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/Resource`,
-                `/${this.stackName}/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/DefaultPolicy/Resource`,
-                // `/${this.stackName}/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/ServiceRole/DefaultPolicy/Resource`,
                 `/${this.stackName}/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/ServiceRole/Resource`,
                 `/${this.stackName}/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/ServiceRole/DefaultPolicy/Resource`,
             ],
@@ -149,6 +149,27 @@ export class LogosStack extends cdk.Stack {
                 },
             ],
         );
+
+        // BucketNotificationsHandler only exists when dataProcessing is defined (S3 bucket with notifications)
+        if (dataProcessing) {
+            NagSuppressions.addResourceSuppressionsByPath(
+                this,
+                [
+                    `/${this.stackName}/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/Resource`,
+                    `/${this.stackName}/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/DefaultPolicy/Resource`,
+                ],
+                [
+                    {
+                        id: "AwsSolutions-IAM4",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                    {
+                        id: "AwsSolutions-IAM5",
+                        reason: "IAM role implicitly created by CDK.",
+                    },
+                ],
+            );
+        }
         NagSuppressions.addResourceSuppressionsByPath(
             this,
             [

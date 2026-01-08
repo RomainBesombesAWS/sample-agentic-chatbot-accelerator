@@ -50,9 +50,9 @@ export interface KnowledgeBaseOpsProps {
     readonly api: appsync.GraphqlApi;
     readonly shared: Shared;
     readonly config: SystemConfig;
-    readonly documentTable: dynamodb.Table;
-    readonly dataBucket: s3.Bucket;
-    readonly queueStartPipeline: cdk.aws_sqs.Queue;
+    readonly documentTable?: dynamodb.Table;
+    readonly dataBucket?: s3.Bucket;
+    readonly queueStartPipeline?: cdk.aws_sqs.Queue;
     readonly kbInventoryTable?: dynamodb.Table;
     readonly vectorCollection?: VectorCollection;
     readonly kbRole?: iam.IRole;
@@ -76,7 +76,14 @@ export class KnowledgeBaseOps extends Construct {
 
         this.operations = [];
 
-        if (props.kbInventoryTable && props.vectorCollection && props.kbRole) {
+        if (
+            props.documentTable &&
+            props.dataBucket &&
+            props.queueStartPipeline &&
+            props.kbInventoryTable &&
+            props.vectorCollection &&
+            props.kbRole
+        ) {
             const logGroup = new logs.LogGroup(this, "KnowledgeBaseResolverLogGroup", {
                 logGroupName: `/aws/lambda/${prefix}-knowledgeBaseResolver`,
                 retention: logs.RetentionDays.ONE_WEEK,

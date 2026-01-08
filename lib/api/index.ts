@@ -32,14 +32,16 @@ export interface ChatbotApiProps {
     readonly shared: Shared;
     readonly config: SystemConfig;
     readonly userPool: cognito.UserPool;
-    readonly dataBucket: s3.Bucket;
-    readonly documentTable: dynamodb.Table;
+    readonly agentCoreContainer: DockerImageAsset;
+    agentCoreExecutionRole: iam.Role; // not readonly because execution role expanded to read from DynamoDB
+    // optional props for document processing
+    readonly dataBucket?: s3.Bucket;
+    readonly documentTable?: dynamodb.Table;
+    readonly queueStartPipeline?: cdk.aws_sqs.Queue;
+    // optional props for Knowledge Bases
     readonly kbInventoryTable?: dynamodb.Table;
     readonly vectorCollection?: VectorCollection;
     readonly kbRole?: iam.IRole;
-    readonly queueStartPipeline: cdk.aws_sqs.Queue;
-    readonly agentCoreContainer: DockerImageAsset;
-    agentCoreExecutionRole: iam.Role; // not readonly because execution role expanded to read from DynamoDB
 }
 
 /**

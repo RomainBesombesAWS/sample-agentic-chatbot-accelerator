@@ -28,7 +28,7 @@ export interface UserInterfaceProps {
     readonly userPoolClientId: string;
     readonly identityPool: cognitoIdentityPool.IdentityPool;
     readonly api: ChatbotApi;
-    readonly dataBucket: s3.Bucket;
+    readonly dataBucket?: s3.Bucket;
 }
 
 /**
@@ -79,14 +79,15 @@ export class UserInterface extends Construct {
         this.publishedDomain = publicWebsite.distribution.distributionDomainName;
 
         // Add permissions for authenticated users to upload to the data bucket
-
-        props.identityPool.authenticatedRole.addToPrincipalPolicy(
-            new iam.PolicyStatement({
-                effect: iam.Effect.ALLOW,
-                actions: ["s3:PutObject", "s3:GetObject", "s3:ListBucket", "s3:DeleteObject"],
-                resources: [props.dataBucket.bucketArn, `${props.dataBucket.bucketArn}/*`],
-            }),
-        );
+        if (props.dataBucket) {
+            props.identityPool.authenticatedRole.addToPrincipalPolicy(
+                new iam.PolicyStatement({
+                    effect: iam.Effect.ALLOW,
+                    actions: ["s3:PutObject", "s3:GetObject", "s3:ListBucket", "s3:DeleteObject"],
+                    resources: [props.dataBucket.bucketArn, `${props.dataBucket.bucketArn}/*`],
+                }),
+            );
+        }
 
         const exportsAsset = s3deploy.Source.jsonData("aws-exports.json", {
             aws_project_region: cdk.Aws.REGION,
@@ -102,9 +103,11 @@ export class UserInterface extends Construct {
             aws_appsync_graphqlEndpoint: props.api.graphqlApi.graphqlUrl,
             aws_appsync_region: cdk.Aws.REGION,
             aws_appsync_authenticationType: "AMAZON_COGNITO_USER_POOLS",
-            // Allow authenticated users to upload-delete files
-            aws_user_files_s3_bucket: props.dataBucket.bucketName,
-            aws_user_files_s3_bucket_region: cdk.Aws.REGION,
+            // Conditionally include S3 bucket config only if dataBucket is defined
+            ...(props.dataBucket && {
+                aws_user_files_s3_bucket: props.dataBucket.bucketName,
+                aws_user_files_s3_bucket_region: cdk.Aws.REGION,
+            }),
             // Define supported models from the stack at deployment time
             aws_bedrock_supported_models: props.config.supportedModels,
 
@@ -112,32 +115,33 @@ export class UserInterface extends Construct {
             config: {},
         });
 
-        const cfnBucket = props.dataBucket.node.defaultChild as s3.CfnBucket;
-
-        cfnBucket.addPropertyOverride("CorsConfiguration", {
-            CorsRules: [
-                {
-                    AllowedHeaders: ["*"],
-                    AllowedMethods: [
-                        s3.HttpMethods.PUT,
-                        s3.HttpMethods.POST,
-                        s3.HttpMethods.GET,
-                        s3.HttpMethods.DELETE,
-                        s3.HttpMethods.HEAD,
-                    ],
-                    AllowedOrigins: [
-                        cdk.Token.asString(`https://${this.publishedDomain}`),
-                        "http://localhost:3000",
-                    ],
-                    ExposedHeaders: [
-                        "ETag",
-                        "x-amz-server-side-encryption",
-                        "x-amz-request-id",
-                        "x-amz-id-2",
-                    ],
-                },
-            ],
-        });
+        if (props.dataBucket) {
+            const cfnBucket = props.dataBucket.node.defaultChild as s3.CfnBucket;
+            cfnBucket.addPropertyOverride("CorsConfiguration", {
+                CorsRules: [
+                    {
+                        AllowedHeaders: ["*"],
+                        AllowedMethods: [
+                            s3.HttpMethods.PUT,
+                            s3.HttpMethods.POST,
+                            s3.HttpMethods.GET,
+                            s3.HttpMethods.DELETE,
+                            s3.HttpMethods.HEAD,
+                        ],
+                        AllowedOrigins: [
+                            cdk.Token.asString(`https://${this.publishedDomain}`),
+                            "http://localhost:3000",
+                        ],
+                        ExposedHeaders: [
+                            "ETag",
+                            "x-amz-server-side-encryption",
+                            "x-amz-request-id",
+                            "x-amz-id-2",
+                        ],
+                    },
+                ],
+            });
+        }
 
         const asset = s3deploy.Source.asset(pathToApp, {
             bundling: {

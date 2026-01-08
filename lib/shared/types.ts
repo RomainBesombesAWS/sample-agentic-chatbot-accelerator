@@ -164,7 +164,7 @@ interface ObservabilityProps {
  * @property prefix - Prefix string used for naming resources
  * @property enableGeoRestrictions - Flag to enable geographic restrictions
  * @property allowedGeoRegions - List of allowed geographic regions
- * @property dataProcessingParameters - Configuration for data processing
+ * @property dataProcessingParameters - Optional configuration for data processing
  * @property guardrailParameters - Optional map of guardrail parameters by key
  * @property knowledgeBaseParameters - Optional configuration for the single knowledge base
  * @property supportedModels - Record mapping model names to their identifiers
@@ -180,7 +180,7 @@ export interface SystemConfig {
 
     allowedGeoRegions: string[];
 
-    dataProcessingParameters: DataProcessingParameters;
+    dataProcessingParameters?: DataProcessingParameters;
 
     knowledgeBaseParameters?: KnowledgeBaseParameters;
 
