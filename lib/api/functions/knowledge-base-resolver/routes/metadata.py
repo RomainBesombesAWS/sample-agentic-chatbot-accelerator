@@ -31,7 +31,7 @@ AWS_REGION = os.environ.get("AWS_DEFAULT_REGION")
 AWS_ACCOUNT = boto3.client("sts").get_caller_identity().get("Account")
 ENV_PREFIX = os.environ.get("ENV_PREFIX")
 DOCUMENT_TABLE_NAME = os.environ.get("DOCUMENT_TABLE_NAME")
-DATA_BUCKET_ARN = os.environ.get("DATA_BUCKET_ARN")
+DATA_BUCKET_ARN = os.environ["DATA_BUCKET_ARN"]
 # ------------------------------------------------------------------------ #
 
 
@@ -57,14 +57,14 @@ def get_document_metadata(user_id: str, documentId: str) -> str:
     logger.info(
         f"User {user_id} is asking for metadata associated with document {documentId}"
     )
-    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)  # type: ignore
 
     try:
         s3_uri_metadata_file = _get_metadata_uri(table, documentId)
 
         logger.info(f"Metadata located at: {s3_uri_metadata_file}")
         metadata_file_content = load_json(s3_uri_metadata_file, S3_CLIENT)
-        metadata_attributes = metadata_file_content["metadataAttributes"]
+        metadata_attributes = metadata_file_content["metadataAttributes"]  # type: ignore
         logger.info("Metadata successfully retrieved")
 
     except (KeyError, ClientError, ValueError) as err:
@@ -99,7 +99,7 @@ def update_document_metadata(user_id: str, documentId: str, metadata: str) -> Ma
     logger.info(
         f"User {user_id} wants to update metadata associated with document {documentId}"
     )
-    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)  # type: ignore
     try:
         parsed_metadata = json.loads(metadata)
     except json.JSONDecodeError:
@@ -153,7 +153,7 @@ def batch_update_metadata(user_id: str, metadataFile: str) -> Mapping:
             "status": StatusResponse.INVALID_CONFIG.value,
         }
 
-    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)
+    table = DYNAMO_DB_RESOURCE.Table(DOCUMENT_TABLE_NAME)  # type: ignore
 
     for elem in parsed_items:
         res = _update_metadata_implementation(

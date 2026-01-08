@@ -1,8 +1,8 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-
-This is AWS Content subject to the terms of the Customer Agreement
-----------------------------------------------------------------------
-*/
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
 
 import * as path from "path";
 
@@ -24,6 +24,7 @@ import { SystemConfig } from "../shared/types";
 import { generatePrefix } from "../shared/utils";
 import { AgentCoreApis } from "./agent-core-runtime";
 import { HttpApiBackend } from "./http-api-backend";
+import { KnowledgeBaseOps } from "./knowledge-base";
 import { ChatbotDynamoDBTables } from "./tables";
 import { WebsocketApiBackend } from "./websocket-api-backend";
 
@@ -124,6 +125,11 @@ export class ChatbotApi extends Construct {
             agentCoreExecutionRole: props.agentCoreExecutionRole,
         });
 
+        const kbApis = new KnowledgeBaseOps(this, "KnowledgeBaseOps", {
+            ...props,
+            api: api,
+        });
+
         new HttpApiBackend(this, "SyncApiBackend", {
             ...props,
             api: api,
@@ -132,9 +138,7 @@ export class ChatbotApi extends Construct {
             toolRegistryTable: chatTables.toolRegistryTable,
             mcpServerRegistryTable: chatTables.mcpServerRegistryTable,
             byUserIdIndex: chatTables.byUserIdIndex,
-            dataBucket: props.dataBucket,
-            queueStartPipeline: props.queueStartPipeline,
-            operationToExclude: agentCoreApis.operations,
+            operationToExclude: [...agentCoreApis.operations, ...kbApis.operations],
         });
 
         // CDK outputs

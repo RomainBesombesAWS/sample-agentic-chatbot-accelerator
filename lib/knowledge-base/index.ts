@@ -210,7 +210,7 @@ export class VectorKnowledgeBase extends Construct {
         );
 
         // Seed the inventory table with KB info
-        new DynamoDBSeeder(this, `seederKbInventory`, {
+        new DynamoDBSeeder(this, "knowledgeBaseTableSeeder", {
             table: this.kbInventoryTable,
             seeds: Seeds.fromInline([
                 {
@@ -218,6 +218,7 @@ export class VectorKnowledgeBase extends Construct {
                     DataSourceId: dataSource.dataSourceId,
                     DataSourcePrefix: dataSourcePrefix,
                     S3DataProcessingRuleName: this.s3DataSourceRule.ruleName,
+                    RawInputPrefix: props.config.dataProcessingParameters.inputPrefix,
                 },
             ]),
         });

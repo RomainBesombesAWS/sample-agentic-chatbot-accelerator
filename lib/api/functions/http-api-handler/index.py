@@ -14,27 +14,22 @@ from genai_core.exceptions import LogosException
 from pydantic import ValidationError
 from routes.ai_tools import router as ai_tools_router
 from routes.feedback import router as feedback_router
-from routes.knowledge_bases import router as kb_router
-from routes.metadata import router as metadata_router
-from routes.s3access import router as s3access_router
 from routes.sessions import router as sessions_router
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext
 
 # -------- Lambda PT Logger and Tracing -------- #
-tracer = Tracer()
-logger = Logger(service="graphQL-staticAPI")
+SERVICE_ID = "graphQL-syncOpsHandler"
+tracer = Tracer(service=SERVICE_ID)
+logger = Logger(service=SERVICE_ID)
 # ---------------------------------------------- #
 
 
 # ---------------- API Routes ---------------- #
 app = AppSyncResolver()
 app.include_router(sessions_router)
-app.include_router(s3access_router)
 app.include_router(feedback_router)
-app.include_router(kb_router)
-app.include_router(metadata_router)
 app.include_router(ai_tools_router)
 # -------------------------------------------- #
 
