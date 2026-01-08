@@ -401,6 +401,8 @@ export default function AgentCoreRuntimeCreatorWizard({
 
     const stepMinHeight = "62vh";
 
+    const knowledgeBaseIsSupported = appConfig?.knowledgeBaseIsSupported ?? false;
+
     const steps = [
         {
             title: "Basic Configuration",
@@ -880,112 +882,126 @@ export default function AgentCoreRuntimeCreatorWizard({
                 </div>
             ),
         },
-        {
-            title: "Knowledge Bases",
-            content: (
-                <div style={{ minHeight: stepMinHeight }}>
-                    <Container header={<Header variant="h2">Configure Knowledge Bases</Header>}>
-                        <SpaceBetween direction="vertical" size="l">
-                            <FormField label="Available Knowledge Bases">
-                                <Select
-                                    placeholder={
-                                        availableKnowledgeBases.length === 0
-                                            ? "No additional knowledge bases available"
-                                            : "Select a knowledge base to add"
-                                    }
-                                    options={availableKnowledgeBases}
-                                    disabled={availableKnowledgeBases.length === 0}
-                                    onChange={({ detail }) => {
-                                        if (detail.selectedOption) {
-                                            addKnowledgeBase(detail.selectedOption.value);
-                                        }
-                                    }}
-                                    selectedOption={null}
-                                />
-                            </FormField>
+        // Only include Knowledge Bases step if knowledge base is supported
+        ...(knowledgeBaseIsSupported
+            ? [
+                  {
+                      title: "Knowledge Bases",
+                      content: (
+                          <div style={{ minHeight: stepMinHeight }}>
+                              <Container
+                                  header={<Header variant="h2">Configure Knowledge Bases</Header>}
+                              >
+                                  <SpaceBetween direction="vertical" size="l">
+                                      <FormField label="Available Knowledge Bases">
+                                          <Select
+                                              placeholder={
+                                                  availableKnowledgeBases.length === 0
+                                                      ? "No additional knowledge bases available"
+                                                      : "Select a knowledge base to add"
+                                              }
+                                              options={availableKnowledgeBases}
+                                              disabled={availableKnowledgeBases.length === 0}
+                                              onChange={({ detail }) => {
+                                                  if (detail.selectedOption) {
+                                                      addKnowledgeBase(detail.selectedOption.value);
+                                                  }
+                                              }}
+                                              selectedOption={null}
+                                          />
+                                      </FormField>
 
-                            <Container
-                                header={<Header variant="h3">Selected Knowledge Bases</Header>}
-                            >
-                                {selectedKnowledgeBasesData.length === 0 ? (
-                                    <Alert type="info">No knowledge bases selected</Alert>
-                                ) : (
-                                    <Table
-                                        columnDefinitions={[
-                                            {
-                                                id: "name",
-                                                header: "Knowledge Base",
-                                                cell: (item) => item.name,
-                                            },
-                                            {
-                                                id: "description",
-                                                header: "Description",
-                                                cell: (item) => (
-                                                    <Popover
-                                                        dismissButton={false}
-                                                        position="top"
-                                                        size="medium"
-                                                        triggerType="custom"
-                                                        content={
-                                                            <Box padding="xs">
-                                                                <ReactMarkdown>
-                                                                    {item.description}
-                                                                </ReactMarkdown>
-                                                            </Box>
-                                                        }
-                                                    >
-                                                        <Icon name="status-info" />
-                                                    </Popover>
-                                                ),
-                                            },
-                                            {
-                                                id: "parameters",
-                                                header: "Parameters",
-                                                cell: (item) => (
-                                                    <Button
-                                                        variant="normal"
-                                                        onClick={() =>
-                                                            openConfigureModal(item.toolName)
-                                                        }
-                                                    >
-                                                        Configure
-                                                    </Button>
-                                                ),
-                                            },
-                                            {
-                                                id: "actions",
-                                                header: "Actions",
-                                                cell: (item) => (
-                                                    <Button
-                                                        variant="icon"
-                                                        iconName="close"
-                                                        onClick={() => removeTool(item.toolName)}
-                                                    />
-                                                ),
-                                            },
-                                        ]}
-                                        items={selectedKnowledgeBasesData}
-                                        loadingText="Loading knowledge bases"
-                                        empty={
-                                            <Box textAlign="center" color="inherit">
-                                                <b>No knowledge bases selected</b>
-                                                <Box
-                                                    padding={{ bottom: "s" }}
-                                                    variant="p"
-                                                    color="inherit"
-                                                >
-                                                    Select knowledge bases from the dropdown above.
-                                                </Box>
-                                            </Box>
-                                        }
-                                    />
-                                )}
-                            </Container>
-                        </SpaceBetween>
-                    </Container>
-                </div>
-            ),
-        },
+                                      <Container
+                                          header={
+                                              <Header variant="h3">Selected Knowledge Bases</Header>
+                                          }
+                                      >
+                                          {selectedKnowledgeBasesData.length === 0 ? (
+                                              <Alert type="info">No knowledge bases selected</Alert>
+                                          ) : (
+                                              <Table
+                                                  columnDefinitions={[
+                                                      {
+                                                          id: "name",
+                                                          header: "Knowledge Base",
+                                                          cell: (item) => item.name,
+                                                      },
+                                                      {
+                                                          id: "description",
+                                                          header: "Description",
+                                                          cell: (item) => (
+                                                              <Popover
+                                                                  dismissButton={false}
+                                                                  position="top"
+                                                                  size="medium"
+                                                                  triggerType="custom"
+                                                                  content={
+                                                                      <Box padding="xs">
+                                                                          <ReactMarkdown>
+                                                                              {item.description}
+                                                                          </ReactMarkdown>
+                                                                      </Box>
+                                                                  }
+                                                              >
+                                                                  <Icon name="status-info" />
+                                                              </Popover>
+                                                          ),
+                                                      },
+                                                      {
+                                                          id: "parameters",
+                                                          header: "Parameters",
+                                                          cell: (item) => (
+                                                              <Button
+                                                                  variant="normal"
+                                                                  onClick={() =>
+                                                                      openConfigureModal(
+                                                                          item.toolName,
+                                                                      )
+                                                                  }
+                                                              >
+                                                                  Configure
+                                                              </Button>
+                                                          ),
+                                                      },
+                                                      {
+                                                          id: "actions",
+                                                          header: "Actions",
+                                                          cell: (item) => (
+                                                              <Button
+                                                                  variant="icon"
+                                                                  iconName="close"
+                                                                  onClick={() =>
+                                                                      removeTool(item.toolName)
+                                                                  }
+                                                              />
+                                                          ),
+                                                      },
+                                                  ]}
+                                                  items={selectedKnowledgeBasesData}
+                                                  loadingText="Loading knowledge bases"
+                                                  empty={
+                                                      <Box textAlign="center" color="inherit">
+                                                          <b>No knowledge bases selected</b>
+                                                          <Box
+                                                              padding={{ bottom: "s" }}
+                                                              variant="p"
+                                                              color="inherit"
+                                                          >
+                                                              Select knowledge bases from the
+                                                              dropdown above.
+                                                          </Box>
+                                                      </Box>
+                                                  }
+                                              />
+                                          )}
+                                      </Container>
+                                  </SpaceBetween>
+                              </Container>
+                          </div>
+                      ),
+                  },
+              ]
+            : []),
         {
             title: "Review",
             content: (

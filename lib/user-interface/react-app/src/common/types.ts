@@ -10,6 +10,7 @@ export interface AppConfig {
     aws_user_pools_id: string;
     aws_user_pools_web_client_id: string;
     aws_bedrock_supported_models: Record<string, string>;
+    knowledgeBaseIsSupported?: boolean;
 }
 
 export interface NavigationPanelState {

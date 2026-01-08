@@ -111,6 +111,9 @@ export class UserInterface extends Construct {
             // Define supported models from the stack at deployment time
             aws_bedrock_supported_models: props.config.supportedModels,
 
+            // Feature flags
+            knowledgeBaseIsSupported: !!props.dataBucket,
+
             // Todo - fill if you want to keep track of deployment configuration.
             config: {},
         });
