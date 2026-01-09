@@ -56,13 +56,10 @@ STACK_NAME = os.environ.get("STACK_NAME", "logos")
 DATA_BUCKET_ARN = os.environ["DATA_BUCKET_ARN"]
 START_PIPELINE_QUEUE_ARN = os.environ["START_PIPELINE_QUEUE_ARN"]
 
-# Optional KB-related environment variables (only present if KB is deployed)
-KB_INVENTORY_TABLE_NAME = os.environ.get("KB_INVENTORY_TABLE_NAME")
-KB_ROLE_ARN = os.environ.get("KB_ROLE_ARN")
-COLLECTION_ID = os.environ.get("COLLECTION_ID")
-
-# Feature flag to check if Knowledge Base is enabled
-KB_ENABLED = bool(KB_INVENTORY_TABLE_NAME and KB_ROLE_ARN and COLLECTION_ID)
+# KB-related environment variables (always present when Lambda is deployed)
+KB_INVENTORY_TABLE_NAME = os.environ["KB_INVENTORY_TABLE_NAME"]
+KB_ROLE_ARN = os.environ["KB_ROLE_ARN"]
+COLLECTION_ID = os.environ["COLLECTION_ID"]
 # ------------------------------------------------------------------------ #
 
 
@@ -283,16 +280,13 @@ def get_input_prefix(user_id: str, kbId: str, dataSourceID: str) -> str:
         dataSourceID (str): ID of the data source within the knowledge base
 
     Returns:
-        str: The raw input prefix associated with the data source, or empty string if KB is not enabled
+        str: The raw input prefix associated with the data source
 
     Raises:
         ReadFromDynamoError: If there is an error querying the DynamoDB table
         AssertionError: If the query returns more than one item (should be unique)
         KeyError: If the RawInputPrefix attribute is missing from the item
     """
-    if not KB_ENABLED:
-        logger.warning("Knowledge Base feature is not enabled in this deployment")
-        return ""
     table = DYNAMO_DB_RESOURCE.Table(KB_INVENTORY_TABLE_NAME)  # type: ignore
 
     logger.info(
@@ -468,11 +462,6 @@ def create_knowledge_base(user_id: str, kbName: str, props: str) -> Dict:
     """
     logger.info(f"User [{user_id}] wants to create a new Knowledge base")
 
-    # Check if KB feature is enabled
-    if not KB_ENABLED:
-        logger.warning("Knowledge Base feature is not enabled in this deployment")
-        return {"status": "KB_NOT_ENABLED"}
-
     # Validate arguments
     try:
         loaded_props = json.loads(props)
@@ -508,7 +497,6 @@ def create_knowledge_base(user_id: str, kbName: str, props: str) -> Dict:
         return {"status": StatusResponse.UNKNOWN_ERROR.value}
 
     logger.info("Initializing open search serverless client...")
-    # COLLECTION_ID is guaranteed to be non-None here due to KB_ENABLED check
     index_manager = IndexManager(
         collection_id=COLLECTION_ID,  # type: ignore[arg-type]
         aws_region=AWS_REGION,
@@ -591,11 +579,6 @@ def create_data_source(user_id: str, kbId: str, dsName: str, props: str) -> Dict
     Raises:
         ClientError: If there is an error creating the data source
     """
-    # Check if KB feature is enabled
-    if not KB_ENABLED:
-        logger.warning("Knowledge Base feature is not enabled in this deployment")
-        return {"status": "KB_NOT_ENABLED"}
-
     try:
         loaded_props = json.loads(props)
         loaded_props["id"] = dsName.replace(" ", "-")
@@ -649,11 +632,6 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
     Raises:
         ClientError: If there is an error deleting the knowledge base or vector index
     """
-    # Check if KB feature is enabled
-    if not KB_ENABLED:
-        logger.warning("Knowledge Base feature is not enabled in this deployment")
-        return {"id": kbId, "status": "KB_NOT_ENABLED"}
-
     status = StatusResponse.UNKNOWN_ERROR.value
     kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kbId}"
     kb_tags = BEDROCK_AGENT_CLIENT.list_tags_for_resource(resourceArn=kb_arn)
@@ -689,9 +667,8 @@ def delete_knowledge_base(user_id: str, kbId: str) -> Dict:
 
             logger.info(f"Deleted Knowledge Base {kbId}")
 
-            # COLLECTION_ID is guaranteed to be non-None here due to KB_ENABLED check
             index_manager = IndexManager(
-                collection_id=COLLECTION_ID,  # type: ignore[arg-type]
+                collection_id=COLLECTION_ID,
                 aws_region=AWS_REGION,
                 logger=logger,
             )
@@ -772,11 +749,6 @@ def delete_data_source(user_id: str, kbId: str, dataSourceId: str) -> Dict:
     Raises:
         ClientError: If there is an error deleting the data source
     """
-    # Check if KB feature is enabled
-    if not KB_ENABLED:
-        logger.warning("Knowledge Base feature is not enabled in this deployment")
-        return {"id": dataSourceId, "status": "KB_NOT_ENABLED"}
-
     status = StatusResponse.UNKNOWN_ERROR.value
 
     kb_arn = f"arn:aws:bedrock:{AWS_REGION}:{AWS_ACCOUNT}:knowledge-base/{kbId}"
@@ -864,11 +836,6 @@ def sync_knowledge_base(user_id: str, kbId: str) -> Dict:
     Raises:
         ClientError: If there is an error starting the ingestion jobs
     """
-    # Check if KB feature is enabled
-    if not KB_ENABLED:
-        logger.warning("Knowledge Base feature is not enabled in this deployment")
-        return {"id": kbId, "status": "KB_NOT_ENABLED"}
-
     status = StatusResponse.UNKNOWN_ERROR.value
     logger.info(
         f"User [{user_id}] is starting a sync job on all the data sources associated with the Knowledge base {kbId}"
@@ -917,13 +884,11 @@ def _batch_get_documents(
         projection_expression (str, optional): DynamoDB projection expression
 
     Returns:
-        tuple: (key_values, found_items) - returns empty lists if KB is not enabled
+        tuple: (key_values, found_items)
 
     Raises:
         ReadFromDynamoError: If there is an error querying the DynamoDB table
     """
-    if not KB_ENABLED:
-        return ([], [])
     logger.info(s3ObjectNames)
     key_values = [{"DocumentId": generate_doc_hash(elem)} for elem in s3ObjectNames]
 
