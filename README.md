@@ -58,15 +58,20 @@ Upon review and confirmation, clicking "Create Runtime" initiates the endpoint d
 - [Development Guide](./docs/src/development-guide.md)
 - [Agent Factory](./docs/src/agent-factory.md)
 
+## Optional Features
+
+The accelerator supports flexible deployment configurations. The **Knowledge Base** feature (document processing and RAG capabilities) is optional and can be disabled by omitting `knowledgeBaseParameters` and `dataProcessingParameters` from the configuration file. This enables lighter deployments focused only on agent management when RAG is not needed. See [How to Deploy](./docs/src/how-to-deploy.md#deployment-scenarios) for details.
+
 ## How to Get Started
 
 1. **Install required packages**: Run `npm install`
-2. **Deploy Infrastructure**: Run either `make deploy` or `make deploy-finch` to deploy the CDK stack with Docker or Finch, respectively
-3. **Create User**: Add a user to the Cognito User Pool (<environment-prefix>-logos-userPool) via AWS Console
-4. **Access Application**: Open the web application using the URL from CDK deployment outputs
-5. **Configure Agent**: Use the Agent Factory to create and configure your first AgentCore runtime
-6. **Test & Chat**: Interact with your agent through the chatbot interface
-7. **Iterate**: Refine agent settings, add tools, and redeploy as needed
+2. **Configure features** *(optional)*: Create `bin/config.yaml` to customize deployment (see [How to Deploy](./docs/src/how-to-deploy.md))
+3. **Deploy Infrastructure**: Run either `make deploy` or `make deploy-finch` to deploy the CDK stack with Docker or Finch, respectively
+4. **Create User**: Add a user to the Cognito User Pool (<environment-prefix>-logos-userPool) via AWS Console
+5. **Access Application**: Open the web application using the URL from CDK deployment outputs
+6. **Configure Agent**: Use the Agent Factory to create and configure your first AgentCore runtime
+7. **Test & Chat**: Interact with your agent through the chatbot interface
+8. **Iterate**: Refine agent settings, add tools, and redeploy as needed
 
 ## How to Contribute
 

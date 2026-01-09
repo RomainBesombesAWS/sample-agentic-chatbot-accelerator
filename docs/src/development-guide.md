@@ -15,9 +15,13 @@ agentic-chatbot-accelerator/
 ├── lib/                    # CDK constructs and infrastructure code
 │   ├── api/               # GraphQL API and Lambda functions
 │   │   ├── functions/     # Lambda function implementations
+│   │   │   ├── http-api-handler/      # Main HTTP API handler
+│   │   │   ├── knowledge-base-resolver/ # KB operations (optional feature)
+│   │   │   └── ...        # Other Lambda resolvers
 │   │   ├── schema/        # GraphQL schema definitions
 │   │   ├── tables/        # DynamoDB table constructs
-│   │   └── *.ts           # API construct files
+│   │   ├── knowledge-base.ts # Knowledge Base API construct (optional)
+│   │   └── *.ts           # Other API construct files
 │   ├── user-interface/    # React frontend application
 │   │   ├── react-app/     # React source code
 │   │   ├── index.ts       # UI construct
@@ -56,6 +60,25 @@ agentic-chatbot-accelerator/
 ├── tsconfig.json          # TypeScript configuration
 └── uv.lock                # Python dependency lock file
 ```
+
+## Optional Features
+
+The Agentic Chatbot Accelerator supports optional features that can be enabled or disabled via configuration. This modular architecture allows for flexible deployments based on your use case.
+
+### Knowledge Base Feature
+
+The Knowledge Base feature includes:
+- **Data Processing Pipeline** (`lib/data-processing/`): Step Functions workflow for document processing
+- **Knowledge Base Management** (`lib/knowledge-base/`): Bedrock Knowledge Base provisioning and management
+- **Knowledge Base API** (`lib/api/knowledge-base.ts`): Dedicated Lambda resolver for KB operations
+- **UI Components**: Navigation items and pages for document and KB management
+
+This feature is enabled when both `knowledgeBaseParameters` and `dataProcessingParameters` are configured in `bin/config.yaml`. When disabled:
+- Related infrastructure is not deployed
+- UI navigation items are hidden
+- Agent runtime wizard skips KB configuration step
+
+See [How to Deploy - Deployment Scenarios](./how-to-deploy.md#deployment-scenarios) for configuration examples.
 
 ## Development Setup
 

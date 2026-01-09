@@ -82,8 +82,8 @@ The CDK stack is configured through the `SystemConfig` interface defined in [lib
 - **prefix**: Resource naming prefix (e.g., "dev", "prod")
 - **enableGeoRestrictions**: Boolean flag for geographic access restrictions
 - **allowedGeoRegions**: Array of allowed geographic regions when restrictions are enabled
-- **dataProcessingParameters**: Configuration for data processing workflows including file prefixes and language settings
-- **knowledgeBaseParameters**: Knowledge base configuration including chunking strategies (FIXED_SIZE, HIERARCHICAL, SEMANTIC, NONE), embedding models, and descriptions
+- **dataProcessingParameters**: *(Optional)* Configuration for data processing workflows including file prefixes and language settings. If omitted, the data processing pipeline will not be deployed.
+- **knowledgeBaseParameters**: *(Optional)* Knowledge base configuration including chunking strategies (FIXED_SIZE, HIERARCHICAL, SEMANTIC, NONE), embedding models, and descriptions. If omitted, the Knowledge Base feature will not be deployed.
 - **supportedModels**: Map of foundation model names to Bedrock model identifiers used by agents, with [REGION-PREFIX] placeholder for cross-region inference profiles
 - **toolRegistry**: Array of available tools with name, description, and sub-agent invocation flags
 - **mcpServerRegistry**: Array of available mcp servers with name, description, and URL
@@ -142,6 +142,44 @@ agentCoreObservability:
 ```
 
 ⚠️ If you have enabled already transaction search in the account where you want to deploy the stack, set `enableTransactionSearch` to `false` otherwise the deployment will fail.
+
+### Deployment Scenarios
+
+The Agentic Chatbot Accelerator supports flexible deployment configurations based on your use case:
+
+#### Full Deployment (with Knowledge Base)
+
+Include both `dataProcessingParameters` and `knowledgeBaseParameters` in your configuration to deploy the complete solution with document processing and knowledge base capabilities. This enables:
+- Document upload and processing pipeline
+- Knowledge base creation and management from the UI
+- RAG (Retrieval-Augmented Generation) capabilities for agents
+
+#### Minimal Deployment (without Knowledge Base)
+
+Omit both `dataProcessingParameters` and `knowledgeBaseParameters` from your configuration to deploy a lightweight version focused only on agent management:
+
+```yaml
+prefix: dev
+enableGeoRestrictions: false
+allowedGeoRegions: []
+# dataProcessingParameters: omitted
+# knowledgeBaseParameters: omitted
+supportedModels:
+    Claude Haiku 3.5: "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0"
+    # ... other models
+toolRegistry:
+  - name: "get_current_time"
+    description: "Get the current date and time"
+    invokesSubAgent: false
+ingestionLambdaProps:
+    timeoutInMinutes: 3
+```
+
+This configuration:
+- Deploys only the Agent Factory and chatbot interface
+- Hides Knowledge Base-related navigation items in the UI
+- Reduces deployment complexity and resource footprint
+- Is ideal for use cases that don't require RAG capabilities or when using external knowledge sources via MCP servers
 
 ## Post-Deployment Steps
 
