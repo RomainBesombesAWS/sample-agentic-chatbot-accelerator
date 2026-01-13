@@ -89,6 +89,7 @@ The CDK stack is configured through the `SystemConfig` interface defined in [lib
 - **mcpServerRegistry**: Array of available mcp servers with name, description, and URL
 - **ingestionLambdaProps**: Lambda function configuration for chatbot message ingestion including timeout in minutes and reserved concurrency (optional)
 - **agentCoreObservability**: if defined, enables AgentCore observability.
+- **agentRuntimeConfig**: *(Optional)* Default agent runtime configuration to deploy via CDK. If provided, an AgentCore runtime will be automatically created during deployment with the specified settings. If omitted, agent runtimes must be created manually through the Agent Factory UI.
 
 ### Example of Configuration File
 
@@ -139,6 +140,24 @@ ingestionLambdaProps:
 agentCoreObservability:
     enableTransactionSearch: true
     indexingPercentage: 10
+agentRuntimeConfig:
+    modelInferenceParameters:
+        modelId: "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0"
+        parameters:
+            temperature: 0.5
+            maxTokens: 4096
+    instructions: "You are a helpful AI assistant. Be concise and accurate."
+    tools:
+        - "get_current_time"
+    toolParameters: {}
+    mcpServers: []
+    conversationManager: "sliding_window"
+    description: "Default agent runtime deployed via CDK"
+    memoryCfg:
+        retentionDays: 30
+    lifecycleCfg:
+        idleRuntimeSessionTimeoutInMinutes: 30
+        maxLifetimeInHours: 24
 ```
 
 ⚠️ If you have enabled already transaction search in the account where you want to deploy the stack, set `enableTransactionSearch` to `false` otherwise the deployment will fail.
@@ -180,6 +199,49 @@ This configuration:
 - Hides Knowledge Base-related navigation items in the UI
 - Reduces deployment complexity and resource footprint
 - Is ideal for use cases that don't require RAG capabilities or when using external knowledge sources via MCP servers
+
+#### Pre-configured Agent Runtime (via CDK)
+
+Include `agentRuntimeConfig` in your configuration to automatically deploy an agent runtime during CDK deployment:
+
+- Eliminates manual configuration through Agent Factory UI after deployment
+- Useful for standardized deployments or CI/CD pipelines
+- The runtime will be automatically created when the stack is deployed
+- CDK-owned runtimes are protected from cleanup handler deletion
+
+```yaml
+agentRuntimeConfig:
+    modelInferenceParameters:
+        modelId: "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0"
+        parameters:
+            temperature: 0.5
+            maxTokens: 4096
+    instructions: "Your system prompt here"
+    tools: ["get_current_time"]
+    toolParameters: {}
+    mcpServers: []
+    conversationManager: "sliding_window"
+    description: "Optional description"
+    memoryCfg:
+        retentionDays: 30
+    lifecycleCfg:
+        idleRuntimeSessionTimeoutInMinutes: 30
+        maxLifetimeInHours: 24
+```
+
+The `agentRuntimeConfig` supports the following properties:
+
+| Property | Required | Description |
+|----------|----------|-------------|
+| `modelInferenceParameters` | Yes | Model configuration including `modelId` and `parameters` (temperature, maxTokens, topP, stopSequences) |
+| `instructions` | Yes | System prompt defining the agent's behavior |
+| `tools` | Yes | Array of tool names from `toolRegistry` |
+| `toolParameters` | Yes | Tool-specific configuration (can be empty `{}`) |
+| `mcpServers` | Yes | Array of MCP server names (can be empty `[]`) |
+| `conversationManager` | Yes | Strategy: `"sliding_window"`, `"summarization"`, or `"none"` |
+| `description` | No | Optional description of the runtime |
+| `memoryCfg` | No | Memory persistence configuration with `retentionDays` |
+| `lifecycleCfg` | No | Lifecycle settings with `idleRuntimeSessionTimeoutInMinutes` and `maxLifetimeInHours` |
 
 ## Post-Deployment Steps
 
