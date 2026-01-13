@@ -32,8 +32,12 @@ export interface ChatbotApiProps {
     readonly shared: Shared;
     readonly config: SystemConfig;
     readonly userPool: cognito.UserPool;
+    // AgentCore Related
     readonly agentCoreContainer: DockerImageAsset;
-    agentCoreExecutionRole: iam.Role; // not readonly because execution role expanded to read from DynamoDB
+    readonly agentCoreRuntimeTable: dynamodb.Table;
+    readonly toolRegistryTable: dynamodb.Table;
+    readonly agentCoreSummaryTable: dynamodb.Table;
+    readonly agentCoreExecutionRole: iam.Role;
     // optional props for document processing
     readonly dataBucket?: s3.Bucket;
     readonly documentTable?: dynamodb.Table;
@@ -116,15 +120,9 @@ export class ChatbotApi extends Construct {
         });
 
         const agentCoreApis = new AgentCoreApis(this, "AgentCoreBackend", {
+            ...props,
             api: api,
-            shared: props.shared,
-            config: props.config,
-            agentCoreContainer: props.agentCoreContainer,
-            agentCoreRuntimeTable: chatTables.agentCoreRuntimeTable,
-            agentCoreSummaryTable: chatTables.agentCoreSummaryTable,
-            toolRegistryTable: chatTables.toolRegistryTable,
             mcpServerRegistryTable: chatTables.mcpServerRegistryTable,
-            agentCoreExecutionRole: props.agentCoreExecutionRole,
         });
 
         const kbApis = new KnowledgeBaseOps(this, "KnowledgeBaseOps", {
@@ -137,7 +135,6 @@ export class ChatbotApi extends Construct {
             api: api,
             sessionsTable: chatTables.sessionsTable,
             favoriteRuntimeTable: chatTables.favoriteRuntimeTable,
-            toolRegistryTable: chatTables.toolRegistryTable,
             mcpServerRegistryTable: chatTables.mcpServerRegistryTable,
             byUserIdIndex: chatTables.byUserIdIndex,
             operationToExclude: [...agentCoreApis.operations, ...kbApis.operations],

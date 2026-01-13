@@ -7,6 +7,7 @@ precommit-run:
 deploy:
 	npm run copy-graphql-util
 	npm run gen
+# 	docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
 	npx cdk deploy $(if $(PROFILE),--profile $(PROFILE))
 deploy-finch:
 	npm run copy-graphql-util

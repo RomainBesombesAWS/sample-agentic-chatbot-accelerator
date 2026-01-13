@@ -65,20 +65,28 @@ export class LogosStack extends cdk.Stack {
         const auth = new Authentication(this, "Authentication", props.config);
 
         // temp below
-        const agentCoreInfra = new LogosAgentCoreContainer(this, "AgentCoreInfra", { shared });
+        const agentCoreInfra = new LogosAgentCoreContainer(this, "AgentCoreInfra", {
+            shared: shared,
+            config: props.config,
+            knowledgeBaseId: knowledgeBase?.knowledgeBase.knowledgeBaseId,
+        });
 
         const api = new ChatbotApi(this, "ChatbotApi", {
             shared,
             config: props.config,
             userPool: auth.userPool,
-            agentCoreContainer: agentCoreInfra.imageAsset,
-            agentCoreExecutionRole: agentCoreInfra.executionRole,
             dataBucket: dataProcessing?.dataBucket,
             documentTable: dataProcessing?.documentTable,
             queueStartPipeline: dataProcessing?.queueStartPipeline,
             kbInventoryTable: knowledgeBase?.kbInventoryTable,
             vectorCollection: knowledgeBase?.vectorCollection,
             kbRole: knowledgeBase?.kbRole,
+            // AgentCore
+            agentCoreContainer: agentCoreInfra.imageAsset,
+            agentCoreExecutionRole: agentCoreInfra.executionRole,
+            agentCoreRuntimeTable: agentCoreInfra.agentCoreRuntimeTable,
+            agentCoreSummaryTable: agentCoreInfra.agentCoreSummaryTable,
+            toolRegistryTable: agentCoreInfra.toolRegistry,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {

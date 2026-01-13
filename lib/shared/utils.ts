@@ -270,3 +270,24 @@ export class DefaultMap<K, V> extends Map<K, V> {
         return super.get(key)!;
     }
 }
+
+/**
+ * Recursively serializes an object to JSON with deterministic key ordering.
+ * Ensures consistent hash values across multiple runs by sorting object keys alphabetically.
+ *
+ * @param obj - The value to serialize
+ * @returns A deterministic JSON string representation
+ */
+export function stableStringify(obj: unknown): string {
+    if (obj === null || typeof obj !== "object") {
+        return JSON.stringify(obj);
+    }
+    if (Array.isArray(obj)) {
+        return "[" + obj.map(stableStringify).join(",") + "]";
+    }
+    const sortedKeys = Object.keys(obj).sort();
+    const pairs = sortedKeys.map(
+        (key) => JSON.stringify(key) + ":" + stableStringify((obj as Record<string, unknown>)[key]),
+    );
+    return "{" + pairs.join(",") + "}";
+}

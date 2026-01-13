@@ -1,8 +1,8 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-
-This is AWS Content subject to the terms of the Customer Agreement
-*/
-
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
 import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
@@ -19,10 +19,7 @@ import { generatePrefix } from "../../shared/utils";
  */
 export class ChatbotDynamoDBTables extends Construct {
     public readonly sessionsTable: dynamodb.Table;
-    public readonly agentCoreRuntimeTable: dynamodb.Table;
-    public readonly agentCoreSummaryTable: dynamodb.Table;
     public readonly favoriteRuntimeTable: dynamodb.Table;
-    public readonly toolRegistryTable: dynamodb.Table;
     public readonly mcpServerRegistryTable: dynamodb.Table;
     public readonly byUserIdIndex: string = "byUserId";
 
@@ -57,45 +54,6 @@ export class ChatbotDynamoDBTables extends Construct {
             },
         });
 
-        const agentCoreRuntimeTable = new dynamodb.Table(this, "AgentCoreRuntimeCfgTable", {
-            tableName: `${prefix}-agentCoreRuntimeCfgTable`,
-            partitionKey: {
-                name: "AgentName",
-                type: dynamodb.AttributeType.STRING,
-            },
-            sortKey: {
-                name: "CreatedAt",
-                type: dynamodb.AttributeType.NUMBER,
-            },
-            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-            encryption: dynamodb.TableEncryption.AWS_MANAGED,
-            removalPolicy: cdk.RemovalPolicy.DESTROY,
-            pointInTimeRecoverySpecification: {
-                pointInTimeRecoveryEnabled: true,
-            },
-        });
-        agentCoreRuntimeTable.addLocalSecondaryIndex({
-            indexName: "byAgentNameAndVersion",
-            sortKey: {
-                name: "AgentRuntimeVersion",
-                type: dynamodb.AttributeType.STRING,
-            },
-        });
-
-        const agentCoreSummaryTable = new dynamodb.Table(this, "AgentCoreSummaryTable", {
-            tableName: `${prefix}-agentCoreSummaryTable`,
-            partitionKey: {
-                name: "AgentName",
-                type: dynamodb.AttributeType.STRING,
-            },
-            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-            encryption: dynamodb.TableEncryption.AWS_MANAGED,
-            removalPolicy: cdk.RemovalPolicy.DESTROY,
-            pointInTimeRecoverySpecification: {
-                pointInTimeRecoveryEnabled: true,
-            },
-        });
-
         // Favorite configurations Table
         const favoriteTable = new dynamodb.Table(this, "FavoriteRuntime", {
             tableName: `${prefix}-favoriteRuntimeTable`,
@@ -109,31 +67,6 @@ export class ChatbotDynamoDBTables extends Construct {
             pointInTimeRecoverySpecification: {
                 pointInTimeRecoveryEnabled: true,
             },
-        });
-
-        // Tool registry table
-        const toolRegistry = new dynamodb.Table(this, "ToolRegistry", {
-            tableName: `${prefix}-toolRegistryTable`,
-            partitionKey: {
-                name: "ToolName",
-                type: dynamodb.AttributeType.STRING,
-            },
-            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-            encryption: dynamodb.TableEncryption.AWS_MANAGED,
-            removalPolicy: cdk.RemovalPolicy.DESTROY,
-            pointInTimeRecoverySpecification: {
-                pointInTimeRecoveryEnabled: true,
-            },
-        });
-        new DynamoDBSeeder(this, "ToolRegistrySeeder", {
-            table: toolRegistry,
-            seeds: Seeds.fromInline(
-                config.toolRegistry.map((tool) => ({
-                    ToolName: tool.name,
-                    ToolDescription: tool.description,
-                    InvokesSubAgent: tool.invokesSubAgent,
-                })),
-            ),
         });
 
         // MCP Server Registry table
@@ -164,9 +97,6 @@ export class ChatbotDynamoDBTables extends Construct {
 
         this.sessionsTable = sessionsTable;
         this.favoriteRuntimeTable = favoriteTable;
-        this.agentCoreRuntimeTable = agentCoreRuntimeTable;
-        this.agentCoreSummaryTable = agentCoreSummaryTable;
-        this.toolRegistryTable = toolRegistry;
         this.mcpServerRegistryTable = mcpServerRegistry;
     }
 }

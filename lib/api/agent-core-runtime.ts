@@ -33,7 +33,7 @@ export interface AgentCoreApisProps {
     readonly agentCoreSummaryTable: dynamodb.Table;
     readonly toolRegistryTable: dynamodb.Table;
     readonly mcpServerRegistryTable: dynamodb.Table;
-    agentCoreExecutionRole: iam.Role;
+    readonly agentCoreExecutionRole: iam.Role;
 }
 
 export class AgentCoreApis extends Construct {
@@ -87,24 +87,6 @@ export class AgentCoreApis extends Construct {
             tracing: lambda.Tracing.ACTIVE,
         });
         // Permissions
-        // TODO - shall I reorganize code to avoid modifying this property
-        props.agentCoreExecutionRole.addToPolicy(
-            new iam.PolicyStatement({
-                effect: iam.Effect.ALLOW,
-                actions: ["dynamodb:GetItem"],
-                resources: [props.agentCoreRuntimeTable.tableArn],
-            }),
-        );
-        props.agentCoreExecutionRole.addToPolicy(
-            new iam.PolicyStatement({
-                effect: iam.Effect.ALLOW,
-                actions: ["dynamodb:Scan"],
-                resources: [
-                    props.toolRegistryTable.tableArn,
-                    props.mcpServerRegistryTable.tableArn,
-                ],
-            }),
-        );
         props.agentCoreRuntimeTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
         props.agentCoreSummaryTable.grantReadWriteData(agentCoreRuntimeCreationResolver);
 
