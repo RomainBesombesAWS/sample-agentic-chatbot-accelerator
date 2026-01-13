@@ -3,11 +3,9 @@
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
-import { DynamoDBSeeder, Seeds } from "@cloudcomponents/cdk-dynamodb-seeder";
 import * as cdk from "aws-cdk-lib";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { Construct } from "constructs";
-import { SystemConfig } from "../../shared/types";
 import { generatePrefix } from "../../shared/utils";
 
 /**
@@ -20,10 +18,9 @@ import { generatePrefix } from "../../shared/utils";
 export class ChatbotDynamoDBTables extends Construct {
     public readonly sessionsTable: dynamodb.Table;
     public readonly favoriteRuntimeTable: dynamodb.Table;
-    public readonly mcpServerRegistryTable: dynamodb.Table;
     public readonly byUserIdIndex: string = "byUserId";
 
-    constructor(scope: Construct, id: string, config: SystemConfig) {
+    constructor(scope: Construct, id: string) {
         super(scope, id);
 
         const prefix = generatePrefix(this);
@@ -69,34 +66,7 @@ export class ChatbotDynamoDBTables extends Construct {
             },
         });
 
-        // MCP Server Registry table
-        const mcpServerRegistry = new dynamodb.Table(this, "McpServerRegistry", {
-            tableName: `${prefix}-mcpServerRegistryTable`,
-            partitionKey: {
-                name: "McpServerName",
-                type: dynamodb.AttributeType.STRING,
-            },
-            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-            encryption: dynamodb.TableEncryption.AWS_MANAGED,
-            removalPolicy: cdk.RemovalPolicy.DESTROY,
-            pointInTimeRecoverySpecification: {
-                pointInTimeRecoveryEnabled: true,
-            },
-        });
-
-        new DynamoDBSeeder(this, "McpServerRegistrySeeder", {
-            table: mcpServerRegistry,
-            seeds: Seeds.fromInline(
-                config.mcpServerRegistry.map((server) => ({
-                    McpServerName: server.name,
-                    McpUrl: server.mcpUrl,
-                    Description: server.description,
-                })),
-            ),
-        });
-
         this.sessionsTable = sessionsTable;
         this.favoriteRuntimeTable = favoriteTable;
-        this.mcpServerRegistryTable = mcpServerRegistry;
     }
 }

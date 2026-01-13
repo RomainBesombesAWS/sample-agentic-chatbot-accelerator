@@ -35,6 +35,7 @@ export class LogosAgentCoreContainer extends Construct {
     public readonly executionRole: Role;
     public readonly agentCoreRuntimeTable: dynamodb.Table;
     public readonly toolRegistry: dynamodb.Table;
+    public readonly mcpServerRegistry: dynamodb.Table;
     public readonly agentCoreSummaryTable: dynamodb.Table;
 
     constructor(scope: Construct, id: string, props: LogosAgentCoreContainerProps) {
@@ -89,6 +90,32 @@ export class LogosAgentCoreContainer extends Construct {
                     ToolName: tool.name,
                     ToolDescription: tool.description,
                     InvokesSubAgent: tool.invokesSubAgent,
+                })),
+            ),
+        });
+
+        // MCP Server Registry table
+        const mcpServerRegistry = new dynamodb.Table(this, "McpServerRegistry", {
+            tableName: `${prefix}-mcpServerRegistryTable`,
+            partitionKey: {
+                name: "McpServerName",
+                type: dynamodb.AttributeType.STRING,
+            },
+            billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+            encryption: dynamodb.TableEncryption.AWS_MANAGED,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            pointInTimeRecoverySpecification: {
+                pointInTimeRecoveryEnabled: true,
+            },
+        });
+
+        new DynamoDBSeeder(this, "McpServerRegistrySeeder", {
+            table: mcpServerRegistry,
+            seeds: Seeds.fromInline(
+                props.config.mcpServerRegistry.map((server) => ({
+                    McpServerName: server.name,
+                    McpUrl: server.mcpUrl,
+                    Description: server.description,
                 })),
             ),
         });
@@ -235,7 +262,7 @@ export class LogosAgentCoreContainer extends Construct {
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
                 actions: ["dynamodb:Scan"],
-                resources: [toolRegistry.tableArn],
+                resources: [toolRegistry.tableArn, mcpServerRegistry.tableArn],
             }),
         ];
 
@@ -308,6 +335,7 @@ export class LogosAgentCoreContainer extends Construct {
                     createdAt: createdAt.toString(),
                     tableName: agentCoreRuntimeTable.tableName,
                     toolRegistry: toolRegistry.tableName,
+                    mcpServerRegistry: mcpServerRegistry.tableName,
                     ...(memory && {
                         memoryId: memory.memoryId,
                     }),
@@ -404,6 +432,7 @@ export class LogosAgentCoreContainer extends Construct {
 
         this.agentCoreRuntimeTable = agentCoreRuntimeTable;
         this.toolRegistry = toolRegistry;
+        this.mcpServerRegistry = mcpServerRegistry;
         this.agentCoreSummaryTable = agentCoreSummaryTable;
         this.imageAsset = imageAsset;
         this.executionRole = executionRole;

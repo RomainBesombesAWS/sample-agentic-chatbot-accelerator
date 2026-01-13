@@ -250,6 +250,7 @@ export interface AgentRuntimeConfig {
     instructions: string;
     tools: string[];
     toolParameters: Record<string, Record<string, unknown>>; // Generic dict of dicts
+    mcpServers: string[];
     conversationManager: "sliding_window" | "summarization" | "none";
     description?: string;
     memoryCfg?: MemoryConfiguration;

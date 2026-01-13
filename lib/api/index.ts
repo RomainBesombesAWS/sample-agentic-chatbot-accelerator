@@ -36,6 +36,7 @@ export interface ChatbotApiProps {
     readonly agentCoreContainer: DockerImageAsset;
     readonly agentCoreRuntimeTable: dynamodb.Table;
     readonly toolRegistryTable: dynamodb.Table;
+    readonly mcpServerRegistryTable: dynamodb.Table;
     readonly agentCoreSummaryTable: dynamodb.Table;
     readonly agentCoreExecutionRole: iam.Role;
     // optional props for document processing
@@ -87,7 +88,7 @@ export class ChatbotApi extends Construct {
             },
         });
 
-        const chatTables = new ChatbotDynamoDBTables(this, "ChatTables", props.config);
+        const chatTables = new ChatbotDynamoDBTables(this, "ChatTables");
 
         const api = new appsync.GraphqlApi(this, "ChatbotApi", {
             name: `${prefix}-api`,
@@ -122,7 +123,6 @@ export class ChatbotApi extends Construct {
         const agentCoreApis = new AgentCoreApis(this, "AgentCoreBackend", {
             ...props,
             api: api,
-            mcpServerRegistryTable: chatTables.mcpServerRegistryTable,
         });
 
         const kbApis = new KnowledgeBaseOps(this, "KnowledgeBaseOps", {
@@ -135,7 +135,6 @@ export class ChatbotApi extends Construct {
             api: api,
             sessionsTable: chatTables.sessionsTable,
             favoriteRuntimeTable: chatTables.favoriteRuntimeTable,
-            mcpServerRegistryTable: chatTables.mcpServerRegistryTable,
             byUserIdIndex: chatTables.byUserIdIndex,
             operationToExclude: [...agentCoreApis.operations, ...kbApis.operations],
         });

@@ -87,6 +87,7 @@ export class LogosStack extends cdk.Stack {
             agentCoreRuntimeTable: agentCoreInfra.agentCoreRuntimeTable,
             agentCoreSummaryTable: agentCoreInfra.agentCoreSummaryTable,
             toolRegistryTable: agentCoreInfra.toolRegistry,
+            mcpServerRegistryTable: agentCoreInfra.mcpServerRegistry,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {
