@@ -254,9 +254,10 @@ def _remove_runtimes() -> None:
             if (
                 tags.get("Environment", "_logos") == ENVIRONMENT_TAG
                 and tags.get("Stack", "_tag") == STACK_TAG
+                and tags.get("Owner") != "CDK"
             ):
                 logger.info(
-                    f"Runtime {runtime.identifier} was created by this stack and need to go"
+                    f"Runtime {runtime.identifier} was created from the stack application and need to go"
                 )
                 # TODO - think about if/how to handle the following
                 # ! the following will fail if runtimes has custom endpoints attached
@@ -334,9 +335,10 @@ def _remove_memories() -> None:
             if (
                 tags.get("Environment", "_logos") == ENVIRONMENT_TAG
                 and tags.get("Stack", "_tag") == STACK_TAG
+                and tags.get("Owner") != "CDK"
             ):
                 logger.info(
-                    f"Memory {memory.identifier} was created by this stack and needs to be deleted"
+                    f"Memory {memory.identifier} was created from the stack application and needs to be deleted"
                 )
                 BAC_CLIENT.delete_memory(memoryId=memory.identifier)
                 logger.info(f"Deletion of memory {memory.identifier} correctly started")
