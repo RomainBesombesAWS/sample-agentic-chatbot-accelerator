@@ -28,11 +28,22 @@ export enum ChunkingStrategyType {
     NONE = "NONE",
 }
 
+/**
+ * Enum representing different search strategies for knowledge base queries.
+ * SEMANTIC - Uses semantic similarity based on vector embeddings to find relevant content
+ * HYBRID - Combines semantic search with keyword-based search for improved retrieval accuracy
+ */
 export enum SearchType {
     SEMANTIC = "SEMANTIC",
     HYBRID = "HYBRID",
 }
 
+/**
+ * Enum representing the different agent frameworks supported by the system. Only AGENT_CORE is used in this version of the code.
+ * BEDROCK_MANAGED - Uses AWS Bedrock's managed agent infrastructure
+ * STRANDS - Uses the Strands agent framework for custom agent implementations
+ * AGENT_CORE - Uses the internal AgentCore framework for agent orchestration
+ */
 export enum Framework {
     BEDROCK_MANAGED = "BEDROCK_MANAGED",
     STRANDS = "STRANDS",
@@ -136,43 +147,131 @@ export interface DataProcessingParameters {
     languageCode: string;
 }
 
+/**
+ * Interface defining the structure of a tool available to agents.
+ * @property name - Unique identifier name for the tool
+ * @property description - Human-readable description of the tool's functionality
+ * @property invokesSubAgent - Flag indicating whether this tool triggers a sub-agent execution
+ */
 interface Tool {
     name: string;
     description: string;
     invokesSubAgent: boolean;
 }
 
+/**
+ * Interface defining the configuration for a Model Context Protocol (MCP) server.
+ * MCP servers provide external capabilities and resources to agents.
+ * @property name - Unique identifier name for the MCP server
+ * @property mcpUrl - URL endpoint for connecting to the MCP server
+ * @property description - Human-readable description of the MCP server's capabilities
+ */
 interface McpServer {
     name: string;
     mcpUrl: string;
     description: string;
 }
 
+/**
+ * Interface defining configuration properties for the ingestion Lambda function.
+ * @property timeoutInMinutes - Maximum execution time allowed for the Lambda function in minutes
+ * @property reservedConcurrency - Optional limit on concurrent Lambda executions to control throughput
+ */
 interface IngestionLambdaProps {
     timeoutInMinutes: number;
     reservedConcurrency?: number;
 }
 
+/**
+ * Interface defining configuration for AgentCore observability features.
+ * @property enableTransactionSearch - Flag to enable transaction search capabilities for debugging and analysis
+ * @property indexingPercentage - Percentage of transactions to index for observability (0-100)
+ */
 interface ObservabilityProps {
     enableTransactionSearch: boolean;
     indexingPercentage: number;
 }
 
 /**
- * Configuration interface for the CDK deployment
- *
- * @property prefix - Prefix string used for naming resources
- * @property enableGeoRestrictions - Flag to enable geographic restrictions
- * @property allowedGeoRegions - List of allowed geographic regions
- * @property dataProcessingParameters - Optional configuration for data processing
- * @property guardrailParameters - Optional map of guardrail parameters by key
- * @property knowledgeBaseParameters - Optional configuration for the single knowledge base
- * @property supportedModels - Record mapping model names to their identifiers
- * @property toolRegistry - Array of Tool objects defining available tools
- * @property ingestionLambdaProps - Configuration properties for ingestion Lambda function
- * @property agentCoreObservability - If defined, enables AgentCore Observability
+ * Interface defining the inference parameters for a foundation model.
+ * @property modelId - Identifier of the foundation model to use for inference
+ * @property parameters - Configuration parameters controlling model behavior
+ *   - temperature: Controls randomness in responses (0.0 = deterministic, 1.0 = maximum randomness)
+ *   - maxTokens: Maximum number of tokens to generate in the response
+ *   - topP: Optional nucleus sampling parameter (default 0.999), controls diversity of responses
+ *   - stopSequences: Optional array of sequences that will stop generation when encountered
  */
+export interface ModelInferenceParameters {
+    modelId: string;
+    parameters: {
+        temperature: number;
+        maxTokens: number;
+        topP?: number; // optional, default 0.999
+        stopSequences?: string[] | null;
+    };
+}
 
+/**
+ * Interface defining configuration for agent memory persistence.
+ * @property retentionDays - Number of days to retain conversation memory before automatic cleanup
+ * @property description - Optional description of the memory configuration purpose
+ */
+export interface MemoryConfiguration {
+    retentionDays: number;
+    description?: string;
+}
+
+/**
+ * Interface defining lifecycle management configuration for agent runtimes.
+ * @property idleRuntimeSessionTimeoutInMinutes - Time in minutes before an idle runtime session is terminated
+ * @property maxLifetimeInHours - Maximum total lifetime of a runtime instance in hours, regardless of activity
+ */
+export interface LifecycleConfiguration {
+    idleRuntimeSessionTimeoutInMinutes: number;
+    maxLifetimeInHours: number;
+}
+
+/**
+ * Interface defining the complete configuration for an agent runtime instance.
+ * @property modelInferenceParameters - Configuration for the underlying foundation model
+ * @property instructions - System prompt/instructions that define the agent's behavior and personality
+ * @property tools - Array of tool names available to the agent for task execution
+ * @property toolParameters - Generic dictionary of dictionaries containing tool-specific configuration parameters
+ * @property conversationManager - Strategy for managing conversation context:
+ *   - "sliding_window": Maintains a sliding window of recent messages
+ *   - "summarization": Summarizes older messages to preserve context while reducing token usage
+ *   - "none": No conversation management, each turn is independent
+ * @property description - Optional description of the agent runtime's purpose
+ * @property memoryCfg - Optional configuration for persistent memory across sessions
+ * @property lifecycleCfg - Optional configuration for runtime lifecycle management
+ */
+export interface AgentRuntimeConfig {
+    modelInferenceParameters: ModelInferenceParameters;
+    instructions: string;
+    tools: string[];
+    toolParameters: Record<string, Record<string, unknown>>; // Generic dict of dicts
+    conversationManager: "sliding_window" | "summarization" | "none";
+    description?: string;
+    memoryCfg?: MemoryConfiguration;
+    lifecycleCfg?: LifecycleConfiguration;
+}
+
+/**
+ * Configuration interface for the CDK deployment.
+ * This is the main configuration object that controls the entire system deployment.
+ *
+ * @property prefix - Prefix string used for naming AWS resources (e.g., "myapp" results in "myapp-lambda-xyz")
+ * @property enableGeoRestrictions - Flag to enable CloudFront geographic restrictions on content delivery
+ * @property allowedGeoRegions - List of ISO 3166-1 alpha-2 country codes allowed to access the application when geo-restrictions are enabled
+ * @property dataProcessingParameters - Optional configuration for document data processing pipelines (ingestion, transcription, etc.)
+ * @property knowledgeBaseParameters - Optional configuration for the Amazon Bedrock knowledge base (chunking, embedding model, data source)
+ * @property supportedModels - Record mapping user-friendly model names to their Bedrock model identifiers (e.g., {"Claude 3.5 Sonnet": "anthropic.claude-3-5-sonnet-20241022-v2:0"})
+ * @property toolRegistry - Array of Tool objects defining the tools available to agents for task execution
+ * @property mcpServerRegistry - Array of MCP server configurations for external capability providers
+ * @property ingestionLambdaProps - Configuration properties for the document ingestion Lambda function (timeout, concurrency)
+ * @property agentCoreObservability - Optional configuration to enable AgentCore observability features (transaction search, indexing)
+ * @property agentRuntimeConfig - Optional default configuration for agent runtime instances (model, instructions, tools, conversation management)
+ */
 export interface SystemConfig {
     prefix: string;
 
@@ -193,4 +292,6 @@ export interface SystemConfig {
     ingestionLambdaProps: IngestionLambdaProps;
 
     agentCoreObservability?: ObservabilityProps;
+
+    agentRuntimeConfig?: AgentRuntimeConfig;
 }
