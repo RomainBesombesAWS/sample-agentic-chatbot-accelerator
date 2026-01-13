@@ -89,13 +89,13 @@ class StrandsAgentCaller:
             StrandsAgentsError: If the agent encounters an error during processing.
         """
         self._is_final = False
-        self._logger.info(f"Sending to the agent: {user_prompt}")
 
         try:
             async for event in self._agent.stream_async(
                 user_prompt,
                 invocation_state={"userId": user_id, "sessionId": session_id},
             ):
+                self._logger.debug(event)
                 if "data" in event:
                     self._buffer += event["data"]
                     words: Sequence[str] = self.__split_text_pattern__.findall(
@@ -128,6 +128,16 @@ class StrandsAgentCaller:
                     "result" in event
                 ):  # this event is unique and contains the final AgentResult
                     raw_final_response: AgentResult = event["result"]
+                    self._logger.info(
+                        "Agent result event",
+                        extra={
+                            "agentResponse": raw_final_response.to_dict(),
+                            "agentMetrics": raw_final_response.metrics.accumulated_usage,
+                            "latencyMs": raw_final_response.metrics.accumulated_metrics.get(
+                                "latencyMs", "??"
+                            ),
+                        },
+                    )
                     # str(AgentResult) extract text content from agent's answer
                     final_answer = extract_tag_content(
                         str(raw_final_response), self.__final_answer_tag__

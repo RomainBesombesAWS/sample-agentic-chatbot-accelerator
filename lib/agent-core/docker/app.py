@@ -144,8 +144,6 @@ async def _handle_stream(
         else ""
     )
 
-    # send_to_client(
-    # )
     final_answer_data = {
         "content": final_answer,
         "sessionId": session_id,
@@ -268,10 +266,7 @@ async def invoke(payload, context: RequestContext):
             message_id,
             logger,
         ):
-            if (
-                event.get("data", {}).get("action")
-                == ChatbotAction.FINAL_RESPONSE.value
-            ):
+            if event.get("action") == ChatbotAction.FINAL_RESPONSE.value:
                 logger.info(
                     "The agent returned an answer",
                     extra={
