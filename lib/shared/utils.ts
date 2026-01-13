@@ -277,17 +277,31 @@ export class DefaultMap<K, V> extends Map<K, V> {
  *
  * @param obj - The value to serialize
  * @returns A deterministic JSON string representation
+ * @throws {TypeError} If the object contains circular references
  */
 export function stableStringify(obj: unknown): string {
-    if (obj === null || typeof obj !== "object") {
-        return JSON.stringify(obj);
+    const seen = new WeakSet<object>();
+
+    function stringify(value: unknown): string {
+        if (value === null || typeof value !== "object") {
+            return JSON.stringify(value);
+        }
+
+        if (seen.has(value)) {
+            throw new TypeError("Converting circular structure to JSON");
+        }
+        seen.add(value);
+
+        if (Array.isArray(value)) {
+            return "[" + value.map(stringify).join(",") + "]";
+        }
+
+        const sortedKeys = Object.keys(value).sort();
+        const pairs = sortedKeys.map(
+            (key) => JSON.stringify(key) + ":" + stringify((value as Record<string, unknown>)[key]),
+        );
+        return "{" + pairs.join(",") + "}";
     }
-    if (Array.isArray(obj)) {
-        return "[" + obj.map(stableStringify).join(",") + "]";
-    }
-    const sortedKeys = Object.keys(obj).sort();
-    const pairs = sortedKeys.map(
-        (key) => JSON.stringify(key) + ":" + stableStringify((obj as Record<string, unknown>)[key]),
-    );
-    return "{" + pairs.join(",") + "}";
+
+    return stringify(obj);
 }
