@@ -4,7 +4,7 @@
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
 import { generateClient } from "aws-amplify/api";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 
 import {
     Alert,
@@ -88,9 +88,14 @@ export default function AgentCoreRuntimeCreatorWizard({
         { label: "None", value: "null" },
     ];
 
-    const apiClient = generateClient();
+    const apiClient = useMemo(() => generateClient(), []);
 
     useEffect(() => {
+        // Guard: wait until appConfig is loaded
+        if (!appConfig) return;
+
+        let isCancelled = false;
+
         const fetchData = async () => {
             try {
                 const knowledgeBaseSupported = appConfig?.knowledgeBaseIsSupported ?? false;
@@ -103,6 +108,8 @@ export default function AgentCoreRuntimeCreatorWizard({
                     apiClient.graphql({ query: listAvailableMcpServersQuery }),
                     apiClient.graphql({ query: listRuntimeAgentsQuery }),
                 ]);
+
+                if (isCancelled) return;
 
                 setKnowledgeBases(kbResult.data!.listKnowledgeBases);
                 if (toolsResult.data?.listAvailableTools) {
@@ -119,7 +126,11 @@ export default function AgentCoreRuntimeCreatorWizard({
             }
         };
         fetchData();
-    }, [appConfig?.knowledgeBaseIsSupported]);
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [appConfig, apiClient]);
 
     useEffect(() => {
         if (appConfig && appConfig.aws_bedrock_supported_models) {

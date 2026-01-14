@@ -12,7 +12,7 @@ import {
     SpaceBetween,
 } from "@cloudscape-design/components";
 import { generateClient } from "aws-amplify/api";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CHATBOT_NAME } from "../../common/constants";
 import useOnFollow from "../../common/hooks/use-on-follow";
@@ -26,7 +26,7 @@ export default function AgentCoreWizardPage() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const onFollow = useOnFollow();
-    const apiClient = generateClient();
+    const apiClient = useMemo(() => generateClient(), []);
 
     const [isCreating, setIsCreating] = useState(false);
     const [initialData, setInitialData] = useState<AgentCoreRuntimeConfiguration | undefined>(
