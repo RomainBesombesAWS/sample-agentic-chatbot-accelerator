@@ -273,7 +273,8 @@ async def invoke(payload, context: RequestContext):
                         "result": {
                             "finalAnswerPreview": event.get("data", {}).get(
                                 "content", []
-                            )[:100],
+                            )[:100]
+                            + "...",
                             "thinkingProcess": event.get("data", {}).get("rationale"),
                         }
                     },

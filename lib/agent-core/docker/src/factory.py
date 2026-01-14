@@ -35,12 +35,18 @@ if TYPE_CHECKING:
     from strands.agent.conversation_manager import ConversationManager
 
 MODELS_THAT_SUPPORT_CACHING = (
-    "us.amazon.nova-micro-v1:0",
-    "us.amazon.nova-lite-v1:0",
-    "us.amazon.nova-pro-v1:0",
-    "us.anthropic.claude-sonnet-4-20250514-v1:0",
-    "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
-    "us.anthropic.claude-3-5-haiku-20241022-v1:0",
+    # Nova
+    "amazon.nova-micro-v1:0",
+    "amazon.nova-lite-v1:0",
+    "amazon.nova-pro-v1:0",
+    # Nova 2
+    "amazon.nova-2-lite-v1:0",
+    # Anthropic
+    "anthropic.claude-sonnet-4-20250514-v1:0",
+    "anthropic.claude-3-7-sonnet-20250219-v1:0",
+    "anthropic.claude-3-5-haiku-20241022-v1:0",
+    "anthropic.claude-haiku-4-5-20251001-v1:0",
+    "anthropic.claude-sonnet-4-5-20250929-v1:0",
 )
 
 
@@ -102,10 +108,13 @@ def _create_model(configuration: ModelConfiguration) -> BedrockModel:
     """
     model_args: dict[str, Any] = {
         "model_id": configuration.modelId,
-        # TODO: Re-enable prompt caching when fully supported
-        # "cache_prompt": (
-        #     "default" if configuration.modelId in MODELS_THAT_SUPPORT_CACHING else None
-        # ),
+        "cache_prompt": (
+            "default"
+            if any(
+                configuration.modelId.endswith(m) for m in MODELS_THAT_SUPPORT_CACHING
+            )
+            else None
+        ),
         "max_tokens": configuration.parameters.maxTokens,
         "temperature": configuration.parameters.temperature,
         "stop_sequences": configuration.parameters.stopSequences,

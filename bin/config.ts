@@ -43,13 +43,9 @@ export function getConfig(): SystemConfig {
         },
 
         supportedModels: {
-            "Claude Haiku 3.5": "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0",
-            "Claude Sonnet 4.0": "[REGION-PREFIX].anthropic.claude-sonnet-4-20250514-v1:0",
             "Claude Haiku 4.5": "[REGION-PREFIX].anthropic.claude-haiku-4-5-20251001-v1:0",
-            "Nova Micro": "[REGION-PREFIX].amazon.nova-micro-v1:0",
-            "Nova Lite": "[REGION-PREFIX].amazon.nova-lite-v1:0",
-            "Nova Pro": "[REGION-PREFIX].amazon.nova-pro-v1:0",
-            "Nova Premier": "[REGION-PREFIX].amazon.nova-premier-v1:0",
+            "Claude Sonnet 4.5": "[REGION-PREFIX].anthropic.claude-sonnet-4-5-20250929-v1:0",
+            "Nova 2 Lite": "[REGION-PREFIX].amazon.nova-2-lite-v1:0",
         },
 
         toolRegistry: [
