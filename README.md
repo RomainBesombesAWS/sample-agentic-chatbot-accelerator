@@ -86,3 +86,4 @@ The accelerator supports flexible deployment configurations. The **Knowledge Bas
 - Paolo Irrera (pirrera@)
 - Ovidiu Iacoboaiea (oviacob@)
 - Romain Besombes (rbesomb@)
+- Deniz Yilmaz (dyilma@)

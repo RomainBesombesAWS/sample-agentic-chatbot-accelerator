@@ -215,13 +215,11 @@ export class LogosAgentCoreContainer extends Construct {
                     StringEquals: getTagConditions(this),
                 },
             }),
-            // Add permissions to access the Cohere Rerank 3.5 model from eu-central-1
             new PolicyStatement({
                 sid: "BedrockReranking",
                 actions: ["bedrock:Rerank"],
                 resources: ["*"],
             }),
-            // Add AWS Marketplace permissions to access the Cohere Rerank 3.5 model
             new PolicyStatement({
                 sid: "AWSMarketplaceAccess",
                 actions: ["aws-marketplace:ViewSubscriptions", "aws-marketplace:Subscribe"],

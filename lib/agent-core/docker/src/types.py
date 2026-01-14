@@ -299,7 +299,7 @@ class BedrockRerankingConfiguration(BaseModel):
             See RerankingModelConfiguration for details.
         metadataConfiguration (Optional[RerankingMetadataConfiguration]): Optional configuration for how metadata
             should be handled during reranking. See RerankingMetadataConfiguration for details.
-        numberOfRerankedResults (Optional[int]): Number of results to rerank. If not specified, all retrieved results will be reranked.
+        numberOfResults (Optional[int]): Number of results to rerank. If not specified, all retrieved results will be reranked.
 
     Examples:
         >>> config = BedrockRerankingConfiguration(
@@ -309,13 +309,13 @@ class BedrockRerankingConfiguration(BaseModel):
         ...     metadataConfiguration=RerankingMetadataConfiguration(
         ...         selectionMode=ERerankingMetadataSelectionMode.SELECTIVE
         ...     ),
-        ...     numberOfRerankedResults=10
+        ...     numberOfResults=10
         ... )
     """
 
     modelConfiguration: RerankingModelConfiguration
     metadataConfiguration: Optional[RerankingMetadataConfiguration] = None
-    numberOfRerankedResults: Optional[int] = None
+    numberOfResults: Optional[int] = None
 
 
 class RerankingConfiguration(BaseModel):

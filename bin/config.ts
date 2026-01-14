@@ -48,6 +48,11 @@ export function getConfig(): SystemConfig {
             "Nova 2 Lite": "[REGION-PREFIX].amazon.nova-2-lite-v1:0",
         },
 
+        rerankingModels: {
+            "Cohere Rerank 3.5": "cohere.rerank-v3-5:0",
+            "Amazon Rerank 1.0": "amazon.rerank-v1:0",
+        },
+
         toolRegistry: [
             {
                 name: "get_current_time",

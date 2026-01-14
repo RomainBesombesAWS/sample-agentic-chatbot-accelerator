@@ -59,11 +59,51 @@ export default function AgentCoreRuntimeCreatorWizard({
     const [availableMcpServers, setAvailableMcpServers] = useState<McpServer[]>([]);
     const [availableAgents, setAvailableAgents] = useState<RuntimeSummary[]>([]);
     const [modelOptions, setModelOptions] = useState<{ label: string; value: string }[]>([]);
+    const [rerankingModelOptions, setRerankingModelOptions] = useState<
+        { label: string; value: string }[]
+    >([]);
     const [configureModalVisible, setConfigureModalVisible] = useState(false);
     const [selectedKbForConfig, setSelectedKbForConfig] = useState<string | null>(null);
     const [selectedToolForConfig, setSelectedToolForConfig] = useState<string | null>(null);
     const [availableEndpoints, setAvailableEndpoints] = useState<string[]>([]);
     const [enableSearchType, setEnableSearchType] = useState<{ [key: string]: boolean }>({});
+    const [enableReranking, setEnableReranking] = useState<{ [key: string]: boolean }>({});
+
+    // Initialize enableReranking and enableSearchType from initialData on mount
+    useEffect(() => {
+        if (initialData?.toolParameters) {
+            const rerankingStates: { [key: string]: boolean } = {};
+            const searchTypeStates: { [key: string]: boolean } = {};
+
+            Object.keys(initialData.toolParameters).forEach((toolName) => {
+                if (toolName.startsWith("retrieve_from_kb_")) {
+                    const toolParams = initialData.toolParameters![toolName];
+
+                    // Check for reranking configuration
+                    const hasRerankingConfig =
+                        toolParams?.retrieval_cfg?.vectorSearchConfiguration?.rerankingConfiguration
+                            ?.bedrockRerankingConfiguration?.numberOfResults;
+                    if (hasRerankingConfig) {
+                        rerankingStates[toolName] = true;
+                    }
+
+                    // Check for search type configuration
+                    const hasOverrideSearchType =
+                        toolParams?.retrieval_cfg?.vectorSearchConfiguration?.overrideSearchType;
+                    if (hasOverrideSearchType) {
+                        searchTypeStates[toolName] = true;
+                    }
+                }
+            });
+
+            if (Object.keys(rerankingStates).length > 0) {
+                setEnableReranking(rerankingStates);
+            }
+            if (Object.keys(searchTypeStates).length > 0) {
+                setEnableSearchType(searchTypeStates);
+            }
+        }
+    }, []); // Run once on mount
 
     const [config, setConfig] = useState<AgentCoreRuntimeConfiguration>({
         agentName: initialData?.agentName || "",
@@ -161,6 +201,26 @@ export default function AgentCoreRuntimeCreatorWizard({
                         },
                     }));
                 }
+            }
+
+            // Set up reranking models from configuration
+            if (appConfig && appConfig.aws_bedrock_supported_reranking_models) {
+                console.log(
+                    "Reranking models config:",
+                    appConfig.aws_bedrock_supported_reranking_models,
+                );
+                const rerankingModels = Object.entries(
+                    appConfig.aws_bedrock_supported_reranking_models,
+                ).map(([label, value]) => {
+                    return { label, value: value };
+                });
+                console.log("Processed reranking models:", rerankingModels);
+                setRerankingModelOptions(rerankingModels);
+            } else {
+                console.log(
+                    "No reranking models found in appConfig:",
+                    appConfig?.aws_bedrock_supported_reranking_models,
+                );
             }
         }
     }, [appConfig, config.modelInferenceParameters.modelId]);
@@ -273,6 +333,16 @@ export default function AgentCoreRuntimeCreatorWizard({
             setEnableSearchType((prev) => ({
                 ...prev,
                 [toolName]: !!hasOverrideSearchType,
+            }));
+
+            // Check if reranking configuration exists and update enableReranking
+            const hasRerankingConfig =
+                config.toolParameters[toolName]?.retrieval_cfg?.vectorSearchConfiguration
+                    ?.rerankingConfiguration?.bedrockRerankingConfiguration?.numberOfResults;
+
+            setEnableReranking((prev) => ({
+                ...prev,
+                [toolName]: !!hasRerankingConfig,
             }));
         } else {
             setSelectedToolForConfig(toolName);
@@ -1098,6 +1168,137 @@ export default function AgentCoreRuntimeCreatorWizard({
                                 }
                                 placeholder="5"
                             />
+                        </FormField>
+
+                        <FormField
+                            label="Enable Reranking"
+                            description="Enable document reranking to improve retrieval relevance"
+                        >
+                            <Checkbox
+                                checked={enableReranking[selectedKbForConfig] || false}
+                                onChange={({ detail }) => {
+                                    setEnableReranking((prev) => ({
+                                        ...prev,
+                                        [selectedKbForConfig]: detail.checked,
+                                    }));
+
+                                    if (detail.checked) {
+                                        // Set up default reranking configuration
+                                        updateToolParameter(
+                                            selectedKbForConfig,
+                                            "retrieval_cfg.vectorSearchConfiguration.rerankingConfiguration.type",
+                                            "BEDROCK_RERANKING_MODEL",
+                                        );
+                                        updateToolParameter(
+                                            selectedKbForConfig,
+                                            "retrieval_cfg.vectorSearchConfiguration.rerankingConfiguration.bedrockRerankingConfiguration.modelConfiguration.modelArn",
+                                            rerankingModelOptions.length > 0
+                                                ? rerankingModelOptions[0].value
+                                                : "cohere.rerank-v3-5:0",
+                                        );
+                                        updateToolParameter(
+                                            selectedKbForConfig,
+                                            "retrieval_cfg.vectorSearchConfiguration.rerankingConfiguration.bedrockRerankingConfiguration.numberOfResults",
+                                            "5",
+                                        );
+                                    } else {
+                                        updateToolParameter(
+                                            selectedKbForConfig,
+                                            "retrieval_cfg.vectorSearchConfiguration.rerankingConfiguration",
+                                            undefined,
+                                        );
+                                    }
+                                }}
+                            >
+                                Enable reranking for improved relevance
+                            </Checkbox>
+                        </FormField>
+
+                        {enableReranking[selectedKbForConfig] && (
+                            <>
+                                <FormField
+                                    label="Reranking Model"
+                                    description="Select the reranking model to use for improving document relevance"
+                                >
+                                    <Select
+                                        selectedOption={
+                                            currentKbParams?.retrieval_cfg
+                                                ?.vectorSearchConfiguration?.rerankingConfiguration
+                                                ?.bedrockRerankingConfiguration?.modelConfiguration
+                                                ?.modelArn
+                                                ? rerankingModelOptions.find(
+                                                      (option) =>
+                                                          option.value ===
+                                                          currentKbParams.retrieval_cfg
+                                                              ?.vectorSearchConfiguration
+                                                              ?.rerankingConfiguration
+                                                              ?.bedrockRerankingConfiguration
+                                                              ?.modelConfiguration?.modelArn,
+                                                  ) || null
+                                                : rerankingModelOptions.length > 0
+                                                  ? rerankingModelOptions[0]
+                                                  : null
+                                        }
+                                        onChange={({ detail }) => {
+                                            if (detail.selectedOption?.value) {
+                                                updateToolParameter(
+                                                    selectedKbForConfig,
+                                                    "retrieval_cfg.vectorSearchConfiguration.rerankingConfiguration.type",
+                                                    "BEDROCK_RERANKING_MODEL",
+                                                );
+                                                updateToolParameter(
+                                                    selectedKbForConfig,
+                                                    "retrieval_cfg.vectorSearchConfiguration.rerankingConfiguration.bedrockRerankingConfiguration.modelConfiguration.modelArn",
+                                                    detail.selectedOption.value,
+                                                );
+                                            }
+                                        }}
+                                        options={rerankingModelOptions}
+                                        placeholder="Select a reranking model..."
+                                    />
+                                </FormField>
+
+                                <FormField
+                                    label="Number of Results After Reranking"
+                                    description="Number of documents to return after reranking"
+                                >
+                                    <Input
+                                        type="number"
+                                        value={
+                                            currentKbParams?.retrieval_cfg
+                                                ?.vectorSearchConfiguration?.rerankingConfiguration
+                                                ?.bedrockRerankingConfiguration?.numberOfResults ||
+                                            "5"
+                                        }
+                                        onChange={({ detail }) =>
+                                            updateToolParameter(
+                                                selectedKbForConfig,
+                                                "retrieval_cfg.vectorSearchConfiguration.rerankingConfiguration.bedrockRerankingConfiguration.numberOfResults",
+                                                detail.value,
+                                            )
+                                        }
+                                        placeholder="5"
+                                    />
+                                </FormField>
+                            </>
+                        )}
+
+                        <FormField
+                            label="Enable Implicit Filtering"
+                            description="Enable implicit category-based filtering. When enabled, the agent can filter knowledge base results by providing category tags."
+                        >
+                            <Checkbox
+                                checked={currentKbParams?.enable_implicit_filtering || false}
+                                onChange={({ detail }) =>
+                                    updateToolParameter(
+                                        selectedKbForConfig,
+                                        "enable_implicit_filtering",
+                                        detail.checked,
+                                    )
+                                }
+                            >
+                                Enable implicit filtering by categories
+                            </Checkbox>
                         </FormField>
 
                         <FormField

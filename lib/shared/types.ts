@@ -265,6 +265,7 @@ export interface AgentRuntimeConfig {
  * @property dataProcessingParameters - Optional configuration for document data processing pipelines (ingestion, transcription, etc.)
  * @property knowledgeBaseParameters - Optional configuration for the Amazon Bedrock knowledge base (chunking, embedding model, data source)
  * @property supportedModels - Record mapping user-friendly model names to their Bedrock model identifiers (e.g., {"Claude 3.5 Sonnet": "anthropic.claude-3-5-sonnet-20241022-v2:0"})
+ * @property rerankingModels - Record mapping user-friendly reranking model names to their Bedrock model identifiers
  * @property toolRegistry - Array of Tool objects defining the tools available to agents for task execution
  * @property mcpServerRegistry - Array of MCP server configurations for external capability providers
  * @property ingestionLambdaProps - Configuration properties for the document ingestion Lambda function (timeout, concurrency)
@@ -283,6 +284,8 @@ export interface SystemConfig {
     knowledgeBaseParameters?: KnowledgeBaseParameters;
 
     supportedModels: Record<string, string>;
+
+    rerankingModels: Record<string, string>;
 
     toolRegistry: Tool[];
 
