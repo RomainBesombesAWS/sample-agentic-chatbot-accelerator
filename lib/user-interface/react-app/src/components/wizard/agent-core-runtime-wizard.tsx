@@ -78,7 +78,6 @@ export default function AgentCoreRuntimeCreatorWizard({
             parameters: {
                 temperature: 0.2,
                 maxTokens: 3000,
-                topP: 0.999,
             },
         },
     });
@@ -546,28 +545,6 @@ export default function AgentCoreRuntimeCreatorWizard({
                                     }}
                                     type="number"
                                     step={100}
-                                />
-                            </FormField>
-                            <FormField label="Top P" description="Value between 0 and 1">
-                                <Input
-                                    value={config.modelInferenceParameters.parameters.topP.toString()}
-                                    onChange={({ detail }) => {
-                                        const value = parseFloat(detail.value) || 0;
-                                        if (value >= 0 && value <= 1) {
-                                            setConfig((prev) => ({
-                                                ...prev,
-                                                modelInferenceParameters: {
-                                                    ...prev.modelInferenceParameters,
-                                                    parameters: {
-                                                        ...prev.modelInferenceParameters.parameters,
-                                                        topP: value,
-                                                    },
-                                                },
-                                            }));
-                                        }
-                                    }}
-                                    type="number"
-                                    step={0.001}
                                 />
                             </FormField>
                         </SpaceBetween>

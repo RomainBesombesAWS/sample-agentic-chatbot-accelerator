@@ -286,15 +286,13 @@ class ChatHistoryHandler:
             if isinstance(value, float):
                 if key == "temperature":
                     return f"{value:.2f}"
-                elif key == "topP":
-                    return f"{value:.3f}"
             return cls._convert_floats_to_strings(value)
 
         if isinstance(data, dict):
             return {
                 key: (
                     _format_special_fields(key, value)
-                    if key in ["temperature", "topP"]
+                    if key in ["temperature"]
                     else cls._convert_floats_to_strings(value)
                 )
                 for key, value in data.items()

@@ -43,7 +43,6 @@ export interface AgentCoreRuntimeConfiguration {
         parameters: {
             temperature: number;
             maxTokens: number;
-            topP: number;
         };
     };
     instructions: string;

@@ -233,7 +233,7 @@ The `agentRuntimeConfig` supports the following properties:
 
 | Property | Required | Description |
 |----------|----------|-------------|
-| `modelInferenceParameters` | Yes | Model configuration including `modelId` and `parameters` (temperature, maxTokens, topP, stopSequences) |
+| `modelInferenceParameters` | Yes | Model configuration including `modelId` and `parameters` (temperature, maxTokens, stopSequences) |
 | `instructions` | Yes | System prompt defining the agent's behavior |
 | `tools` | Yes | Array of tool names from `toolRegistry` |
 | `toolParameters` | Yes | Tool-specific configuration (can be empty `{}`) |

@@ -198,7 +198,6 @@ interface ObservabilityProps {
  * @property parameters - Configuration parameters controlling model behavior
  *   - temperature: Controls randomness in responses (0.0 = deterministic, 1.0 = maximum randomness)
  *   - maxTokens: Maximum number of tokens to generate in the response
- *   - topP: Optional nucleus sampling parameter (default 0.999), controls diversity of responses
  *   - stopSequences: Optional array of sequences that will stop generation when encountered
  */
 export interface ModelInferenceParameters {
@@ -206,7 +205,6 @@ export interface ModelInferenceParameters {
     parameters: {
         temperature: number;
         maxTokens: number;
-        topP?: number; // optional, default 0.999
         stopSequences?: string[] | null;
     };
 }
