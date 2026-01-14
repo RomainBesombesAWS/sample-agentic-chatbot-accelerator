@@ -93,8 +93,12 @@ export default function AgentCoreRuntimeCreatorWizard({
     useEffect(() => {
         const fetchData = async () => {
             try {
+                const knowledgeBaseSupported = appConfig?.knowledgeBaseIsSupported ?? false;
+
                 const [kbResult, toolsResult, mcpServersResult, agentsResult] = await Promise.all([
-                    apiClient.graphql({ query: listKnowledgeBasesQuery }),
+                    knowledgeBaseSupported
+                        ? apiClient.graphql({ query: listKnowledgeBasesQuery })
+                        : Promise.resolve({ data: { listKnowledgeBases: [] } }),
                     apiClient.graphql({ query: listAvailableToolsQuery }),
                     apiClient.graphql({ query: listAvailableMcpServersQuery }),
                     apiClient.graphql({ query: listRuntimeAgentsQuery }),
@@ -115,7 +119,7 @@ export default function AgentCoreRuntimeCreatorWizard({
             }
         };
         fetchData();
-    }, []);
+    }, [appConfig?.knowledgeBaseIsSupported]);
 
     useEffect(() => {
         if (appConfig && appConfig.aws_bedrock_supported_models) {
