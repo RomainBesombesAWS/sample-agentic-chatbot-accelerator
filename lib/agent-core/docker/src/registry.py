@@ -22,7 +22,7 @@ import os
 import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 import boto3
 from botocore.exceptions import ClientError
@@ -40,6 +40,7 @@ from .types import RetrievalConfiguration
 if TYPE_CHECKING:
     from botocore.client import BaseClient
     from strands.tools.decorator import DecoratedFunctionTool
+    from strands.types.tools import JSONSchema
 
 # --------------------------- CONSTANTS --------------------------- #
 DYNAMODB_SCAN_LIMIT = 100  # Maximum items to retrieve per DynamoDB scan
@@ -170,10 +171,16 @@ class AbstractToolObject(ABC):
         _tool (DecoratedFunctionTool): The decorated tool implementation
     """
 
-    def __init__(self, description: str, name: str, context: bool = False) -> None:
-        self._tool = tool(name=name, description=description, context=context)(
-            self._tool_implementation
-        )
+    def __init__(
+        self,
+        description: str,
+        name: str,
+        context: bool = False,
+        schema: Optional[JSONSchema] = None,
+    ) -> None:
+        self._tool = tool(
+            name=name, description=description, context=context, inputSchema=schema
+        )(self._tool_implementation)
 
     def get_tool_description(self) -> str:
         """Gets the description of the tool.
@@ -235,11 +242,26 @@ class RetrieverTool(AbstractToolObject):
         # get KB description
         response = bedrock_client.get_knowledge_base(knowledgeBaseId=self._kb_id)
         kb_description = response["knowledgeBase"]["description"]
+        tool_description = f"Retrieves relevant information from a knowledge with the following description: {kb_description}"
         kb_name = response["knowledgeBase"]["name"]
 
+        tool_schema = {
+            "json": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Natural language question or search phrase to retrieve relevant information. IMPORTANT: Always use the full conversation context to formulate a complete, specific query.",
+                    },
+                },
+                "required": ["query"],
+            }
+        }
+
         super().__init__(
-            description=f"Retrieves relevant information from a knowledge with the following description: {kb_description}",
+            description=tool_description,
             name=f"{RETRIEVE_FROM_KB_PREFIX}_{kb_name}",
+            schema=tool_schema,
         )
 
     def _tool_implementation(self, query: str) -> dict:
@@ -252,11 +274,11 @@ class RetrieverTool(AbstractToolObject):
         Returns:
             dict: A dictionary containing the retrieval results from the knowledge base
         """
+        retrieval_config = self._cfg.model_dump(mode="json", exclude_none=True)
+
         payload = {
             "knowledgeBaseId": self._kb_id,
-            "retrievalConfiguration": self._cfg.model_dump(
-                mode="json", exclude_none=True
-            ),
+            "retrievalConfiguration": retrieval_config,
             "retrievalQuery": {"text": query},
         }
         response = self._runtime_client.retrieve(**payload)
