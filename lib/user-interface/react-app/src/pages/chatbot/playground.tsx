@@ -6,6 +6,7 @@
 import { Header, HelpPanel, SpaceBetween } from "@cloudscape-design/components";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
+import { v4 as uuidv4 } from "uuid";
 import BaseAppLayout from "../../components/base-app-layout";
 import Chat from "../../components/chatbot/chat";
 
@@ -20,7 +21,7 @@ export default function Playground() {
                 id: "new-thread",
                 ariaLabel: "Start new chat",
                 iconName: "add-plus",
-                onClick: () => navigate("/chatbot"),
+                onClick: () => navigate(`/${uuidv4()}`),
             }}
             info={
                 <HelpPanel
