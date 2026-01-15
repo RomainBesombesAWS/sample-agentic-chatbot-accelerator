@@ -85,6 +85,7 @@ The CDK stack is configured through the `SystemConfig` interface defined in [lib
 - **dataProcessingParameters**: *(Optional)* Configuration for data processing workflows including file prefixes and language settings. If omitted, the data processing pipeline will not be deployed.
 - **knowledgeBaseParameters**: *(Optional)* Knowledge base configuration including chunking strategies (FIXED_SIZE, HIERARCHICAL, SEMANTIC, NONE), embedding models, and descriptions. If omitted, the Knowledge Base feature will not be deployed.
 - **supportedModels**: Map of foundation model names to Bedrock model identifiers used by agents, with [REGION-PREFIX] placeholder for cross-region inference profiles
+- **rerankingModels**: *(Optional)* Map of reranking model names to Bedrock model identifiers for improving knowledge base retrieval relevance. Supported models include Cohere Rerank 3.5 and Amazon Rerank 1.0.
 - **toolRegistry**: Array of available tools with name, description, and sub-agent invocation flags
 - **mcpServerRegistry**: Array of available mcp servers with name, description, and URL
 - **ingestionLambdaProps**: Lambda function configuration for chatbot message ingestion including timeout in minutes and reserved concurrency (optional)
@@ -127,6 +128,9 @@ supportedModels:
     Nova Lite: "[REGION-PREFIX].amazon.nova-lite-v1:0"
     Nova Pro: "[REGION-PREFIX].amazon.nova-pro-v1:0"
     Nova Premier: "[REGION-PREFIX].amazon.nova-premier-v1:0"
+rerankingModels:
+    Cohere Rerank 3.5: "cohere.rerank-v3-5:0"
+    Amazon Rerank 1.0: "amazon.rerank-v1:0"
 toolRegistry:
   - name: "get_current_time"
     description: "Get the current date and time in the specified timezone. Helpful when user refers to relative time (yesterday, today, this year, now, etc.)"
