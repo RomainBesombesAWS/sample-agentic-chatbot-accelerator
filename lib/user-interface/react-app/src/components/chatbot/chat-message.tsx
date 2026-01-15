@@ -98,7 +98,7 @@ export default function ChatMessage(props: ChatMessageProps) {
     };
 
     return (
-        <div>
+        <div className={styles.fullWidthBubble}>
             {props.message?.type === ChatBotMessageType.AI && (
                 <ChatBubble
                     ariaLabel="Avatar of generative AI assistant"

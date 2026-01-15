@@ -284,3 +284,19 @@
     font-style: italic;
     color: awsui.$color-text-body-secondary;
 }
+
+.fullWidthBubble {
+    :global {
+        // Target the chat bubble content container to take full width
+        [class*="chat-bubble-content"] {
+            width: 100%;
+            max-width: 100%;
+        }
+        // Also target the outer wrapper
+        [class*="chat-bubble-wrapper"],
+        [class*="chat-bubble"] {
+            width: 100%;
+            max-width: 100%;
+        }
+    }
+}
