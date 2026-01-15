@@ -72,7 +72,7 @@ export default function Chat(props: { sessionId?: string }) {
         id: props.sessionId ?? uuidv4(),
         loading: typeof props.sessionId !== "undefined",
     });
-    const [initError, setInitError] = useState<string | undefined>(undefined);
+    const [initError] = useState<string | undefined>(undefined);
     const [messageHistory, setMessageHistory] = useState<ChatBotHistoryItem[]>([]);
     const { t } = useTranslation("LOGOS");
 
@@ -162,16 +162,6 @@ export default function Chat(props: { sessionId?: string }) {
         })();
     }, [appContext, props.sessionId]);
 
-    const handleNewChat = () => {
-        const newSessionId = uuidv4();
-
-        setMessageHistory([]);
-
-        setSession({ id: newSessionId, loading: false });
-
-        setInitError(undefined);
-    };
-
     return (
         <div
             style={{
@@ -240,7 +230,6 @@ export default function Chat(props: { sessionId?: string }) {
                             setRunning={setRunning}
                             messageHistory={messageHistory}
                             setMessageHistory={(history) => setMessageHistory(history)}
-                            handleNewChat={handleNewChat}
                             onAgentsAvailable={setAgentsAvailable}
                         />
                     </div>

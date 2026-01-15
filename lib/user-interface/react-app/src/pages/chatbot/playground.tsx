@@ -1,27 +1,56 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-
-This is AWS Content subject to the terms of the Customer Agreement
-----------------------------------------------------------------------
-File:
-    ...
-*/
-import { Header, HelpPanel } from "@cloudscape-design/components";
-import BaseAppLayout from "../../components/base-app-layout";
-import { useParams } from "react-router-dom";
-import Chat from "../../components/chatbot/chat";
+// ----------------------------------------------------------------------
+// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+//
+// This is AWS Content subject to the terms of the Customer Agreement
+// ----------------------------------------------------------------------
+import { Header, HelpPanel, SpaceBetween } from "@cloudscape-design/components";
 import { useTranslation } from "react-i18next";
+import { useNavigate, useParams } from "react-router-dom";
+import BaseAppLayout from "../../components/base-app-layout";
+import Chat from "../../components/chatbot/chat";
 
 export default function Playground() {
     const { sessionId } = useParams();
     const { t } = useTranslation("LOGOS");
+    const navigate = useNavigate();
 
     return (
         <BaseAppLayout
+            drawerAction={{
+                id: "new-thread",
+                ariaLabel: "Start new chat",
+                iconName: "add-plus",
+                onClick: () => navigate("/chatbot"),
+            }}
             info={
                 <HelpPanel
                     header={<Header variant="h3">{t("CHATBOT.PLAYGROUND.USER_GUIDE_MSG")}</Header>}
                 >
-                    <p>{t("CHATBOT.PLAYGROUND.HELP_MSG")}</p>
+                    <SpaceBetween direction="vertical" size="l">
+                        <div>
+                            <h4>{t("CHATBOT.PLAYGROUND.HELP_GETTING_STARTED_TITLE")}</h4>
+                            <ul>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_GETTING_STARTED_1")}</li>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_GETTING_STARTED_2")}</li>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_GETTING_STARTED_3")}</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4>{t("CHATBOT.PLAYGROUND.HELP_FEATURES_TITLE")}</h4>
+                            <ul>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_FEATURES_1")}</li>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_FEATURES_2")}</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4>{t("CHATBOT.PLAYGROUND.HELP_TIPS_TITLE")}</h4>
+                            <ul>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_TIPS_1")}</li>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_TIPS_2")}</li>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_TIPS_3")}</li>
+                            </ul>
+                        </div>
+                    </SpaceBetween>
                 </HelpPanel>
             }
             toolsWidth={300}

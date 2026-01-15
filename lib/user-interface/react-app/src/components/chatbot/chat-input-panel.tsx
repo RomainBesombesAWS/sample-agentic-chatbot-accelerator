@@ -44,7 +44,6 @@ export interface ChatInputPanelProps {
     };
     messageHistory: ChatBotHistoryItem[];
     setMessageHistory: (history: ChatBotHistoryItem[]) => void;
-    handleNewChat: () => void;
     onAgentsAvailable?: (available: boolean) => void;
 }
 
@@ -522,11 +521,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
             <SpaceBetween direction="vertical" size="s" alignItems="end">
                 <SpaceBetween direction="horizontal" size="s" alignItems="end">
-                    <SpaceBetween direction="vertical" size="s" alignItems="start">
-                        <Button onClick={props.handleNewChat} iconName="add-plus">
-                            {"New Thread"}
-                        </Button>
-                    </SpaceBetween>
                     {!agentsLoading && availableAgents.length > 0 && (
                         <>
                             <div style={{ width: "200px" }}>

@@ -31,10 +31,27 @@ i18n.use(initReactI18next).init({
                 "CHATBOT.SESSIONS.REFRESH": "Refresh",
                 "CHATBOT.SESSIONS.DELETE": "Delete",
                 //
-                "CHATBOT.PLAYGROUND.USER_GUIDE_MSG": "User's Guide",
-                "CHATBOT.PLAYGROUND.HELP_MSG":
-                    "Agentic chatbot application built on top of Bedrock AgentCore.",
-                "CHATBOT.PLAYGROUND.VIEW_CHUNK_MSG": "View chunk",
+                "CHATBOT.PLAYGROUND.USER_GUIDE_MSG": "Agent Chat Guide",
+                "CHATBOT.PLAYGROUND.HELP_GETTING_STARTED_TITLE": "Getting Started",
+                "CHATBOT.PLAYGROUND.HELP_GETTING_STARTED_1":
+                    "Select an Agent Runtime from the dropdown to connect to an AI agent",
+                "CHATBOT.PLAYGROUND.HELP_GETTING_STARTED_2":
+                    "Choose an Endpoint to specify which deployment to use",
+                "CHATBOT.PLAYGROUND.HELP_GETTING_STARTED_3":
+                    "Type your question in the input box and press Enter or click Send",
+                "CHATBOT.PLAYGROUND.HELP_FEATURES_TITLE": "Features",
+                "CHATBOT.PLAYGROUND.HELP_FEATURES_1":
+                    "New Thread (+): Click the + icon above to start a fresh conversation",
+                "CHATBOT.PLAYGROUND.HELP_FEATURES_2":
+                    "Feedback: Use thumbs up/down to rate responses",
+                "CHATBOT.PLAYGROUND.HELP_TIPS_TITLE": "Tips",
+                "CHATBOT.PLAYGROUND.HELP_TIPS_1":
+                    "Runtime selection is locked once a conversation starts",
+                "CHATBOT.PLAYGROUND.HELP_TIPS_2":
+                    "Use 'User Sessions' in the sidebar to view past conversations",
+                "CHATBOT.PLAYGROUND.HELP_TIPS_3":
+                    "Agents may use tools to fetch data, search knowledge bases, or perform actions",
+                "CHATBOT.PLAYGROUND.VIEW_CHUNK_MSG": "View",
                 "CHATBOT.PLAYGROUND.LOADING_MSG": "Loading session",
                 "CHATBOT.PLAYGROUND.NEW_THREAD_MSG": "New Thread",
                 //
