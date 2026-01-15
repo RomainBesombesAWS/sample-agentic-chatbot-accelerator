@@ -384,8 +384,8 @@ class RetrieverTool(AbstractToolObject):
                 for item in response["results"]
             ]
 
-        except Exception as e:
-            print(f"Reranking failed: {e}")
+        except (ClientError, ValueError, KeyError) as err:
+            print(f"Reranking failed: {err}")
             top_k = reranking_config["bedrockRerankingConfiguration"]["numberOfResults"]
             return results[:top_k]
 
