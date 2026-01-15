@@ -73,6 +73,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
     const messageHistoryRef = useRef<ChatBotHistoryItem[]>([]);
     const favoriteQualifierRef = useRef<string | null>(null);
+    const sessionEndpointRef = useRef<string | null>(null);
     const client = generateClient();
 
     useEffect(() => {
@@ -81,6 +82,8 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
     // Load favorite runtime for new sessions
     useEffect(() => {
+        if (props.session.loading || props.session.runtimeId) return;
+
         if (props.messageHistory.length === 0 && !agentRuntimeId) {
             const loadFavoriteRuntime = async () => {
                 try {
@@ -97,22 +100,26 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             };
             loadFavoriteRuntime();
         }
-    }, [props.messageHistory.length, agentRuntimeId]);
+    }, [
+        props.messageHistory.length,
+        agentRuntimeId,
+        props.session.loading,
+        props.session.runtimeId,
+    ]);
 
     useEffect(() => {
         console.log(props.session);
-        if (props.session.runtimeId && !agentRuntimeId && props.messageHistory.length > 0) {
+        if (props.session.runtimeId && props.messageHistory.length > 0) {
+            // Store the session endpoint before changing runtime to prevent it from being overwritten
+            if (props.session.endpoint) {
+                sessionEndpointRef.current = props.session.endpoint;
+            }
             setAgentRuntimeId(props.session.runtimeId);
         }
         if (props.session.endpoint && props.messageHistory.length > 0) {
             setQualifier(props.session.endpoint);
         }
-    }, [
-        props.session.runtimeId,
-        props.session.endpoint,
-        props.messageHistory.length,
-        agentRuntimeId,
-    ]);
+    }, [props.session.runtimeId, props.session.endpoint, props.messageHistory.length]);
 
     // Load available runtime agents
     const loadRuntimeAgents = async () => {
@@ -186,8 +193,23 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
                 setAvailableEndpoints(endpointOptions);
 
-                // Check if there's a preserved qualifier from favorite/session
-                if (favoriteQualifierRef.current) {
+                // Check if there's a preserved qualifier from session or favorite
+                if (sessionEndpointRef.current) {
+                    // Check if the session endpoint exists in available endpoints
+                    if (endpointOptions.some((e) => e.value === sessionEndpointRef.current)) {
+                        setQualifier(sessionEndpointRef.current);
+                    } else {
+                        // Session endpoint doesn't exist, fall back to auto-selection
+                        if (endpointOptions.some((e) => e.value === "QUALIFIER")) {
+                            setQualifier("QUALIFIER");
+                        } else if (endpointOptions.length > 0) {
+                            setQualifier(endpointOptions[0].value);
+                        } else {
+                            setQualifier("DEFAULT");
+                        }
+                    }
+                    sessionEndpointRef.current = null; // Clear the flag after use
+                } else if (favoriteQualifierRef.current) {
                     // Check if the favorite qualifier exists in available endpoints
                     if (endpointOptions.some((e) => e.value === favoriteQualifierRef.current)) {
                         setQualifier(favoriteQualifierRef.current);
