@@ -23,6 +23,8 @@ export const listSessions = /* GraphQL */ `query ListSessions {
       references
       feedback
       rationale
+      executionTimeMs
+      complete
       __typename
     }
     __typename
@@ -47,6 +49,8 @@ export const getSession = /* GraphQL */ `query GetSession($id: String!) {
       references
       feedback
       rationale
+      executionTimeMs
+      complete
       __typename
     }
     __typename

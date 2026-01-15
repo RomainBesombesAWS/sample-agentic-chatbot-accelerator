@@ -11,7 +11,7 @@ import { Dispatch, SetStateAction, useEffect, useLayoutEffect, useRef, useState 
 import { ReadyState } from "react-use-websocket";
 
 import { Utils } from "../../common/utils";
-import { sendQuery } from "../../graphql/mutations";
+import { sendQuery, updateMessageExecutionTime } from "../../graphql/mutations";
 import {
     getFavoriteRuntime as getFavoriteRuntimeQuery,
     listAgentEndpoints as listAgentEndpointsQuery,
@@ -268,6 +268,29 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                     messageHistoryRef.current[messageHistoryRef.current.length - 1];
                                 if (lastMessage && lastMessage.type === ChatBotMessageType.AI) {
                                     lastMessage.complete = true;
+                                    if (lastMessage.startTime) {
+                                        lastMessage.endTime = Date.now();
+                                        lastMessage.executionTimeMs =
+                                            lastMessage.endTime - lastMessage.startTime;
+                                    }
+
+                                    if (lastMessage.executionTimeMs) {
+                                        client
+                                            .graphql({
+                                                query: updateMessageExecutionTime,
+                                                variables: {
+                                                    sessionId: props.session.id,
+                                                    messageId: lastMessage.messageId,
+                                                    executionTimeMs: lastMessage.executionTimeMs,
+                                                },
+                                            })
+                                            .catch((err) =>
+                                                console.error(
+                                                    "Failed to save execution time:",
+                                                    err,
+                                                ),
+                                            );
+                                    }
                                 }
                                 props.setRunning(false);
                             }
@@ -396,6 +419,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         }));
 
         props.setRunning(true);
+        const startTime = Date.now();
         messageHistoryRef.current = [
             ...messageHistoryRef.current,
             {
@@ -407,6 +431,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                 type: ChatBotMessageType.AI,
                 messageId: message_id,
                 content: "",
+                startTime: startTime,
             },
         ];
         props.setMessageHistory(messageHistoryRef.current);

@@ -53,6 +53,7 @@ def get_session(user_id: str, id: str):
             "type": item.get("type"),
             "content": data.get("content"),
             "messageId": item.get("messageId"),
+            "complete": True,  # Historical messages are always complete
         }
         if "references" in data:
             logger.info(data.get("references"))
@@ -62,6 +63,8 @@ def get_session(user_id: str, id: str):
             history_item["feedback"] = json.dumps(data.get("feedback"))
         if "rationale" in data:
             history_item["rationale"] = data["rationale"]
+        if "executionTimeMs" in data:
+            history_item["executionTimeMs"] = data["executionTimeMs"]
         history.append(history_item)
 
     return {
@@ -106,3 +109,17 @@ def delete_session(user_id: str, id: str):
 @fetch_user_id(router)
 def rename_session(user_id: str, id: str, title: str) -> bool:
     return session_helper.rename_session(user_id, id, title)
+
+
+@router.resolver(field_name="updateMessageExecutionTime")
+@tracer.capture_method
+@fetch_user_id(router)
+def update_message_execution_time(
+    user_id: str, sessionId: str, messageId: str, executionTimeMs: int
+) -> bool:
+    return session_helper.update_message_execution_time(
+        user_id=user_id,
+        session_id=sessionId,
+        message_id=messageId,
+        execution_time_ms=executionTimeMs,
+    )

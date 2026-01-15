@@ -118,6 +118,9 @@ export default function Chat(props: { sessionId?: string }) {
                                     ? (JSON.parse(x!.feedback) as Feedback)
                                     : undefined,
                                 complete: true,
+                                executionTimeMs: x!.executionTimeMs
+                                    ? x!.executionTimeMs
+                                    : undefined,
                                 tokens: [
                                     // put dummy token here just to render the "Thinking Process" component
                                     {

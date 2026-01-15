@@ -56,6 +56,21 @@ export const renameSession = /* GraphQL */ `mutation RenameSession($id: String!,
   APITypes.RenameSessionMutationVariables,
   APITypes.RenameSessionMutation
 >;
+export const updateMessageExecutionTime = /* GraphQL */ `mutation UpdateMessageExecutionTime(
+  $sessionId: String!
+  $messageId: String!
+  $executionTimeMs: Int!
+) {
+  updateMessageExecutionTime(
+    sessionId: $sessionId
+    messageId: $messageId
+    executionTimeMs: $executionTimeMs
+  )
+}
+` as GeneratedMutation<
+  APITypes.UpdateMessageExecutionTimeMutationVariables,
+  APITypes.UpdateMessageExecutionTimeMutation
+>;
 export const publishFeedback = /* GraphQL */ `mutation PublishFeedback(
   $feedback: String!
   $messageId: String!

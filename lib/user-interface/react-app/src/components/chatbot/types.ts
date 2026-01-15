@@ -57,6 +57,9 @@ export interface ChatBotHistoryItem {
     feedback?: Feedback;
     messageId: string;
     complete?: boolean;
+    startTime?: number; // Timestamp when request was sent
+    endTime?: number; // Timestamp when response completed
+    executionTimeMs?: number; // Calculated execution time in milliseconds
 }
 
 export interface Reference {

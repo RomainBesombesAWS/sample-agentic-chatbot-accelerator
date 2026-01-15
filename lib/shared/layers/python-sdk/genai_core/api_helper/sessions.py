@@ -175,3 +175,56 @@ def rename_session(user_id: str, session_id: str, title: str) -> bool:
     except ClientError as error:
         logger.exception(error)
         return False
+
+
+def update_message_execution_time(
+    user_id: str, session_id: str, message_id: str, execution_time_ms: int
+) -> bool:
+    """
+    Updates the execution time for a specific message in a session's history.
+
+    Args:
+        user_id (str): The unique identifier for the user
+        session_id (str): The unique identifier for the session
+        message_id (str): The unique identifier for the message to update
+        execution_time_ms (int): The execution time in milliseconds
+
+    Returns:
+        bool: True if the message was successfully updated, False otherwise
+    """
+    try:
+        # First, get the session to find the message index
+        session = get_session(session_id, user_id)
+        if not session or "History" not in session:
+            logger.warning(f"Session {session_id} not found for user {user_id}")
+            return False
+
+        # Find the index of the message in the History array
+        message_index = None
+        for idx, item in enumerate(session["History"]):
+            if item.get("type") != "assistant":
+                continue
+            if item.get("messageId") == message_id:
+                message_index = idx
+                break
+
+        if message_index is None:
+            logger.warning(f"Message {message_id} not found in session {session_id}")
+            return False
+
+        # Update the specific message with execution time
+        table.update_item(
+            Key={"SessionId": session_id, "UserId": user_id},
+            UpdateExpression=f"SET History[{message_index}].#data.executionTimeMs = :exec_time",
+            ExpressionAttributeNames={"#data": "data"},
+            ExpressionAttributeValues={":exec_time": execution_time_ms},
+        )
+
+        logger.info(
+            f"Updated execution time for message {message_id} in session {session_id}"
+        )
+        return True
+
+    except ClientError as error:
+        logger.exception(error)
+        return False

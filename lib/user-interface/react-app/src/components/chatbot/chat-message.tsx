@@ -37,6 +37,11 @@ export default function ChatMessage(props: ChatMessageProps) {
         content: "",
         title: "",
     });
+
+    const formatExecutionTime = (ms: number): string => {
+        return `${(ms / 1000).toFixed(1)}s`;
+    };
+
     const { t } = useTranslation("LOGOS");
     const client = generateClient();
 
@@ -114,7 +119,27 @@ export default function ChatMessage(props: ChatMessageProps) {
                         "Generating an answer..."
                     )}{" "}
                     {props.message.complete && (
-                        <MessageToolbox message={props.message} sessionId={props.sessionId} />
+                        <div
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "8px",
+                                marginTop: "8px",
+                            }}
+                        >
+                            <MessageToolbox message={props.message} sessionId={props.sessionId} />
+                            {props.message.executionTimeMs && (
+                                <span
+                                    style={{
+                                        fontSize: "12px",
+                                        color: "#5f6b7a",
+                                        fontWeight: 400,
+                                    }}
+                                >
+                                    {formatExecutionTime(props.message.executionTimeMs)}
+                                </span>
+                            )}
+                        </div>
                     )}
                     {props.message.references &&
                         JSON.parse(props.message.references).filter(
