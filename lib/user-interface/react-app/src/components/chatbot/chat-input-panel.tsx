@@ -72,6 +72,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     const [refreshTrigger, setRefreshTrigger] = useState(0);
 
     const messageHistoryRef = useRef<ChatBotHistoryItem[]>([]);
+    const favoriteQualifierRef = useRef<string | null>(null);
     const client = generateClient();
 
     useEffect(() => {
@@ -86,6 +87,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                     const result = await client.graphql({ query: getFavoriteRuntimeQuery });
                     const favorite = result.data.getFavoriteRuntime;
                     if (favorite) {
+                        favoriteQualifierRef.current = favorite.endpointName;
                         setAgentRuntimeId(favorite.agentRuntimeId);
                         setQualifier(favorite.endpointName);
                     }
@@ -166,6 +168,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
     useEffect(() => {
         if (!agentRuntimeId) {
             setAvailableEndpoints([{ label: "DEFAULT", value: "DEFAULT" }]);
+            setQualifier("DEFAULT");
             return;
         }
 
@@ -177,15 +180,44 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
             })
             .then((result) => {
                 const endpoints = result.data?.listAgentEndpoints || [];
-                setAvailableEndpoints(
-                    endpoints
-                        .filter((endpoint): endpoint is string => endpoint !== null)
-                        .map((endpoint) => ({ label: endpoint, value: endpoint })),
-                );
+                const endpointOptions = endpoints
+                    .filter((endpoint): endpoint is string => endpoint !== null)
+                    .map((endpoint) => ({ label: endpoint, value: endpoint }));
+
+                setAvailableEndpoints(endpointOptions);
+
+                // Check if there's a preserved qualifier from favorite/session
+                if (favoriteQualifierRef.current) {
+                    // Check if the favorite qualifier exists in available endpoints
+                    if (endpointOptions.some((e) => e.value === favoriteQualifierRef.current)) {
+                        setQualifier(favoriteQualifierRef.current);
+                    } else {
+                        // Favorite endpoint doesn't exist, fall back to auto-selection
+                        if (endpointOptions.some((e) => e.value === "QUALIFIER")) {
+                            setQualifier("QUALIFIER");
+                        } else if (endpointOptions.length > 0) {
+                            setQualifier(endpointOptions[0].value);
+                        } else {
+                            setQualifier("DEFAULT");
+                        }
+                    }
+                    favoriteQualifierRef.current = null; // Clear the flag after use
+                } else {
+                    // No favorite, use auto-selection for runtime switching
+                    if (endpointOptions.some((e) => e.value === "QUALIFIER")) {
+                        setQualifier("QUALIFIER");
+                    } else if (endpointOptions.length > 0) {
+                        setQualifier(endpointOptions[0].value);
+                    } else {
+                        setQualifier("DEFAULT");
+                    }
+                }
             })
             .catch((err) => {
                 console.error("Failed to load endpoints:", err);
                 setAvailableEndpoints([{ label: "DEFAULT", value: "DEFAULT" }]);
+                setQualifier("DEFAULT");
+                favoriteQualifierRef.current = null; // Clear on error
             })
             .finally(() => setEndpointsLoading(false));
     }, [agentRuntimeId]);
