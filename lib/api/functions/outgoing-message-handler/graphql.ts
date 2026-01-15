@@ -1,12 +1,12 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 */
 import * as crypto from "@aws-crypto/sha256-js";
 import { defaultProvider } from "@aws-sdk/credential-provider-node";
-import { SignatureV4 } from "@aws-sdk/signature-v4";
 import { HttpRequest } from "@aws-sdk/protocol-http";
+import { SignatureV4 } from "@aws-sdk/signature-v4";
 
 const { Sha256 } = crypto;
 const AWS_REGION = process.env.AWS_REGION || "eu-west-1";

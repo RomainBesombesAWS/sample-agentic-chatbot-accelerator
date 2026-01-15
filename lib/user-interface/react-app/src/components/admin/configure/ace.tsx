@@ -1,5 +1,5 @@
 // -------------------------------------------------------------------------------------
-// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+// Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 //
@@ -8,11 +8,11 @@
 import ace from "ace-builds";
 
 // // Import required modules
+import "ace-builds/src-noconflict/ext-language_tools";
+import "ace-builds/src-noconflict/ext-searchbox";
 import "ace-builds/src-noconflict/mode-json";
 import "ace-builds/src-noconflict/theme-cloud_editor";
 import "ace-builds/src-noconflict/theme-cloud_editor_dark";
-import "ace-builds/src-noconflict/ext-language_tools";
-import "ace-builds/src-noconflict/ext-searchbox";
 
 import jsonWorkerUrl from "ace-builds/src-noconflict/worker-json?url";
 

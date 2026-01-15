@@ -1,24 +1,22 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
-import { StorageHelper } from "../../../common/helpers/storage-helper";
 import { Mode } from "@cloudscape-design/global-styles";
+import { StorageHelper } from "../../../common/helpers/storage-helper";
 
-import { SetStateAction, Dispatch } from "react";
+import { Dispatch, SetStateAction } from "react";
+import ReactMarkdown, { Components } from "react-markdown";
 import Prism from "react-syntax-highlighter/dist/cjs/prism";
-import { vscDarkPlus, vs } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { vs, vscDarkPlus } from "react-syntax-highlighter/dist/cjs/styles/prism";
 import rehypeRaw from "rehype-raw";
-import { Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import styles from "../../../styles/chat.module.scss";
 import "../../../styles/prism.scss";
 
-type CustomComponents = Components & {
-};
+type CustomComponents = Components & {};
 
 export interface MarkdownContentProps {
     content: string;

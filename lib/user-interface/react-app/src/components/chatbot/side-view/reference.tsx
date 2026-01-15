@@ -1,12 +1,12 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
 
 */
-import { useState, useEffect } from "react";
-import { Container, Header, Button } from "@cloudscape-design/components";
+import { Button, Container, Header } from "@cloudscape-design/components";
 import { Mode } from "@cloudscape-design/global-styles";
+import { useEffect, useState } from "react";
 import { StorageHelper } from "../../../common/helpers/storage-helper";
 import MarkdownContent from "./markdown-content";
 

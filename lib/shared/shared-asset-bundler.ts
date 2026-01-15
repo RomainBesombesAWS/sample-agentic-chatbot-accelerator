@@ -1,4 +1,4 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
@@ -12,8 +12,8 @@ import { Code, S3Code } from "aws-cdk-lib/aws-lambda";
 import { Asset } from "aws-cdk-lib/aws-s3-assets";
 import { md5hash } from "aws-cdk-lib/core/lib/helpers-internal";
 import { Construct } from "constructs";
-import * as path from "path";
 import * as fs from "fs";
+import * as path from "path";
 
 // Helper function to sanitize paths
 function sanitizePath(inputPath: string): string {
@@ -44,7 +44,7 @@ function calculateHash(paths: string[]): string {
         let hash = calculateHash(
             dirs
                 .filter((d) => fs.statSync(path.join(sanitizedPath, d)).isDirectory())
-                .map((v) => path.join(sanitizedPath, v))
+                .map((v) => path.join(sanitizedPath, v)),
         );
         return md5hash(
             mh +
@@ -52,7 +52,7 @@ function calculateHash(paths: string[]): string {
                     .filter((d) => fs.statSync(path.join(sanitizedPath, d)).isFile())
                     .reduce((h, f) => {
                         return md5hash(h + fs.readFileSync(path.join(sanitizedPath, f)));
-                    }, hash)
+                    }, hash),
         );
     }, "");
 }

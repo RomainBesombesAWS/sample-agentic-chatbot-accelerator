@@ -1,4 +1,4 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
@@ -6,12 +6,12 @@ File:
     ...
 */
 
-import { useState } from "react";
-import BaseAppLayout from "../../components/base-app-layout";
-import Sessions from "../../components/chatbot/sessions";
 import { BreadcrumbGroup } from "@cloudscape-design/components";
+import { useState } from "react";
 import { CHATBOT_NAME } from "../../common/constants";
 import useOnFollow from "../../common/hooks/use-on-follow";
+import BaseAppLayout from "../../components/base-app-layout";
+import Sessions from "../../components/chatbot/sessions";
 
 export default function SessionPage() {
     const [toolsOpen, setToolsOpen] = useState(false);

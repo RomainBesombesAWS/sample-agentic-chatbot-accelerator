@@ -1,14 +1,14 @@
 // ----------------------------------------------------------------------
-// Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+// Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 //
 // This is AWS Content subject to the terms of the Customer Agreement
 // ----------------------------------------------------------------------
 
-import { useState } from "react";
-import BaseAppLayout from "../../components/base-app-layout";
 import { BreadcrumbGroup } from "@cloudscape-design/components";
-import DocumentManager from "../../components/admin/documents";
+import { useState } from "react";
 import { CHATBOT_NAME } from "../../common/constants";
+import DocumentManager from "../../components/admin/documents";
+import BaseAppLayout from "../../components/base-app-layout";
 
 import useOnFollow from "../../common/hooks/use-on-follow";
 

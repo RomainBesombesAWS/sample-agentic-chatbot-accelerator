@@ -1,4 +1,4 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
@@ -20,16 +20,13 @@ export default function useOnFollow() {
 
     return useCallback(
         (event: CustomEvent<NavigationDetail>): void => {
-            if (
-                event.detail.external === true ||
-                typeof event.detail.href === "undefined"
-            ) {
+            if (event.detail.external === true || typeof event.detail.href === "undefined") {
                 return;
             }
 
             event.preventDefault();
             navigate(event.detail.href);
         },
-        [navigate]
+        [navigate],
     );
 }

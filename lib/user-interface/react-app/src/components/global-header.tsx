@@ -1,4 +1,4 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
@@ -7,11 +7,11 @@ File:
 */
 import { ButtonDropdownProps, TopNavigation } from "@cloudscape-design/components";
 import { Mode } from "@cloudscape-design/global-styles";
+import { fetchUserAttributes, getCurrentUser, signOut } from "aws-amplify/auth";
 import { useEffect, useState } from "react";
-import { StorageHelper } from "../common/helpers/storage-helper";
-import { signOut, getCurrentUser, fetchUserAttributes } from "aws-amplify/auth";
-import useOnFollow from "../common/hooks/use-on-follow";
 import { CHATBOT_NAME } from "../common/constants";
+import { StorageHelper } from "../common/helpers/storage-helper";
+import useOnFollow from "../common/hooks/use-on-follow";
 
 export default function GlobalHeader() {
     const onFollow = useOnFollow();

@@ -1,4 +1,4 @@
-/* Copyright 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+/* Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 This is AWS Content subject to the terms of the Customer Agreement
 ----------------------------------------------------------------------
@@ -38,7 +38,7 @@ export abstract class StorageHelper {
 
         document.documentElement.style.setProperty(
             "--app-color-scheme",
-            theme === Mode.Dark ? "dark" : "light"
+            theme === Mode.Dark ? "dark" : "light",
         );
 
         window.dispatchEvent(new CustomEvent("themeChange", { detail: theme }));
