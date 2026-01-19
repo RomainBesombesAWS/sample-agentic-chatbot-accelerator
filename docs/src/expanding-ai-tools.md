@@ -18,12 +18,60 @@ Model Context Protocol (MCP) servers provide external tool capabilities that can
 #### Supported MCP Hosting Options
 The system supports two types of MCP hosting options:
 
-**AgentCore Runtime** - Host your MCP server on Bedrock AgentCore Runtime with AWS IAM for Inbound Authorization. [Example](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/02-AgentCore-gateway/01-transform-lambda-into-mcp-tools/02-gateway-target-lambda-iam.ipynb).
+- **AgentCore Runtime** - Host your MCP server on Bedrock AgentCore Runtime with AWS IAM for Inbound Authorization. [Example](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/01-AgentCore-runtime/02-hosting-MCP-server/hosting_mcp_server_iam_auth.ipynb)
 
-**AgentCore Gateway** - Host your MCP server on Bedrock AgentCore Gateway with AWS IAM for Inbound Authorization. [Example](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/01-AgentCore-runtime/02-hosting-MCP-server/hosting_mcp_server_iam_auth.ipynb)
+- **AgentCore Gateway** - Host your MCP server on Bedrock AgentCore Gateway with AWS IAM for Inbound Authorization. [Example](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/02-AgentCore-gateway/01-transform-lambda-into-mcp-tools/02-gateway-target-lambda-iam.ipynb).
+
+
+#### Setting Up MCP Server
+
+To create MCP servers for your agents, you'll need to set up a dedicated workspace and choose between two hosting approaches.
+
+**Initial Setup:**
+- Create a main workspace folder: `CustomMcpServer`
+- Choose your hosting approach: AgentCore Runtime or AgentCore Gateway
+- Create a subfolder for your chosen approach within `CustomMcpServer`
+
+**Setting Up AgentCore Runtime MCP Server**
+
+To set up your MCP server on AgentCore Runtime, use [this comprehensive notebook guide](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/01-AgentCore-runtime/02-hosting-MCP-server/hosting_mcp_server_iam_auth.ipynb). 
+
+Setup Steps:
+- Create subfolder: `CustomMcpServer/runtime/` 
+- Copy required files into the runtime subfolder:
+  - `hosting_mcp_server_iam_auth.ipynb` (from the GitHub repo)
+  - `requirements.txt` (from the GitHub repo) 
+  - `streamable_http_sigv4.py` (from the GitHub repo)
+- Run the steps given in the notebook
+
+These steps will create an MCP server in AgentCore Runtime.
+
+**Setting Up AgentCore Gateway MCP Server**
+
+To set up your MCP server on AgentCore Gateway, use [this comprehensive notebook guide](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/02-AgentCore-gateway/01-transform-lambda-into-mcp-tools/02-gateway-target-lambda-iam.ipynb).
+
+Setup Steps:
+- Create subfolder: `CustomMcpServer/gateway/`
+- Copy required files into the gateway subfolder:
+  - `02-gateway-target-lambda-iam.ipynb` (from the GitHub repo)
+  - `requirements.txt` (from the GitHub repo)
+  - `utils.py` (from the GitHub repo)
+  - `streamable_http_sigv4.py` (from the GitHub repo)
+  - `lambda_function_code.zip` (from the GitHub repo)
+- Run the steps given in the notebook
+
+These steps will create an MCP server on AgentCore Gateway using AWS Lambda functions as tools.
+  
 
 #### Configuration
-Add MCP server details in the `bin/config.ts` file:
+Add MCP server details in the `bin/config.ts` file. After deploying your MCP server, you'll need to construct the correct `mcpUrl`:
+
+- **{region_name}**: Your AWS region where you deployed your MCP server (e.g., `us-west-2`, `eu-west-1`)
+- **{runtime_arn}**: The agent ARN from your AgentCore Runtime deployment, URL-encoded by replacing `:` with `%3A` and `/` with `%2F` (e.g., `arn%3Aaws%3Abedrock-agentcore%3Aeu-central-1%3A330828701339%3Aruntime%2Fmcp_server_test-fbzlzXH5ZF`)
+- **{endpoint_name}**: The endpoint qualifier for your Runtime deployment (typically `DEFAULT`)
+- **{gateway_id}**: The unique gateway identifier provided when you create your AgentCore Gateway
+
+
 ```json
 // Example MCP server configuration
 {
