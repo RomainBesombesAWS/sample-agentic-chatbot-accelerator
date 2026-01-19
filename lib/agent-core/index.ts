@@ -237,6 +237,15 @@ export class LogosAgentCoreContainer extends Construct {
                 ],
             }),
             new iam.PolicyStatement({
+                sid: "AgentCoreGatewayActions",
+                actions: [
+                    "bedrock-agentcore:InvokeGateway"
+                ],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:gateway/*`,
+                ],
+            }),
+            new iam.PolicyStatement({
                 sid: "AgentCoreMemoryActions",
                 actions: [
                     "bedrock-agentcore:ListEvents",

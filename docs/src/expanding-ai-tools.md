@@ -34,13 +34,13 @@ To create MCP servers for your agents, you'll need to set up a dedicated workspa
 
 **Setting Up AgentCore Runtime MCP Server**
 
-To set up your MCP server on AgentCore Runtime, use [this comprehensive notebook guide](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/01-AgentCore-runtime/02-hosting-MCP-server/hosting_mcp_server_iam_auth.ipynb). 
+To set up your MCP server on AgentCore Runtime, use [this comprehensive notebook guide](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/01-AgentCore-runtime/02-hosting-MCP-server/hosting_mcp_server_iam_auth.ipynb).
 
 Setup Steps:
-- Create subfolder: `CustomMcpServer/runtime/` 
+- Create subfolder: `CustomMcpServer/runtime/`
 - Copy required files into the runtime subfolder:
   - `hosting_mcp_server_iam_auth.ipynb` (from the GitHub repo)
-  - `requirements.txt` (from the GitHub repo) 
+  - `requirements.txt` (from the GitHub repo)
   - `streamable_http_sigv4.py` (from the GitHub repo)
 - Run the steps given in the notebook
 
@@ -61,7 +61,7 @@ Setup Steps:
 - Run the steps given in the notebook
 
 These steps will create an MCP server on AgentCore Gateway using AWS Lambda functions as tools.
-  
+
 
 #### Configuration
 Add MCP server details in the `bin/config.ts` file. After deploying your MCP server, you'll need to construct the correct `mcpUrl`:
