@@ -72,18 +72,15 @@ Add MCP server details in the `bin/config.ts` file. After deploying your MCP ser
 - **{gateway_id}**: The unique gateway identifier provided when you create your AgentCore Gateway
 
 
-```json
-// Example MCP server configuration
-{
-  name: "mcp_server_runtime",
-  mcpUrl: "https://bedrock-agentcore.{region_name}.amazonaws.com/runtimes/{runtime_arn}/invocations?qualifier={endpoint_name}",
-  description: "Example MCP server deployed on Agentcore Runtime",
-},
-{
-  name: "mcp_server_gateway",
-  mcpUrl: "https://{gateway_id}.gateway.bedrock-agentcore.{region_name}.amazonaws.com/mcp",
-  description: "Example MCP server deployed on Agentcore Gateway",
-}
+```yaml
+# Example MCP server configuration
+mcpServerRegistry:
+    - name: mcp_server_runtime
+      mcpUrl: "https://bedrock-agentcore.{REGION NAME}.amazonaws.com/runtimes/{URL-encoded runtime ARN}/invocations?qualifier={ENDPOINT NAME}"
+      description: Example MCP server deployed on Agentcore Runtime
+    - name: mcp_server_gateway
+      mcpUrl: "https://{GATEWAY ID}.gateway.bedrock-agentcore.{REGION NAME}.amazonaws.com/mcp"
+      description: Example MCP server deployed on Agentcore Gateway
 ```
 
 
