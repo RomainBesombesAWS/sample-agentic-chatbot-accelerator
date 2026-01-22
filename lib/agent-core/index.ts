@@ -109,16 +109,82 @@ export class LogosAgentCoreContainer extends Construct {
             },
         });
 
-        new DynamoDBSeeder(this, "McpServerRegistrySeeder", {
-            table: mcpServerRegistry,
-            seeds: Seeds.fromInline(
-                props.config.mcpServerRegistry.map((server) => ({
-                    McpServerName: server.name,
-                    McpUrl: server.mcpUrl,
-                    Description: server.description,
-                })),
-            ),
+        // MCP Server Registry seeder with full lifecycle support (create/update/delete)
+        const mcpSeederLambda = createLambda(this, {
+            name: `${prefix}-mcp-seeder`,
+            asset: "mcp-seeder",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 128,
+            shared: props.shared,
+            dir: __dirname,
+            envs: {
+                MCP_TABLE_NAME: mcpServerRegistry.tableName,
+                AWS_ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
+            },
         });
+        mcpServerRegistry.grantReadWriteData(mcpSeederLambda);
+
+        const mcpSeederProvider = new cr.Provider(this, "McpSeederProvider", {
+            onEventHandler: mcpSeederLambda,
+        });
+
+        // Compute hash from MCP server config to trigger updates on config changes
+        const mcpConfigHash = crypto
+            .createHash("sha256")
+            .update(stableStringify(props.config.mcpServerRegistry))
+            .digest("hex");
+
+        // Pass raw server config - URL composition happens in Lambda at runtime
+        // to avoid CDK token resolution issues with encodeURIComponent
+        new cdk.CustomResource(this, "McpServerRegistrySeed", {
+            serviceToken: mcpSeederProvider.serviceToken,
+            properties: {
+                servers: JSON.stringify(
+                    props.config.mcpServerRegistry.map((server) => ({
+                        name: server.name,
+                        description: server.description,
+                        ...("runtimeId" in server && { runtimeId: server.runtimeId }),
+                        ...("gatewayId" in server && { gatewayId: server.gatewayId }),
+                        ...("qualifier" in server && { qualifier: server.qualifier }),
+                    })),
+                ),
+                configHash: mcpConfigHash, // Forces update when config changes
+            },
+        });
+
+        NagSuppressions.addResourceSuppressions(
+            mcpSeederProvider,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK for Lambda basic execution.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+                {
+                    id: "AwsSolutions-L1",
+                    reason: "Lambda runtime version is managed by CDK custom resource provider framework construct.",
+                },
+            ],
+            true,
+        );
+        NagSuppressions.addResourceSuppressions(
+            mcpSeederLambda,
+            [
+                {
+                    id: "AwsSolutions-IAM4",
+                    reason: "IAM role implicitly created by CDK for Lambda basic execution.",
+                },
+                {
+                    id: "AwsSolutions-IAM5",
+                    reason: "IAM role implicitly created by CDK.",
+                },
+            ],
+            true,
+        );
 
         // Table used to populate data for visual rendering in the UI
         const agentCoreSummaryTable = new dynamodb.Table(this, "AgentCoreSummaryTable", {
@@ -238,9 +304,7 @@ export class LogosAgentCoreContainer extends Construct {
             }),
             new iam.PolicyStatement({
                 sid: "AgentCoreGatewayActions",
-                actions: [
-                    "bedrock-agentcore:InvokeGateway"
-                ],
+                actions: ["bedrock-agentcore:InvokeGateway"],
                 resources: [
                     `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:gateway/*`,
                 ],

@@ -160,17 +160,41 @@ interface Tool {
 }
 
 /**
- * Interface defining the configuration for a Model Context Protocol (MCP) server.
- * MCP servers provide external capabilities and resources to agents.
+ * Base interface for MCP server configuration shared properties.
  * @property name - Unique identifier name for the MCP server
- * @property mcpUrl - URL endpoint for connecting to the MCP server
  * @property description - Human-readable description of the MCP server's capabilities
+ * @property qualifier - Optional endpoint qualifier (defaults to "DEFAULT")
  */
-interface McpServer {
+interface McpServerBase {
     name: string;
-    mcpUrl: string;
     description: string;
+    qualifier?: string;
 }
+
+/**
+ * MCP server configuration for AgentCore Runtime hosting.
+ * @property runtimeId - The runtime identifier from AgentCore Runtime deployment
+ */
+interface McpServerRuntime extends McpServerBase {
+    runtimeId: string;
+    gatewayId?: never;
+}
+
+/**
+ * MCP server configuration for AgentCore Gateway hosting.
+ * @property gatewayId - The gateway identifier from AgentCore Gateway deployment
+ */
+interface McpServerGateway extends McpServerBase {
+    gatewayId: string;
+    runtimeId?: never;
+}
+
+/**
+ * Union type for MCP server configuration.
+ * MCP servers provide external capabilities and resources to agents.
+ * Must specify exactly one of runtimeId (for AgentCore Runtime) or gatewayId (for AgentCore Gateway).
+ */
+export type McpServer = McpServerRuntime | McpServerGateway;
 
 /**
  * Interface defining configuration properties for the ingestion Lambda function.

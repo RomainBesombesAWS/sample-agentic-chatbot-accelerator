@@ -64,24 +64,30 @@ These steps will create an MCP server on AgentCore Gateway using AWS Lambda func
 
 
 #### Configuration
-Add MCP server details in the `bin/config.ts` file. After deploying your MCP server, you'll need to construct the correct `mcpUrl`:
+**Add** MCP server details in the `bin/config.yaml` file. The MCP URL is automatically composed at deployment time based on the runtime or gateway ID you provide, along with the AWS region and account ID from your deployment context.
 
-- **{region_name}**: Your AWS region where you deployed your MCP server (e.g., `us-west-2`, `eu-west-1`)
-- **{runtime_arn}**: The agent ARN from your AgentCore Runtime deployment, URL-encoded by replacing `:` with `%3A` and `/` with `%2F` (e.g., `arn%3Aaws%3Abedrock-agentcore%3Aeu-central-1%3A330828701339%3Aruntime%2Fmcp_server_test-fbzlzXH5ZF`)
-- **{endpoint_name}**: The endpoint qualifier for your Runtime deployment (typically `DEFAULT`)
-- **{gateway_id}**: The unique gateway identifier provided when you create your AgentCore Gateway
+For each MCP server, you must specify exactly one of:
+- **runtimeId**: The runtime identifier from your AgentCore Runtime deployment (visible in the AgentCore console or returned when creating the runtime)
+- **gatewayId**: The gateway identifier from your AgentCore Gateway deployment
 
+Optional parameters:
+- **qualifier**: The endpoint qualifier for Runtime deployments (defaults to `DEFAULT` if not specified)
 
 ```yaml
 # Example MCP server configuration
 mcpServerRegistry:
     - name: mcp_server_runtime
-      mcpUrl: "https://bedrock-agentcore.{REGION NAME}.amazonaws.com/runtimes/{URL-encoded runtime ARN}/invocations?qualifier={ENDPOINT NAME}"
+      runtimeId: mcp_server_iam-abcd9876      # Runtime ID from AgentCore deployment
+      qualifier: DEFAULT                       # Optional, defaults to "DEFAULT"
       description: Example MCP server deployed on Agentcore Runtime
     - name: mcp_server_gateway
-      mcpUrl: "https://{GATEWAY ID}.gateway.bedrock-agentcore.{REGION NAME}.amazonaws.com/mcp"
+      gatewayId: test-xywz1234                 # Gateway ID from AgentCore deployment
       description: Example MCP server deployed on Agentcore Gateway
 ```
+
+The system automatically constructs the full MCP URL during CDK deployment:
+- **Runtime**: `https://bedrock-agentcore.{region}.amazonaws.com/runtimes/{encoded-arn}/invocations?qualifier={qualifier}`
+- **Gateway**: `https://{gatewayId}.gateway.bedrock-agentcore.{region}.amazonaws.com/mcp`
 
 
 ### Function-Based Tools
