@@ -38,10 +38,10 @@ To set up your MCP server on AgentCore Runtime, use [this comprehensive notebook
 
 Setup Steps:
 - Create subfolder: `CustomMcpServer/runtime/`
-- Copy required files into the runtime subfolder:
-  - `hosting_mcp_server_iam_auth.ipynb` (from the GitHub repo)
-  - `requirements.txt` (from the GitHub repo)
-  - `streamable_http_sigv4.py` (from the GitHub repo)
+- Copy required files from the public GitHub repo into the runtime subfolder:
+  - [hosting_mcp_server_iam_auth.ipynb](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/01-AgentCore-runtime/02-hosting-MCP-server/hosting_mcp_server_iam_auth.ipynb)
+  - [requirements.txt](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/01-AgentCore-runtime/02-hosting-MCP-server/requirements.txt)
+  - [streamable_http_sigv4.py](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/01-AgentCore-runtime/02-hosting-MCP-server/streamable_http_sigv4.py)
 - Run the steps given in the notebook
 
 These steps will create an MCP server in AgentCore Runtime.
@@ -52,12 +52,12 @@ To set up your MCP server on AgentCore Gateway, use [this comprehensive notebook
 
 Setup Steps:
 - Create subfolder: `CustomMcpServer/gateway/`
-- Copy required files into the gateway subfolder:
-  - `02-gateway-target-lambda-iam.ipynb` (from the GitHub repo)
-  - `requirements.txt` (from the GitHub repo)
-  - `utils.py` (from the GitHub repo)
-  - `streamable_http_sigv4.py` (from the GitHub repo)
-  - `lambda_function_code.zip` (from the GitHub repo)
+- Copy required files from the public GitHub repo into the gateway subfolder:
+  - [02-gateway-target-lambda-iam.ipynb](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/02-AgentCore-gateway/01-transform-lambda-into-mcp-tools/02-gateway-target-lambda-iam.ipynb)
+  - [requirements.txt](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/02-AgentCore-gateway/01-transform-lambda-into-mcp-tools/requirements.txt)
+  - [utils.py](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/02-AgentCore-gateway/utils.py)
+  - [streamable_http_sigv4.py](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/02-AgentCore-gateway/01-transform-lambda-into-mcp-tools/streamable_http_sigv4.py)
+  - [lambda_function_code.zip](https://github.com/awslabs/amazon-bedrock-agentcore-samples/blob/main/01-tutorials/02-AgentCore-gateway/01-transform-lambda-into-mcp-tools/lambda_function_code.zip)
 - Run the steps given in the notebook
 
 These steps will create an MCP server on AgentCore Gateway using AWS Lambda functions as tools.
