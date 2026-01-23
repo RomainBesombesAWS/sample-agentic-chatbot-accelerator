@@ -610,7 +610,7 @@ def _load_mcps_from_dynamodb() -> dict[str, dict[str, Any]]:
     Load MCP servers from DynamoDB.
 
     Scans the MCP server registry table and creates a mapping of server names
-    to their URLs. Only includes servers deployed in the same AWS region.
+    to their URLs.
 
     Returns:
         Dictionary mapping MCP server names to their configuration.
@@ -627,12 +627,9 @@ def _load_mcps_from_dynamodb() -> dict[str, dict[str, Any]]:
         for item in response.get("Items", []):
             mcp_server_name = item.get("McpServerName", "")
             mcp_url = item.get("McpUrl", "")
-            # Only use MCP servers deployed in the same region
-            # Check if region appears in the URL (e.g., in the endpoint domain)
-            if REGION_NAME and REGION_NAME in mcp_url:
-                mcp_servers[mcp_server_name] = {
-                    "McpUrl": mcp_url,
-                }
+            mcp_servers[mcp_server_name] = {
+                "McpUrl": mcp_url,
+            }
 
         # Check if there are more items to scan
         if "LastEvaluatedKey" not in response:
