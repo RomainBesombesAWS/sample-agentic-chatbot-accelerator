@@ -30,6 +30,7 @@ AWS_ACCOUNT_ID = os.environ["AWS_ACCOUNT_ID"]
 
 # --------------- Boto3 Clients/Resource ------------------- #
 MCP_TABLE = boto3.resource("dynamodb").Table(MCP_TABLE_NAME)  # type: ignore
+BEDROCK_AGENTCORE = boto3.client("bedrock-agentcore-control", region_name=AWS_REGION)
 # ---------------------------------------------------------- #
 
 
@@ -143,8 +144,8 @@ def handler(event: dict, _: LambdaContext) -> dict:
             )
             _batch_delete_servers(list(stale_servers))
 
-        # Insert all servers
-        _batch_put_servers(servers)
+        # Insert all servers (pass raw configs for validation)
+        _batch_put_servers(servers, raw_servers)
         physical_id = f"mcp-seeder-{config_hash[:16]}"
 
     elif request_type == "Update":
@@ -173,17 +174,22 @@ def handler(event: dict, _: LambdaContext) -> dict:
         if servers_to_remove:
             _batch_delete_servers(list(servers_to_remove))
 
-        # Add new servers
+        # Add new servers (need to find matching raw configs for validation)
         if servers_to_add:
-            _batch_put_servers([new_servers_map[name] for name in servers_to_add])
+            raw_servers_map = {get_server_name(s): s for s in raw_servers}
+            servers_to_add_list = [new_servers_map[name] for name in servers_to_add]
+            raw_servers_to_add = [raw_servers_map.get(name) for name in servers_to_add]
+            _batch_put_servers(servers_to_add_list, raw_servers_to_add)
 
         # Update existing servers (check if content changed)
+        raw_servers_map = {get_server_name(s): s for s in raw_servers}
         for name in servers_to_update:
             old_server = old_servers_map[name]
             new_server = new_servers_map[name]
             if old_server != new_server:
-                _put_server(new_server)
-                logger.info(f"Updated server: {name}")
+                raw_server = raw_servers_map.get(name)
+                if _put_server(new_server, raw_server):
+                    logger.info(f"Updated server: {name}")
 
         # Keep the same physical ID to maintain resource identity
         physical_id = event.get("PhysicalResourceId", f"mcp-seeder-{config_hash[:16]}")
@@ -223,11 +229,105 @@ def _scan_all_server_names() -> set[str]:
     return server_names
 
 
-def _put_server(server: dict) -> None:
-    """Put a single MCP server entry into DynamoDB."""
+def _validate_runtime_endpoint_exists(
+    runtime_id: str, qualifier: str = "DEFAULT"
+) -> bool:
+    """Validate that an agent runtime endpoint exists in the current region.
+
+    Args:
+        runtime_id: The agent runtime ID to validate
+        qualifier: The endpoint name (qualifier), defaults to "DEFAULT"
+
+    Returns:
+        True if the runtime endpoint exists, False otherwise
+    """
+    try:
+        BEDROCK_AGENTCORE.get_agent_runtime_endpoint(
+            agentRuntimeId=runtime_id,
+            endpointName=qualifier,
+        )
+        return True
+    except ClientError as err:
+        if err.response["Error"]["Code"] == "ResourceNotFoundException":
+            logger.warning(
+                f"Agent runtime endpoint not found in region {AWS_REGION}",
+                extra={"runtimeId": runtime_id, "endpoint": qualifier},
+            )
+            return False
+        raise
+
+
+def _validate_gateway_exists(gateway_id: str) -> bool:
+    """Validate that a gateway exists in the current region.
+
+    Args:
+        gateway_id: The gateway ID to validate
+
+    Returns:
+        True if the gateway exists, False otherwise
+    """
+    try:
+        BEDROCK_AGENTCORE.get_gateway(gatewayId=gateway_id)
+        return True
+    except ClientError as err:
+        if err.response["Error"]["Code"] == "ResourceNotFoundException":
+            logger.warning(
+                f"Gateway not found in region {AWS_REGION}",
+                extra={"gatewayId": gateway_id},
+            )
+            return False
+        raise
+
+
+def _validate_server(raw_server: dict) -> bool:
+    """Validate that the AgentCore resource (runtime endpoint or gateway) exists.
+
+    Args:
+        raw_server: Raw server config with runtimeId/gatewayId and optional qualifier
+
+    Returns:
+        True if the resource exists, False otherwise
+    """
+    qualifier = raw_server.get("qualifier", "DEFAULT")
+
+    if "runtimeId" in raw_server and raw_server["runtimeId"]:
+        return _validate_runtime_endpoint_exists(raw_server["runtimeId"], qualifier)
+
+    if "gatewayId" in raw_server and raw_server["gatewayId"]:
+        return _validate_gateway_exists(raw_server["gatewayId"])
+
+    # Old format (McpServerName/McpUrl) - skip validation
+    if "McpServerName" in raw_server:
+        return True
+
+    logger.warning(
+        "Server config missing both runtimeId and gatewayId",
+        extra={"server": raw_server},
+    )
+    return False
+
+
+def _put_server(server: dict, raw_server: dict | None = None) -> bool:
+    """Put a single MCP server entry into DynamoDB after validating resource exists.
+
+    Args:
+        server: Transformed server dict for DynamoDB (McpServerName, McpUrl, Description)
+        raw_server: Optional raw server config for validation (runtimeId/gatewayId)
+
+    Returns:
+        True if server was successfully put, False if skipped due to validation failure
+    """
+    # Validate resource exists if raw config provided
+    if raw_server and not _validate_server(raw_server):
+        logger.warning(
+            f"Skipping MCP server due to validation failure: {server['McpServerName']}"
+        )
+        return False
+
     try:
         MCP_TABLE.put_item(Item=server)
         logger.info(f"Successfully seeded MCP server: {server['McpServerName']}")
+        return True
     except ClientError as err:
         logger.error(
             f"Failed to seed MCP server: {server['McpServerName']}",
@@ -236,17 +336,45 @@ def _put_server(server: dict) -> None:
         raise
 
 
-def _batch_put_servers(servers: list[dict]) -> None:
-    """Batch put MCP servers into DynamoDB."""
+def _batch_put_servers(
+    servers: list[dict], raw_servers: list[dict | None] | None = None
+) -> int:
+    """Batch put MCP servers into DynamoDB after validating resources exist.
+
+    Args:
+        servers: List of transformed server dicts for DynamoDB
+        raw_servers: Optional list of raw server configs for validation (same order as servers)
+
+    Returns:
+        Number of servers successfully seeded
+    """
     if not servers:
-        return
+        return 0
+
+    # Build list of valid servers
+    valid_servers: list[dict] = []
+    for i, server in enumerate(servers):
+        raw_server = raw_servers[i] if raw_servers and i < len(raw_servers) else None
+
+        if raw_server and not _validate_server(raw_server):
+            logger.warning(
+                f"Skipping MCP server due to validation failure: {server['McpServerName']}"
+            )
+            continue
+
+        valid_servers.append(server)
+
+    if not valid_servers:
+        logger.info("No valid servers to seed after validation")
+        return 0
 
     with MCP_TABLE.batch_writer() as batch:
-        for server in servers:
+        for server in valid_servers:
             batch.put_item(Item=server)
             logger.info(f"Queued MCP server for seeding: {server['McpServerName']}")
 
-    logger.info(f"Successfully seeded {len(servers)} MCP servers")
+    logger.info(f"Successfully seeded {len(valid_servers)} MCP servers")
+    return len(valid_servers)
 
 
 def _batch_delete_servers(server_names: list[str]) -> None:

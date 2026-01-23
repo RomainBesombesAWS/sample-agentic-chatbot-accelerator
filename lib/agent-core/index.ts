@@ -124,6 +124,22 @@ export class LogosAgentCoreContainer extends Construct {
             },
         });
         mcpServerRegistry.grantReadWriteData(mcpSeederLambda);
+        mcpSeederLambda.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ["bedrock-agentcore:GetAgentRuntimeEndpoint"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:runtime/*`,
+                ],
+            }),
+        );
+        mcpSeederLambda.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ["bedrock-agentcore:GetGateway"],
+                resources: [
+                    `arn:aws:bedrock-agentcore:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:gateway/*`,
+                ],
+            }),
+        );
 
         const mcpSeederProvider = new cr.Provider(this, "McpSeederProvider", {
             onEventHandler: mcpSeederLambda,
