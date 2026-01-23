@@ -163,20 +163,20 @@ interface Tool {
  * Base interface for MCP server configuration shared properties.
  * @property name - Unique identifier name for the MCP server
  * @property description - Human-readable description of the MCP server's capabilities
- * @property qualifier - Optional endpoint qualifier (defaults to "DEFAULT")
  */
 interface McpServerBase {
     name: string;
     description: string;
-    qualifier?: string;
 }
 
 /**
  * MCP server configuration for AgentCore Runtime hosting.
  * @property runtimeId - The runtime identifier from AgentCore Runtime deployment
+ * @property qualifier - Optional endpoint qualifier (defaults to "DEFAULT")
  */
 interface McpServerRuntime extends McpServerBase {
     runtimeId: string;
+    qualifier?: string;
     gatewayId?: never;
 }
 
