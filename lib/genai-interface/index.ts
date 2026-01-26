@@ -81,9 +81,11 @@ export class GenAIInterface extends Construct {
             shared: props.shared,
             envs: {
                 ...props.shared.defaultEnvironmentVariables,
+                MESSAGE_TOPIC_ARN: props.messagesTopic.topicArn,
             },
             dir: __dirname,
         });
+        props.messagesTopic.grantPublish(agentToolsHandler);
         agentToolsHandler.addToRolePolicy(
             new iam.PolicyStatement({
                 actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],

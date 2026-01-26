@@ -17,6 +17,7 @@ export enum ChatBotAction {
     Error = "error",
     LLMNewToken = "on_new_llm_token",
     ThinkingProcessToken = "on_thinking_token",
+    ToolAction = "tool_action",
 }
 
 export enum IngestionJobStatus {
@@ -48,11 +49,18 @@ export interface Feedback {
     // other?: boolean;
 }
 
+export interface ToolActionItem {
+    toolAction: string;
+    toolName: string;
+    invocationNumber: number;
+}
+
 export interface ChatBotHistoryItem {
     type: ChatBotMessageType;
     content: string;
     tokens?: LLMToken[];
     thinkingTokens?: LLMToken[];
+    toolActions?: ToolActionItem[];
     references?: string;
     feedback?: Feedback;
     messageId: string;
@@ -82,6 +90,9 @@ export interface ChatBotMessageResponse {
         token?: LLMToken;
         references?: string;
         messageId: string;
+        toolAction?: string;
+        toolName?: string;
+        invocationNumber?: number;
     };
 }
 

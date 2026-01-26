@@ -30,6 +30,7 @@ import {
     ChatInputState,
     Framework,
     LLMToken,
+    ToolActionItem,
 } from "./types";
 import { updateMessageHistoryRef } from "./utils";
 
@@ -247,6 +248,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
         async function subscribe() {
             console.log("Subscribing to AppSync");
             const messageTokens: { [key: string]: LLMToken[] } = {};
+            const toolActions: { [key: string]: ToolActionItem[] } = {};
             // const thinkingTokens: { [key: string]: LLMToken[] } = {};
 
             setReadyState(ReadyState.CONNECTING);
@@ -275,6 +277,7 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                 messageHistoryRef.current,
                                 response,
                                 messageTokens,
+                                toolActions,
                                 // thinkingTokens,
                             );
 

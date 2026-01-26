@@ -15,6 +15,7 @@ import boto3
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.data_classes import SNSEvent, event_source
 from botocore.exceptions import ClientError
+from genai_core.api_helper.message_handler import send_to_client
 from pydantic import BaseModel
 
 if TYPE_CHECKING:
@@ -117,12 +118,28 @@ def process_record(record: SNSEventRecord) -> None:
             modelId=MODEL_ID,
             messages=messages,
             system=[{"text": SYS_PROMPT}],
-            inferenceConfig={"maxTokens": 1024, "temperature": 0.7},
+            inferenceConfig={"maxTokens": 1024, "temperature": 0.2},
         )
         tool_action = response["output"]["message"]["content"][0]["text"]
 
         logger.info(
             "Tool action described", extra={"outMessage": {"description": tool_action}}
+        )
+
+        # Send tool action to UI via messagesTopic
+        send_to_client(
+            {
+                "action": "tool_action",
+                "direction": "OUT",
+                "userId": parsed_message.context.userId,
+                "framework": "AGENT_CORE",
+                "data": {
+                    "sessionId": parsed_message.context.sessionId,
+                    "toolAction": tool_action,
+                    "toolName": parsed_message.data.toolName,
+                    "invocationNumber": parsed_message.context.invocationNumber,
+                },
+            }
         )
     except ClientError:
         logger.error("Bedrock call failed")

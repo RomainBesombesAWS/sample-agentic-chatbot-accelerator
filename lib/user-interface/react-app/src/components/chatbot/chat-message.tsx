@@ -97,6 +97,109 @@ export default function ChatMessage(props: ChatMessageProps) {
         );
     };
 
+    const [stepsExpanded, setStepsExpanded] = useState(false);
+
+    const renderToolStepsRow = () => {
+        if (
+            !props.message.complete ||
+            !props.message.toolActions ||
+            props.message.toolActions.length === 0
+        ) {
+            return null;
+        }
+
+        const sortedActions = [...props.message.toolActions].sort(
+            (a, b) => a.invocationNumber - b.invocationNumber,
+        );
+        const stepCount = sortedActions.length;
+
+        return (
+            <div style={{ marginBottom: "8px" }}>
+                <Button
+                    variant="inline-link"
+                    onClick={() => setStepsExpanded(!stepsExpanded)}
+                    ariaLabel={`${stepCount} agent steps`}
+                >
+                    <span style={{ fontSize: "11px", color: "#687078" }}>
+                        🔧 Agent performed {stepCount} step{stepCount !== 1 ? "s" : ""}{" "}
+                        {stepsExpanded ? "▼" : "▶"}
+                    </span>
+                </Button>
+                {stepsExpanded && (
+                    <div
+                        style={{
+                            marginTop: "8px",
+                            padding: "8px 16px",
+                            backgroundColor: "#f7f8f8",
+                            borderRadius: "6px",
+                            borderLeft: "3px solid #687078",
+                        }}
+                    >
+                        <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                            {sortedActions.map((action) => (
+                                <li
+                                    key={action.invocationNumber}
+                                    style={{
+                                        fontSize: "11px",
+                                        color: "#687078",
+                                        marginBottom: "4px",
+                                    }}
+                                >
+                                    {action.toolAction}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    const renderToolActionsInside = () => {
+        // Only render inside the bubble during generation (not complete)
+        if (
+            props.message.complete ||
+            !props.message.toolActions ||
+            props.message.toolActions.length === 0
+        ) {
+            return null;
+        }
+
+        const sortedActions = [...props.message.toolActions].sort(
+            (a, b) => a.invocationNumber - b.invocationNumber,
+        );
+
+        return (
+            <div
+                style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "4px",
+                    padding: "8px 12px",
+                    backgroundColor: "#f2f3f3",
+                    borderRadius: "8px",
+                    marginBottom: "8px",
+                }}
+            >
+                {sortedActions.map((action) => (
+                    <div
+                        key={action.invocationNumber}
+                        style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            fontSize: "12px",
+                            color: "#545b64",
+                        }}
+                    >
+                        <span style={{ fontSize: "14px" }}>🔧</span>
+                        <span>{action.toolAction}</span>
+                    </div>
+                ))}
+            </div>
+        );
+    };
+
     return (
         <div className={styles.fullWidthBubble}>
             {props.message?.type === ChatBotMessageType.AI && (
@@ -112,6 +215,8 @@ export default function ChatMessage(props: ChatMessageProps) {
                         />
                     }
                 >
+                    {renderToolStepsRow()}
+                    {renderToolActionsInside()}
                     {renderThinkingTokens()}
                     {content && content.length > 0 ? (
                         <MarkdownContent content={content} setAnnex={props.setAnnex} />
@@ -278,7 +383,7 @@ export default function ChatMessage(props: ChatMessageProps) {
                         />
                     }
                 >
-                    {props.message.content}
+                    <MarkdownContent content={props.message.content} setAnnex={props.setAnnex} />
                 </ChatBubble>
             )}
         </div>
