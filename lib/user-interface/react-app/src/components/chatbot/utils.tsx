@@ -11,7 +11,7 @@ export function updateMessageHistoryRef(
     messageHistory: ChatBotHistoryItem[],
     response: ChatBotMessageResponse,
     messageTokens: { [key: string]: LLMToken[] },
-    thinkingTokens: { [key: string]: LLMToken[] }, // Add this parameter
+    // thinkingTokens: { [key: string]: LLMToken[] }, // Add this parameter - TEMPORARILY DISABLED
 ) {
     if (response.data.sessionId !== sessionId) return;
 
@@ -26,7 +26,7 @@ export function updateMessageHistoryRef(
         const references = response.data?.references;
         const hasContent = typeof content !== "undefined";
         const hasToken = typeof token !== "undefined";
-        const isThinkingToken = response.action === ChatBotAction.ThinkingProcessToken;
+        // const isThinkingToken = response.action === ChatBotAction.ThinkingProcessToken; // TEMPORARILY DISABLED
 
         if (
             messageHistory.length > 0 &&
@@ -41,26 +41,26 @@ export function updateMessageHistoryRef(
             if (messageTokens[lastMessageId] === undefined) {
                 messageTokens[lastMessageId] = [];
             }
-            if (thinkingTokens[lastMessageId] === undefined) {
-                thinkingTokens[lastMessageId] = [];
-            }
+            // if (thinkingTokens[lastMessageId] === undefined) { // TEMPORARILY DISABLED
+            //     thinkingTokens[lastMessageId] = [];
+            // }
 
             // Add token to appropriate array
             if (hasToken) {
-                if (isThinkingToken) {
-                    thinkingTokens[lastMessageId].push(token);
-                } else {
-                    messageTokens[lastMessageId].push(token);
-                }
+                // if (isThinkingToken) { // TEMPORARILY DISABLED
+                //     thinkingTokens[lastMessageId].push(token);
+                // } else {
+                messageTokens[lastMessageId].push(token);
+                // }
             }
 
             // Sort and filter tokens
             lastMessage.tokens = messageTokens[lastMessageId].sort(
                 (a, b) => a.sequenceNumber - b.sequenceNumber,
             );
-            lastMessage.thinkingTokens = thinkingTokens[lastMessageId].sort(
-                (a, b) => a.sequenceNumber - b.sequenceNumber,
-            );
+            // lastMessage.thinkingTokens = thinkingTokens[lastMessageId].sort( // TEMPORARILY DISABLED
+            //     (a, b) => a.sequenceNumber - b.sequenceNumber,
+            // );
 
             // Filter by latest runId
             if (lastMessage.tokens.length > 0) {
@@ -69,15 +69,15 @@ export function updateMessageHistoryRef(
                     lastMessage.tokens = lastMessage.tokens.filter((t) => t.runId === lastRunId);
                 }
             }
-            if (lastMessage.thinkingTokens.length > 0) {
-                const lastRunId =
-                    lastMessage.thinkingTokens[lastMessage.thinkingTokens.length - 1].runId;
-                if (lastRunId) {
-                    lastMessage.thinkingTokens = lastMessage.thinkingTokens.filter(
-                        (t) => t.runId === lastRunId,
-                    );
-                }
-            }
+            // if (lastMessage.thinkingTokens.length > 0) { // TEMPORARILY DISABLED
+            //     const lastRunId =
+            //         lastMessage.thinkingTokens[lastMessage.thinkingTokens.length - 1].runId;
+            //     if (lastRunId) {
+            //         lastMessage.thinkingTokens = lastMessage.thinkingTokens.filter(
+            //             (t) => t.runId === lastRunId,
+            //         );
+            //     }
+            // }
 
             messageHistory[messageHistory.length - 1] = {
                 ...lastMessage,
@@ -85,7 +85,7 @@ export function updateMessageHistoryRef(
                 content: hasContent ? content : lastMessage.content,
                 references: references ?? lastMessage.references,
                 tokens: lastMessage.tokens,
-                thinkingTokens: lastMessage.thinkingTokens,
+                // thinkingTokens: lastMessage.thinkingTokens, // TEMPORARILY DISABLED
             };
         }
     }
