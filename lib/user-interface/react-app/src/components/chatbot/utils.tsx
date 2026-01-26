@@ -13,7 +13,6 @@ export function updateMessageHistoryRef(
     response: ChatBotMessageResponse,
     messageTokens: { [key: string]: LLMToken[] },
     toolActions: { [key: string]: ToolActionItem[] } = {},
-    // thinkingTokens: { [key: string]: LLMToken[] }, // Add this parameter - TEMPORARILY DISABLED
 ) {
     if (response.data.sessionId !== sessionId) return;
 
@@ -65,7 +64,6 @@ export function updateMessageHistoryRef(
     if (
         response.action === ChatBotAction.FinalResponse ||
         response.action === ChatBotAction.LLMNewToken ||
-        response.action === ChatBotAction.ThinkingProcessToken ||
         response.action === ChatBotAction.Error
     ) {
         const content = response.data?.content;
@@ -73,7 +71,6 @@ export function updateMessageHistoryRef(
         const references = response.data?.references;
         const hasContent = typeof content !== "undefined";
         const hasToken = typeof token !== "undefined";
-        // const isThinkingToken = response.action === ChatBotAction.ThinkingProcessToken; // TEMPORARILY DISABLED
 
         if (
             messageHistory.length > 0 &&
@@ -88,26 +85,16 @@ export function updateMessageHistoryRef(
             if (messageTokens[lastMessageId] === undefined) {
                 messageTokens[lastMessageId] = [];
             }
-            // if (thinkingTokens[lastMessageId] === undefined) { // TEMPORARILY DISABLED
-            //     thinkingTokens[lastMessageId] = [];
-            // }
 
-            // Add token to appropriate array
+            // Add token to array
             if (hasToken) {
-                // if (isThinkingToken) { // TEMPORARILY DISABLED
-                //     thinkingTokens[lastMessageId].push(token);
-                // } else {
                 messageTokens[lastMessageId].push(token);
-                // }
             }
 
             // Sort and filter tokens
             lastMessage.tokens = messageTokens[lastMessageId].sort(
                 (a, b) => a.sequenceNumber - b.sequenceNumber,
             );
-            // lastMessage.thinkingTokens = thinkingTokens[lastMessageId].sort( // TEMPORARILY DISABLED
-            //     (a, b) => a.sequenceNumber - b.sequenceNumber,
-            // );
 
             // Filter by latest runId
             if (lastMessage.tokens.length > 0) {
@@ -116,15 +103,6 @@ export function updateMessageHistoryRef(
                     lastMessage.tokens = lastMessage.tokens.filter((t) => t.runId === lastRunId);
                 }
             }
-            // if (lastMessage.thinkingTokens.length > 0) { // TEMPORARILY DISABLED
-            //     const lastRunId =
-            //         lastMessage.thinkingTokens[lastMessage.thinkingTokens.length - 1].runId;
-            //     if (lastRunId) {
-            //         lastMessage.thinkingTokens = lastMessage.thinkingTokens.filter(
-            //             (t) => t.runId === lastRunId,
-            //         );
-            //     }
-            // }
 
             messageHistory[messageHistory.length - 1] = {
                 ...lastMessage,
@@ -133,7 +111,6 @@ export function updateMessageHistoryRef(
                 references: references ?? lastMessage.references,
                 tokens: lastMessage.tokens,
                 toolActions: toolActions[lastMessageId] ?? lastMessage.toolActions,
-                // thinkingTokens: lastMessage.thinkingTokens, // TEMPORARILY DISABLED
             };
         }
     }

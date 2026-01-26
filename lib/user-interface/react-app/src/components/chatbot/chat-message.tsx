@@ -59,44 +59,6 @@ export default function ChatMessage(props: ChatMessageProps) {
         }
     }
 
-    const renderThinkingTokens = () => {
-        if (!props.message.thinkingTokens || props.message.thinkingTokens.length === 0) {
-            return null;
-        }
-
-        console.log(props.message);
-
-        // Hide thinking tokens if message is complete and has final content but NO response tokens (thinking tokens ARE the final answer)
-        if (
-            props.message.complete &&
-            content &&
-            content.length > 0 &&
-            (!props.message.tokens || props.message.tokens.length === 0)
-        ) {
-            return null;
-        }
-
-        let thinkingContent = "";
-        let currentSequence: number | undefined = undefined;
-        for (const token of props.message.thinkingTokens) {
-            if (currentSequence === undefined || currentSequence + 1 == token.sequenceNumber) {
-                currentSequence = token.sequenceNumber;
-                thinkingContent += token.value;
-            }
-        }
-        return (
-            <ExpandableSection
-                headerText={<div className={styles.thinkingHeader}>Thinking Process</div>}
-                defaultExpanded={!props.message.complete}
-                variant="default"
-            >
-                <div className={styles.thinkingContent}>
-                    <MarkdownContent content={thinkingContent} setAnnex={props.setAnnex} />
-                </div>
-            </ExpandableSection>
-        );
-    };
-
     const [stepsExpanded, setStepsExpanded] = useState(false);
 
     const renderToolStepsRow = () => {
@@ -217,7 +179,6 @@ export default function ChatMessage(props: ChatMessageProps) {
                 >
                     {renderToolStepsRow()}
                     {renderToolActionsInside()}
-                    {renderThinkingTokens()}
                     {content && content.length > 0 ? (
                         <MarkdownContent content={content} setAnnex={props.setAnnex} />
                     ) : (

@@ -16,7 +16,6 @@ export enum ChatBotAction {
     FinalResponse = "final_response",
     Error = "error",
     LLMNewToken = "on_new_llm_token",
-    ThinkingProcessToken = "on_thinking_token",
     ToolAction = "tool_action",
 }
 
@@ -59,7 +58,6 @@ export interface ChatBotHistoryItem {
     type: ChatBotMessageType;
     content: string;
     tokens?: LLMToken[];
-    thinkingTokens?: LLMToken[];
     toolActions?: ToolActionItem[];
     references?: string;
     feedback?: Feedback;
