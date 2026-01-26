@@ -15,6 +15,8 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import { PolicyDocument, PolicyStatement, Role, ServicePrincipal } from "aws-cdk-lib/aws-iam";
 import * as cr from "aws-cdk-lib/custom-resources";
 
+import * as sns from "aws-cdk-lib/aws-sns";
+
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
 import * as crypto from "crypto";
@@ -37,6 +39,7 @@ export class LogosAgentCoreContainer extends Construct {
     public readonly toolRegistry: dynamodb.Table;
     public readonly mcpServerRegistry: dynamodb.Table;
     public readonly agentCoreSummaryTable: dynamodb.Table;
+    public readonly agentToolsTopic: sns.Topic;
 
     constructor(scope: Construct, id: string, props: LogosAgentCoreContainerProps) {
         super(scope, id);
@@ -107,6 +110,11 @@ export class LogosAgentCoreContainer extends Construct {
             pointInTimeRecoverySpecification: {
                 pointInTimeRecoveryEnabled: true,
             },
+        });
+
+        const agentToolsTopic = new sns.Topic(this, "MessagesTopic", {
+            topicName: `${prefix}-agentToolsTopic`,
+            enforceSSL: true,
         });
 
         // MCP Server Registry seeder with full lifecycle support (create/update/delete)
@@ -351,6 +359,12 @@ export class LogosAgentCoreContainer extends Construct {
                 actions: ["dynamodb:Scan"],
                 resources: [toolRegistry.tableArn, mcpServerRegistry.tableArn],
             }),
+            new iam.PolicyStatement({
+                sid: "PublishToAgentToolsTopic",
+                effect: iam.Effect.ALLOW,
+                actions: ["sns:Publish"],
+                resources: [agentToolsTopic.topicArn],
+            }),
         ];
 
         const executionRole = new Role(this, "AgentExecutionRole", {
@@ -423,6 +437,7 @@ export class LogosAgentCoreContainer extends Construct {
                     tableName: agentCoreRuntimeTable.tableName,
                     toolRegistry: toolRegistry.tableName,
                     mcpServerRegistry: mcpServerRegistry.tableName,
+                    agentToolsTopicArn: agentToolsTopic.topicArn,
                     ...(memory && {
                         memoryId: memory.memoryId,
                     }),
@@ -523,6 +538,7 @@ export class LogosAgentCoreContainer extends Construct {
         this.agentCoreSummaryTable = agentCoreSummaryTable;
         this.imageAsset = imageAsset;
         this.executionRole = executionRole;
+        this.agentToolsTopic = agentToolsTopic;
 
         new CfnOutput(this, "AgentCoreImageUri", {
             value: this.imageAsset.imageUri,

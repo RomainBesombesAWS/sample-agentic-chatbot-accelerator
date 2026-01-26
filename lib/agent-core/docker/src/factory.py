@@ -13,9 +13,9 @@ from strands.agent.conversation_manager import (
     SlidingWindowConversationManager,
     SummarizingConversationManager,
 )
-from strands.experimental.hooks import (
-    AfterToolInvocationEvent,
-    BeforeToolInvocationEvent,
+from strands.hooks.events import (
+    AfterToolCallEvent,
+    BeforeToolCallEvent,
 )
 from strands.models import BedrockModel
 
@@ -53,6 +53,8 @@ MODELS_THAT_SUPPORT_CACHING = (
 def create_agent(
     configuration: AgentConfiguration,
     logger: Logger,
+    session_id: str,
+    user_id: str,
     mcp_client_manager: MCPClientManager | None,
     session_manager: Any | None = None,
 ) -> tuple[Agent, AgentCallbacks]:
@@ -80,17 +82,17 @@ def create_agent(
         ),
         session_manager=session_manager,
     )
-    callbacks = AgentCallbacks(logger)
+    callbacks = AgentCallbacks(logger, session_id, user_id)
 
-    agent.hooks.add_callback(BeforeToolInvocationEvent, callbacks.log_tool_entries)
-    agent.hooks.add_callback(AfterToolInvocationEvent, callbacks.log_tool_results)
+    agent.hooks.add_callback(BeforeToolCallEvent, callbacks.log_tool_entries)
+    agent.hooks.add_callback(AfterToolCallEvent, callbacks.log_tool_results)
 
     if any([t.startswith(RETRIEVE_FROM_KB_PREFIX) for t in configuration.tools]):
         logger.info(
             "Adding callback to register into metadata the sources retrieved from the Knowledge Base"
         )
         agent.hooks.add_callback(
-            AfterToolInvocationEvent, callbacks.retrieve_from_kb_callback
+            AfterToolCallEvent, callbacks.retrieve_from_kb_callback
         )
 
     return agent, callbacks

@@ -88,6 +88,7 @@ export class LogosStack extends cdk.Stack {
             agentCoreSummaryTable: agentCoreInfra.agentCoreSummaryTable,
             toolRegistryTable: agentCoreInfra.toolRegistry,
             mcpServerRegistryTable: agentCoreInfra.mcpServerRegistry,
+            agentToolsTopic: agentCoreInfra.agentToolsTopic,
         });
 
         const genaiInterface = new GenAIInterface(this, "GenAIInterface", {
@@ -96,6 +97,7 @@ export class LogosStack extends cdk.Stack {
             sessionsTable: api.sessionsTable,
             byUserIdIndex: api.byUserIndex,
             messagesTopic: api.messagesTopic,
+            agentToolsTopic: agentCoreInfra.agentToolsTopic,
         });
 
         api.messagesTopic.addSubscription(

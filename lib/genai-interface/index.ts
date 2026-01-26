@@ -10,6 +10,7 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as sns from "aws-cdk-lib/aws-sns";
+import * as snsSubscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
@@ -23,6 +24,7 @@ interface GenAIConstructProps {
     readonly sessionsTable: dynamodb.Table;
     readonly byUserIdIndex: string;
     readonly messagesTopic: sns.Topic;
+    readonly agentToolsTopic: sns.Topic;
 }
 
 export class GenAIInterface extends Construct {
@@ -69,8 +71,27 @@ export class GenAIInterface extends Construct {
             }),
         );
 
+        // Create Lambda to handle agent tools messages
+        const agentToolsHandler = createLambda(this, {
+            name: `${prefix}-agent-tools-handler`,
+            asset: "agent-tools-handler",
+            handler: "index.handler",
+            timeout: 1,
+            memorySize: 256,
+            shared: props.shared,
+            envs: {
+                ...props.shared.defaultEnvironmentVariables,
+            },
+            dir: __dirname,
+        });
+
+        // Subscribe Lambda to agent tools topic
+        props.agentToolsTopic.addSubscription(
+            new snsSubscriptions.LambdaSubscription(agentToolsHandler),
+        );
+
         //
-        [invokeAgentCoreRuntime].forEach((func) => {
+        [invokeAgentCoreRuntime, agentToolsHandler].forEach((func) => {
             NagSuppressions.addResourceSuppressions(
                 func,
                 [

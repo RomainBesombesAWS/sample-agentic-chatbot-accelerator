@@ -39,6 +39,7 @@ export interface ChatbotApiProps {
     readonly mcpServerRegistryTable: dynamodb.Table;
     readonly agentCoreSummaryTable: dynamodb.Table;
     readonly agentCoreExecutionRole: iam.Role;
+    readonly agentToolsTopic: sns.Topic;
     // optional props for document processing
     readonly dataBucket?: s3.Bucket;
     readonly documentTable?: dynamodb.Table;

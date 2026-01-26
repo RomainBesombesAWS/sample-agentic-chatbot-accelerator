@@ -228,7 +228,12 @@ async def invoke(payload, context: RequestContext):
                 )
 
             AGENT, CALLBACKS = create_agent(
-                configuration, logger, MCP_CLIENT_MANAGER, session_manager
+                configuration,
+                logger,
+                session_id,  # type: ignore
+                user_id,
+                MCP_CLIENT_MANAGER,
+                session_manager,
             )
             CURRENT_SESSION_ID = session_id
 

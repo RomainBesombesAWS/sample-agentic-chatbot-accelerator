@@ -29,6 +29,7 @@ AGENT_CORE_RUNTIME_ROLE_ARN = os.environ["AGENT_CORE_RUNTIME_ROLE_ARN"]
 AGENT_CORE_RUNTIME_TABLE = os.environ["AGENT_CORE_RUNTIME_TABLE"]
 TOOL_REGISTRY_TABLE = os.environ["TOOL_REGISTRY_TABLE"]
 MCP_SERVER_REGISTRY_TABLE = os.environ["MCP_SERVER_REGISTRY_TABLE"]
+AGENT_TOOLS_TOPIC_ARN = os.environ["AGENT_TOOLS_TOPIC_ARN"]
 ACCOUNT_ID = os.environ["ACCOUNT_ID"]
 
 ENVIRONMENT_TAG = os.environ.get("ENVIRONMENT_TAG", None)
@@ -171,6 +172,7 @@ def handler(event: InputModel, _) -> dict:
             "agentName": event.agentName,
             "createdAt": str(created_at),
             "accountId": ACCOUNT_ID,
+            "agentToolsTopicArn": AGENT_TOOLS_TOPIC_ARN,
         },
     }
 

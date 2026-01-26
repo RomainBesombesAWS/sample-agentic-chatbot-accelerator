@@ -13,6 +13,7 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
+import * as sns from "aws-cdk-lib/aws-sns";
 
 import { LayerVersion, LoggingFormat, Runtime } from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
@@ -34,6 +35,7 @@ export interface AgentCoreApisProps {
     readonly toolRegistryTable: dynamodb.Table;
     readonly mcpServerRegistryTable: dynamodb.Table;
     readonly agentCoreExecutionRole: iam.Role;
+    readonly agentToolsTopic: sns.Topic;
 }
 
 export class AgentCoreApis extends Construct {
@@ -573,6 +575,7 @@ export class AgentCoreApis extends Construct {
                 ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
                 ENVIRONMENT_TAG: transformedTags.Environment,
                 STACK_TAG: transformedTags.Stack,
+                AGENT_TOOLS_TOPIC_ARN: props.agentToolsTopic.topicArn,
             },
         });
         // TODO - consider using a custom policy with minimal permissions
