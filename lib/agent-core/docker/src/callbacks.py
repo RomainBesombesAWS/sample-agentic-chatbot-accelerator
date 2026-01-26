@@ -102,12 +102,16 @@ class AgentCallbacks:
                 )
 
         message = {
-            "userId": self._user_id,
-            "sessionId": self._session_id,
-            "invocationNumber": self._nb_tool_invocations,
-            "toolName": event.tool_use.get("name", "unknown"),
-            "toolDescription": specs.get("description", "") if specs else "",
-            "parameters": parameters,
+            "context": {
+                "userId": self._user_id,
+                "sessionId": self._session_id,
+                "invocationNumber": self._nb_tool_invocations,
+            },
+            "data": {
+                "toolName": event.tool_use.get("name", "unknown"),
+                "toolDescription": specs.get("description", "") if specs else "",
+                "parameters": parameters,
+            },
         }
 
         # Publish tool invocation to SNS topic

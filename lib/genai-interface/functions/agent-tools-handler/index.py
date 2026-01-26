@@ -9,11 +9,13 @@ This is a placeholder implementation that logs the message content.
 """
 from __future__ import annotations
 
-import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+import boto3
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.data_classes import SNSEvent, event_source
+from botocore.exceptions import ClientError
+from pydantic import BaseModel
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.data_classes.sns_event import SNSEventRecord
@@ -23,6 +25,75 @@ if TYPE_CHECKING:
 logger = Logger(service="logos-agentToolsHandler")
 tracer = Tracer(service="logos-agentToolsHandler")
 # ------------------------------------------------------------------- #
+CLIENT = boto3.client("bedrock-runtime")
+
+SYS_PROMPT = """You are a UI assistant that explains agent actions to non-technical users.
+
+Given a JSON object describing a tool invocation, generate a brief, friendly one-sentence description of what the agent is doing.
+
+Rules:
+- Use simple, everyday language (no technical jargon)
+- Keep it under 30 words
+- Use present continuous tense ("Looking up...", "Retrieving...", "Checking...")
+- Focus on the user benefit or action, not the technical details
+- Include relevant parameter values when they add context (e.g., order numbers, names)
+- Do not mention "tool", "API", "function", or "parameter"
+
+Examples:
+- Input: {"toolName": "get_order_tool", "toolDescription": "tool to get the order", "parameters": [{"name": "orderId", "value": "123"}]}
+- Output: "Looking up order #123..."
+
+- Input: {"toolName": "search_products", "toolDescription": "searches product catalog", "parameters": [{"name": "query", "value": "blue shoes"}]}
+- Output: "Searching for blue shoes..."
+
+- Input: {"toolName": "get_weather", "toolDescription": "retrieves weather data", "parameters": [{"name": "city", "value": "Paris"}]}
+- Output: "Checking the weather in Paris..."
+
+Respond with only the description text, nothing else.
+"""
+MODEL_ID = "mistral.ministral-3-8b-instruct"
+
+
+class Parameter(BaseModel):
+    name: str
+    type: str
+    description: str
+    value: Any
+
+
+class Context(BaseModel):
+    userId: str
+    sessionId: str
+    invocationNumber: int
+
+
+class Data(BaseModel):
+    toolName: str
+    toolDescription: str
+    parameters: list[Parameter]
+
+
+class MessageModel(BaseModel):
+    context: Context
+    data: Data
+
+
+@tracer.capture_method
+def load_record(record: SNSEventRecord) -> MessageModel:
+    message_id = record.sns.message_id
+    subject = record.sns.subject or "No subject"
+
+    logger.info(
+        "Processing SNS message",
+        extra={"subject": subject, "messageId": message_id},
+    )
+
+    payload = MessageModel.model_validate_json(record.sns.message)
+    logger.info(
+        "Agent tools message content",
+        extra={"message_content": payload.model_dump()},
+    )
+    return payload
 
 
 @tracer.capture_method
@@ -32,30 +103,30 @@ def process_record(record: SNSEventRecord) -> None:
     Args:
         record (SNSEventRecord): SNS event record containing message data
     """
-    message_id = record.sns.message_id
-    subject = record.sns.subject or "No subject"
-    message_body = record.sns.message
-
-    logger.info(
-        "Processing SNS message",
-        extra={
-            "message_id": message_id,
-            "subject": subject,
-        },
-    )
-
     # Try to parse message as JSON for better logging
+    parsed_message = load_record(record)
+
     try:
-        parsed_message = json.loads(message_body)
-        logger.info(
-            "Agent tools message content",
-            extra={"message_content": parsed_message},
+        messages = [
+            {
+                "role": "user",
+                "content": [{"text": parsed_message.data.model_dump_json()}],
+            },
+        ]
+        response = CLIENT.converse(
+            modelId=MODEL_ID,
+            messages=messages,
+            system=[{"text": SYS_PROMPT}],
+            inferenceConfig={"maxTokens": 1024, "temperature": 0.7},
         )
-    except json.JSONDecodeError:
+        tool_action = response["output"]["message"]["content"][0]["text"]
+
         logger.info(
-            "Agent tools message content (raw)",
-            extra={"message_content": message_body},
+            "Tool action described", extra={"outMessage": {"description": tool_action}}
         )
+    except ClientError:
+        logger.error("Bedrock call failed")
+        raise
 
 
 @event_source(data_class=SNSEvent)
@@ -80,7 +151,7 @@ def handler(event: SNSEvent, _: LambdaContext) -> dict:
         except Exception as err:
             logger.exception(
                 "Failed to process record",
-                extra={"error": str(err)},
+                extra={"errorMessage": str(err)},
             )
 
     logger.info(f"Processed {record_counter} SNS records")

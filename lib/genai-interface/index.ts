@@ -84,6 +84,15 @@ export class GenAIInterface extends Construct {
             },
             dir: __dirname,
         });
+        agentToolsHandler.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+                resources: [
+                    `arn:aws:bedrock:${cdk.Aws.REGION}::foundation-model/*`,
+                    `arn:aws:bedrock:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:*`,
+                ],
+            }),
+        );
 
         // Subscribe Lambda to agent tools topic
         props.agentToolsTopic.addSubscription(
