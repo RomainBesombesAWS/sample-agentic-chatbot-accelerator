@@ -16,7 +16,7 @@ import { getSession } from "../../graphql/queries";
 import styles from "../../styles/chat.module.scss";
 import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
-import { ChatBotHistoryItem, ChatBotMessageType, Feedback } from "./types";
+import { ChatBotHistoryItem, ChatBotMessageType, Feedback, ToolActionItem } from "./types";
 
 /**
  * Chat Component
@@ -135,6 +135,9 @@ export default function Chat(props: { sessionId?: string }) {
                                     : undefined,
                                 reasoningContent: x!.reasoningContent
                                     ? x!.reasoningContent
+                                    : undefined,
+                                toolActions: x!.toolActions
+                                    ? (JSON.parse(x!.toolActions) as ToolActionItem[])
                                     : undefined,
                                 tokens: [
                                     // put dummy token here just to render the "Thinking Process" component

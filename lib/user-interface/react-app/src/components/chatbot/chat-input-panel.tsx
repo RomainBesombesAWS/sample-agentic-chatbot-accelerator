@@ -11,7 +11,7 @@ import { Dispatch, SetStateAction, useEffect, useLayoutEffect, useRef, useState 
 import { ReadyState } from "react-use-websocket";
 
 import { Utils } from "../../common/utils";
-import { sendQuery, updateMessageExecutionTime } from "../../graphql/mutations";
+import { saveToolActions, sendQuery, updateMessageExecutionTime } from "../../graphql/mutations";
 import {
     getFavoriteRuntime as getFavoriteRuntimeQuery,
     listAgentEndpoints as listAgentEndpointsQuery,
@@ -313,6 +313,43 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                                     "Failed to save execution time:",
                                                     err,
                                                 ),
+                                            );
+                                    }
+
+                                    // Save tool actions if any were performed
+                                    const messageIndex = messageHistoryRef.current.length - 1;
+                                    console.log(
+                                        "Tool actions for message",
+                                        messageIndex,
+                                        ":",
+                                        toolActions[messageIndex],
+                                    );
+                                    console.log("All tool actions:", toolActions);
+                                    if (
+                                        toolActions[messageIndex] &&
+                                        toolActions[messageIndex].length > 0
+                                    ) {
+                                        console.log("Calling saveToolActions mutation with:", {
+                                            sessionId: props.session.id,
+                                            messageId: lastMessage.messageId,
+                                            toolActions: JSON.stringify(toolActions[messageIndex]),
+                                        });
+                                        client
+                                            .graphql({
+                                                query: saveToolActions,
+                                                variables: {
+                                                    sessionId: props.session.id,
+                                                    messageId: lastMessage.messageId,
+                                                    toolActions: JSON.stringify(
+                                                        toolActions[messageIndex],
+                                                    ),
+                                                },
+                                            })
+                                            .then((result) => {
+                                                console.log("saveToolActions result:", result);
+                                            })
+                                            .catch((err) =>
+                                                console.error("Failed to save tool actions:", err),
                                             );
                                     }
                                 }

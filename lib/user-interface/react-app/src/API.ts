@@ -61,6 +61,7 @@ export type SessionHistoryItem = {
   references?: string | null,
   feedback?: string | null,
   reasoningContent?: string | null,
+  toolActions?: string | null,
   executionTimeMs?: number | null,
   complete?: boolean | null,
 };
@@ -183,6 +184,16 @@ export type UpdateMessageExecutionTimeMutationVariables = {
 
 export type UpdateMessageExecutionTimeMutation = {
   updateMessageExecutionTime?: boolean | null,
+};
+
+export type SaveToolActionsMutationVariables = {
+  sessionId: string,
+  messageId: string,
+  toolActions: string,
+};
+
+export type SaveToolActionsMutation = {
+  saveToolActions?: boolean | null,
 };
 
 export type PublishFeedbackMutationVariables = {
@@ -385,6 +396,7 @@ export type ListSessionsQuery = {
       references?: string | null,
       feedback?: string | null,
       reasoningContent?: string | null,
+      toolActions?: string | null,
       executionTimeMs?: number | null,
       complete?: boolean | null,
     } | null > | null,
@@ -412,6 +424,7 @@ export type GetSessionQuery = {
       references?: string | null,
       feedback?: string | null,
       reasoningContent?: string | null,
+      toolActions?: string | null,
       executionTimeMs?: number | null,
       complete?: boolean | null,
     } | null > | null,

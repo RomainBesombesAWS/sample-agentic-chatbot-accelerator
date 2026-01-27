@@ -11,6 +11,7 @@ type SessionHistoryItem @aws_cognito_user_pools {
     references: String
     feedback: String
     reasoningContent: String
+    toolActions: String
     executionTimeMs: Int
     complete: Boolean
 }
@@ -110,6 +111,7 @@ type Mutation {
     deleteSession(id: String!): DeleteSessionResult @aws_cognito_user_pools
     renameSession(id: String!, title: String!): Boolean @aws_cognito_user_pools
     updateMessageExecutionTime(sessionId: String!, messageId: String!, executionTimeMs: Int!): Boolean @aws_cognito_user_pools
+    saveToolActions(sessionId: String!, messageId: String!, toolActions: String!): Boolean @aws_cognito_user_pools
     # Feedback
     publishFeedback(feedback: String!, messageId: String!, messageType:String!, sessionId: String!): Boolean @aws_cognito_user_pools
     # Knowledge bases

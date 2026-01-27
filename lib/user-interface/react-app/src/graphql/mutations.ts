@@ -71,6 +71,21 @@ export const updateMessageExecutionTime = /* GraphQL */ `mutation UpdateMessageE
   APITypes.UpdateMessageExecutionTimeMutationVariables,
   APITypes.UpdateMessageExecutionTimeMutation
 >;
+export const saveToolActions = /* GraphQL */ `mutation SaveToolActions(
+  $sessionId: String!
+  $messageId: String!
+  $toolActions: String!
+) {
+  saveToolActions(
+    sessionId: $sessionId
+    messageId: $messageId
+    toolActions: $toolActions
+  )
+}
+` as GeneratedMutation<
+  APITypes.SaveToolActionsMutationVariables,
+  APITypes.SaveToolActionsMutation
+>;
 export const publishFeedback = /* GraphQL */ `mutation PublishFeedback(
   $feedback: String!
   $messageId: String!

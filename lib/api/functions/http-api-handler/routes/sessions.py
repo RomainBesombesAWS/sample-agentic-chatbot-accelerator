@@ -5,6 +5,7 @@
 # ---------------------------------------------------------------------------- #
 
 import json
+from decimal import Decimal
 from typing import Mapping
 
 from aws_lambda_powertools import Logger, Tracer
@@ -63,6 +64,15 @@ def get_session(user_id: str, id: str):
             history_item["feedback"] = json.dumps(data.get("feedback"))
         if "reasoningContent" in data:
             history_item["reasoningContent"] = data["reasoningContent"]
+        if "toolActions" in data:
+            # Convert Decimal to int for JSON serialization
+            tool_actions = data["toolActions"]
+            for action in tool_actions:
+                if "invocationNumber" in action and isinstance(
+                    action["invocationNumber"], Decimal
+                ):
+                    action["invocationNumber"] = int(action["invocationNumber"])
+            history_item["toolActions"] = json.dumps(tool_actions)
         if "executionTimeMs" in data:
             history_item["executionTimeMs"] = data["executionTimeMs"]
         history.append(history_item)
@@ -122,4 +132,18 @@ def update_message_execution_time(
         session_id=sessionId,
         message_id=messageId,
         execution_time_ms=executionTimeMs,
+    )
+
+
+@router.resolver(field_name="saveToolActions")
+@tracer.capture_method
+@fetch_user_id(router)
+def save_tool_actions(
+    user_id: str, sessionId: str, messageId: str, toolActions: str
+) -> bool:
+    return session_helper.save_tool_actions(
+        user_id=user_id,
+        session_id=sessionId,
+        message_id=messageId,
+        tool_actions=toolActions,
     )

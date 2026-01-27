@@ -2,6 +2,7 @@
 #
 # This is AWS Content subject to the terms of the Customer Agreement
 # ---------------------------------------------------------------------------- #
+import json
 import os
 from typing import Dict, List
 
@@ -227,4 +228,63 @@ def update_message_execution_time(
 
     except ClientError as error:
         logger.exception(error)
+        return False
+
+
+def save_tool_actions(
+    user_id: str, session_id: str, message_id: str, tool_actions: str
+) -> bool:
+    """
+    Saves tool actions for a specific message in a session's history.
+
+    Args:
+        user_id (str): The unique identifier for the user
+        session_id (str): The unique identifier for the session
+        message_id (str): The unique identifier for the message to update
+        tool_actions (str): JSON string containing the tool actions array
+
+    Returns:
+        bool: True if the tool actions were successfully saved, False otherwise
+    """
+    try:
+        # First, get the session to find the message index
+        session = get_session(session_id, user_id)
+        if not session or "History" not in session:
+            logger.warning(f"Session {session_id} not found for user {user_id}")
+            return False
+
+        # Find the index of the message in the History array
+        message_index = None
+        for idx, item in enumerate(session["History"]):
+            if item.get("type") != "assistant":
+                continue
+            if item.get("messageId") == message_id:
+                message_index = idx
+                break
+
+        if message_index is None:
+            logger.warning(f"Message {message_id} not found in session {session_id}")
+            return False
+
+        # Parse tool actions JSON to store as list in DynamoDB
+        tool_actions_list = json.loads(tool_actions)
+
+        # Update the specific message with tool actions
+        table.update_item(
+            Key={"SessionId": session_id, "UserId": user_id},
+            UpdateExpression=f"SET History[{message_index}].#data.toolActions = :tool_actions",
+            ExpressionAttributeNames={"#data": "data"},
+            ExpressionAttributeValues={":tool_actions": tool_actions_list},
+        )
+
+        logger.info(
+            f"Saved tool actions for message {message_id} in session {session_id}"
+        )
+        return True
+
+    except ClientError as error:
+        logger.exception(error)
+        return False
+    except json.JSONDecodeError as error:
+        logger.error(f"Invalid JSON for tool_actions: {error}")
         return False
