@@ -12,6 +12,7 @@ The following table documents the [GraphQL API schema](../../lib/api/schema/sche
 | deleteUserSessions | Mutation | Delete all the user sessions | Yes | User authenticated via Cognito |  |
 | deleteSession | Mutation | Delete a specific user session | Yes | User authenticated via Cognito |  |
 | renameSession | Mutation | Modify a session title | Yes | User authenticated via Cognito | By default, a session title is composed of the first 100 characters of the first user message |
+| saveToolActions | Mutation | Save tool actions for a specific message in a session | Yes | User authenticated via Cognito | Persists user friendly description of the agent's tool invocations to the session history |
 | publishFeedback | Mutation | Publish user's feedback on an agent generated response | Yes | User authenticated via Cognito | Thumbs up/down and free-text form feedback |
 | getPresignedUrl | Query | Get S3 object presigned URL | Yes | User authenticated via Cognito | Used to display the document that corresponds to a reference if the agent is using a knowledge base as data source |
 | listKnowledgeBases | Query | List available Bedrock Knowledge Bases | Yes | User authenticated via Cognito | This filters on AWS tags: stack name and environment |
