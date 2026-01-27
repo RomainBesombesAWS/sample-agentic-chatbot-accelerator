@@ -5,7 +5,7 @@
 // ----------------------------------------------------------------------
 import { Alert, Button, SpaceBetween, StatusIndicator } from "@cloudscape-design/components";
 import { generateClient } from "aws-amplify/api";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 
 import { useTranslation } from "react-i18next";
@@ -80,6 +80,18 @@ export default function Chat(props: { sessionId?: string }) {
 
     const [agentsAvailable, setAgentsAvailable] = useState<boolean | null>(null);
     const navigate = useNavigate();
+    const chatContainerRef = useRef<HTMLDivElement>(null);
+
+    // Auto-scroll to bottom when message history changes
+    useLayoutEffect(() => {
+        if (ChatScrollState.skipNextHistoryUpdate) {
+            return;
+        }
+
+        if (!ChatScrollState.userHasScrolled && chatContainerRef.current) {
+            chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+        }
+    }, [messageHistory]);
 
     useEffect(() => {
         if (!appContext) return;
@@ -171,7 +183,7 @@ export default function Chat(props: { sessionId?: string }) {
                 height: "100%", // Adjust as needed
             }}
         >
-            <div className={styles.chat_meta_container}>
+            <div className={styles.chat_meta_container} ref={chatContainerRef}>
                 <div className={styles.chat_container}>
                     {initError && (
                         <Alert
