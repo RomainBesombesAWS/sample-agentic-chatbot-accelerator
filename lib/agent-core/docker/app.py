@@ -9,7 +9,7 @@ import os
 import sys
 import uuid
 from datetime import datetime, timezone
-from typing import AsyncGenerator
+from typing import TYPE_CHECKING
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp, RequestContext
 from opentelemetry import baggage
@@ -18,9 +18,12 @@ from src.agentcore_memory import create_session_manager
 from src.data_source import parse_configuration
 from src.factory import create_agent
 from src.mcp_client import MCPClientManager
-from src.runner import StrandsAgentCaller
-from src.types import ChatbotAction, EStreamEvent, Token
+from src.types import ChatbotAction
 from src.utils import JSONFormatter
+
+if TYPE_CHECKING:
+    from strands.agent import AgentResult
+
 
 handler = logging.StreamHandler(sys.stdout)
 handler.setFormatter(JSONFormatter())
@@ -38,133 +41,6 @@ MCP_CLIENT_MANAGER: MCPClientManager | None = None
 
 MEMORY_ID = os.environ.get("memoryId")
 AWS_REGION = os.environ.get("AWS_REGION")
-
-
-async def _handle_stream(
-    caller: StrandsAgentCaller,
-    query: str,
-    user_id: str,
-    session_id: str,
-    message_id: str,
-    logger: logging.Logger,
-) -> AsyncGenerator[dict, None]:
-    """Handles streaming responses from Strands Agent.
-
-    Processes streaming responses from Bedrock by collecting tokens, tracking positions,
-    and yielding real-time updates and final response data.
-
-    Args:
-        caller (StrandsAgentCaller): Agent caller instance for making Bedrock requests
-        query (str): User query text to send to Bedrock
-        user_id (str): Unique identifier for the requesting user
-        session_id (str): Unique identifier for the current chat session
-        message_id (str): Unique identifier for the current message
-        logger (logging.Logger): Logger instance for debugging and monitoring
-
-    Yields:
-        dict: Stream data containing either token updates or final response payload
-
-    Raises:
-        AssertionError: If an unknown stream event flag is encountered
-    """
-    thinking_token_pos = 0
-    thinking_tokens: list[Token] = []
-    final_token_pos = 0
-    run_id = str(uuid.uuid4())
-    final_answer = ""
-    async for strand_token in caller.invoke_stream(
-        user_prompt=query, user_id=user_id, session_id=session_id
-    ):
-        if strand_token.flag == EStreamEvent.STREAM_COMPLETE:
-            final_answer = strand_token.value
-            break
-        else:
-            new_token = Token(
-                position=(
-                    final_token_pos
-                    if strand_token.flag == EStreamEvent.FINAL_RESPONSE_TOKEN
-                    else thinking_token_pos
-                ),
-                value=strand_token.value,
-            )
-
-            logger.debug(f"strand token: {strand_token}")
-            run_id_prefix = (
-                "t" if strand_token.flag == EStreamEvent.THINKING_TOKEN else "f"
-            )
-
-            data_to_send = {
-                "action": (
-                    ChatbotAction.ON_NEW_LLM_TOKEN.value
-                    if strand_token.flag == EStreamEvent.FINAL_RESPONSE_TOKEN
-                    else ChatbotAction.ON_THINKING_TOKEN.value
-                ),
-                "userId": user_id,
-                "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
-                "type": "text",
-                "framework": "AGENT_CORE",
-                "data": {
-                    "sessionId": session_id,
-                    "token": {
-                        "runId": f"{run_id_prefix}-{run_id}",
-                        "sequenceNumber": new_token.position,
-                        "value": new_token.value,
-                    },
-                },
-            }
-
-            # send_to_client(data_to_send)
-            logger.debug(
-                "Sent new token to the client",
-                extra={
-                    "payload": {
-                        "type": strand_token.flag.value,
-                        "value": new_token.value,
-                        "position": new_token.position,
-                    }
-                },
-            )
-            yield data_to_send
-
-            if strand_token.flag == EStreamEvent.THINKING_TOKEN:
-                thinking_tokens.append(new_token)
-                thinking_token_pos += 1
-            elif strand_token.flag == EStreamEvent.FINAL_RESPONSE_TOKEN:
-                final_token_pos += 1
-            else:
-                raise AssertionError(
-                    f"Add implementation for flag: {strand_token.flag}"
-                )
-
-    rationale = (
-        "".join(
-            [t.value for t in sorted(thinking_tokens, key=lambda x: x.position)]
-        ).strip()
-        if final_token_pos
-        else ""
-    )
-
-    final_answer_data = {
-        "content": final_answer,
-        "sessionId": session_id,
-        "messageId": message_id,
-        "type": "text",
-    }
-    if rationale:
-        final_answer_data["rationale"] = rationale
-    if CALLBACKS and CALLBACKS.metadata.get("references"):
-        final_answer_data["references"] = json.dumps(CALLBACKS.metadata["references"])
-
-    final_answer_payload = {
-        "action": ChatbotAction.FINAL_RESPONSE.value,
-        "userId": user_id,
-        "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
-        "type": "text",
-        "framework": "AGENT_CORE",
-        "data": final_answer_data,
-    }
-
-    yield final_answer_payload
 
 
 @app.entrypoint
@@ -261,39 +137,92 @@ async def invoke(payload, context: RequestContext):
         },
     )
 
-    agent_caller = StrandsAgentCaller(logger=logger, agent=AGENT)
     try:
-        async for event in _handle_stream(
-            agent_caller,
+        run_id = str(uuid.uuid4())
+        token_id = 0
+        async for event in AGENT.stream_async(
             user_message,
-            user_id,
-            context.session_id if context.session_id else "",
-            message_id,
-            logger,
+            invocation_state={"userId": user_id, "sessionId": session_id},
         ):
-            if event.get("action") == ChatbotAction.FINAL_RESPONSE.value:
+            if "data" in event:
+                data_to_send = {
+                    "action": ChatbotAction.ON_NEW_LLM_TOKEN.value,
+                    "userId": user_id,
+                    "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
+                    "type": "text",
+                    "framework": "AGENT_CORE",
+                    "data": {
+                        "sessionId": session_id,
+                        "token": {
+                            "runId": f"t-{run_id}",
+                            "sequenceNumber": token_id,
+                            "value": event["data"],
+                        },
+                    },
+                }
+                logger.info("Sending a token", extra={"dataToSend": data_to_send})
+                yield data_to_send
+                token_id += 1
+
+            elif "result" in event:
+                raw_final_response: AgentResult = event["result"]
                 logger.info(
-                    "The agent returned an answer",
+                    "Agent result event",
                     extra={
-                        "result": {
-                            "finalAnswerPreview": event.get("data", {}).get(
-                                "content", []
-                            )[:100]
-                            + "...",
-                            "thinkingProcess": event.get("data", {}).get("rationale"),
-                        }
+                        "agentResponse": raw_final_response.to_dict(),
+                        "agentMetrics": raw_final_response.metrics.accumulated_usage,
+                        "latencyMs": raw_final_response.metrics.accumulated_metrics.get(
+                            "latencyMs", "??"
+                        ),
                     },
                 )
-                if CALLBACKS and CALLBACKS.metadata:
+                reasoning_content = ""
+                for item in raw_final_response.message.get("content", []):
+                    if isinstance(item, dict) and "reasoningContent" in item:
+                        r_content = item["reasoningContent"]
+                        if isinstance(r_content, dict) and "reasoningText" in r_content:
+                            r_text = r_content["reasoningText"]
+                            if isinstance(r_text, dict) and "text" in r_text:
+                                reasoning_content += r_text.get("text", "") + "\n"
+
+                final_answer_data = {
+                    "content": str(raw_final_response),
+                    "sessionId": session_id,
+                    "messageId": message_id,
+                    "type": "text",
+                }
+
+                if reasoning_content:
                     logger.info(
-                        "Answer metadata", extra={"toolMetadata": CALLBACKS.metadata}
+                        "Model reasoning process",
+                        extra={"modelReasoning": {"content": reasoning_content}},
+                    )
+                    # TODO - add to final_answer_payload
+                else:
+                    logger.info("Did not use a reasoning model")
+
+                if CALLBACKS and CALLBACKS.metadata.get("references"):
+                    final_answer_data["references"] = json.dumps(
+                        CALLBACKS.metadata["references"]
                     )
 
-            yield event
+                final_answer_payload = {
+                    "action": ChatbotAction.FINAL_RESPONSE.value,
+                    "userId": user_id,
+                    "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
+                    "type": "text",
+                    "framework": "AGENT_CORE",
+                    "data": final_answer_data,
+                }
+                logger.info(
+                    "Sending the final answer",
+                    extra={"finalAnswerData": final_answer_data},
+                )
 
+                yield final_answer_payload
     except Exception as err:
-        logger.error("Failed agent call", extra={"rawErrorMessage": str(err)})
         logger.exception(err)
+        raise
 
 
 if __name__ == "__main__":

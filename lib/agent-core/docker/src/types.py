@@ -123,14 +123,12 @@ class ChatbotAction(Enum):
     Attributes:
         HEARTBEAT: Represents a heartbeat action to check if the chatbot is active
         RUN: Represents the main execution action of the chatbot
-        ON_THINKING_TOKEN: Represents a thinking token action while the chatbot processes
         ON_NEW_LLM_TOKEN: Represents a new token received from the language model that belongs to the final answer
         FINAL_RESPONSE: Represents the final response action from the chatbot
     """
 
     HEARTBEAT = "heartbeat"
     RUN = "run"
-    ON_THINKING_TOKEN = "on_thinking_token"
     ON_NEW_LLM_TOKEN = "on_new_llm_token"
     FINAL_RESPONSE = "final_response"
 
