@@ -160,7 +160,7 @@ async def invoke(payload, context: RequestContext):
                         },
                     },
                 }
-                logger.info("Sending a token", extra={"dataToSend": data_to_send})
+                logger.debug("Sending a token", extra={"dataToSend": data_to_send})
                 yield data_to_send
                 token_id += 1
 

@@ -6,7 +6,7 @@ This is AWS Content subject to the terms of the Customer Agreement
 */
 import { generateClient } from "aws-amplify/api";
 
-import { Dispatch, SetStateAction, useState } from "react";
+import { Dispatch, SetStateAction, useRef, useState } from "react";
 import { ChatBotHistoryItem, ChatBotMessageType, Reference } from "./types";
 
 import Avatar from "@cloudscape-design/chat-components/avatar";
@@ -27,6 +27,7 @@ export interface ChatMessageProps {
 }
 
 export default function ChatMessage(props: ChatMessageProps) {
+    const messageRef = useRef<HTMLDivElement>(null);
     let content = "";
     const [selectedContent, setSelectedContent] = useState<{
         visible: boolean;
@@ -164,8 +165,26 @@ export default function ChatMessage(props: ChatMessageProps) {
         );
     };
 
+    const scrollToUserQuestion = () => {
+        // Navigate to the user's question that triggered this AI response
+        // SpaceBetween wraps each child in a container div, so we need to:
+        // 1. Go up to the SpaceBetween wrapper (parent)
+        // 2. Get the previous sibling (previous SpaceBetween wrapper)
+        // 3. Get its first child (the actual message element)
+        const spaceBetweenWrapper = messageRef.current?.parentElement;
+        const previousWrapper = spaceBetweenWrapper?.previousElementSibling;
+        const userQuestion = previousWrapper?.firstElementChild;
+
+        if (userQuestion) {
+            userQuestion.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else {
+            // Fallback to current message if no previous sibling
+            messageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    };
+
     return (
-        <div className={styles.fullWidthBubble}>
+        <div className={styles.fullWidthBubble} ref={messageRef}>
             {props.message?.type === ChatBotMessageType.AI && (
                 <ChatBubble
                     ariaLabel="Avatar of generative AI assistant"
@@ -196,6 +215,12 @@ export default function ChatMessage(props: ChatMessageProps) {
                             }}
                         >
                             <MessageToolbox message={props.message} sessionId={props.sessionId} />
+                            <Button
+                                variant="icon"
+                                iconName="angle-up"
+                                onClick={scrollToUserQuestion}
+                                ariaLabel="Scroll to question"
+                            />
                             {props.message.reasoningContent && (
                                 <Button
                                     variant="icon"
