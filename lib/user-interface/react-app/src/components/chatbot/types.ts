@@ -66,6 +66,7 @@ export interface ChatBotHistoryItem {
     startTime?: number; // Timestamp when request was sent
     endTime?: number; // Timestamp when response completed
     executionTimeMs?: number; // Calculated execution time in milliseconds
+    reasoningContent?: string; // Model reasoning/thinking content
 }
 
 export interface Reference {
@@ -91,6 +92,7 @@ export interface ChatBotMessageResponse {
         toolAction?: string;
         toolName?: string;
         invocationNumber?: number;
+        reasoningContent?: string;
     };
 }
 

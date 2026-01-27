@@ -197,7 +197,7 @@ async def invoke(payload, context: RequestContext):
                         "Model reasoning process",
                         extra={"modelReasoning": {"content": reasoning_content}},
                     )
-                    # TODO - add to final_answer_payload
+                    final_answer_data["reasoningContent"] = reasoning_content
                 else:
                     logger.info("Did not use a reasoning model")
 

@@ -38,6 +38,8 @@ export default function ChatMessage(props: ChatMessageProps) {
         title: "",
     });
 
+    const [reasoningModalVisible, setReasoningModalVisible] = useState(false);
+
     const formatExecutionTime = (ms: number): string => {
         return `${(ms / 1000).toFixed(1)}s`;
     };
@@ -194,6 +196,27 @@ export default function ChatMessage(props: ChatMessageProps) {
                             }}
                         >
                             <MessageToolbox message={props.message} sessionId={props.sessionId} />
+                            {props.message.reasoningContent && (
+                                <Button
+                                    variant="icon"
+                                    iconName="suggestions-gen-ai"
+                                    onClick={() => setReasoningModalVisible(true)}
+                                    ariaLabel="View model reasoning"
+                                >
+                                    <span
+                                        style={{
+                                            fontSize: "16px",
+                                            cursor: "pointer",
+                                        }}
+                                        title="View model reasoning"
+                                    >
+                                        💡
+                                    </span>
+                                </Button>
+                            )}
+                            {props.message.reasoningContent && props.message.executionTimeMs && (
+                                <span style={{ color: "#5f6b7a", fontSize: "12px" }}>|</span>
+                            )}
                             {props.message.executionTimeMs && (
                                 <span
                                     style={{
@@ -206,6 +229,24 @@ export default function ChatMessage(props: ChatMessageProps) {
                                 </span>
                             )}
                         </div>
+                    )}
+                    {props.message.reasoningContent && (
+                        <Modal
+                            visible={reasoningModalVisible}
+                            onDismiss={() => setReasoningModalVisible(false)}
+                            header="Model Reasoning"
+                            size="large"
+                        >
+                            <div
+                                style={{
+                                    whiteSpace: "pre-wrap",
+                                    fontFamily: "monospace",
+                                    fontSize: "13px",
+                                }}
+                            >
+                                {props.message.reasoningContent}
+                            </div>
+                        </Modal>
                     )}
                     {props.message.references &&
                         JSON.parse(props.message.references).filter(

@@ -69,6 +69,7 @@ export function updateMessageHistoryRef(
         const content = response.data?.content;
         const token = response.data?.token;
         const references = response.data?.references;
+        const reasoningContent = response.data?.reasoningContent;
         const hasContent = typeof content !== "undefined";
         const hasToken = typeof token !== "undefined";
 
@@ -111,6 +112,7 @@ export function updateMessageHistoryRef(
                 references: references ?? lastMessage.references,
                 tokens: lastMessage.tokens,
                 toolActions: toolActions[lastMessageId] ?? lastMessage.toolActions,
+                reasoningContent: reasoningContent ?? lastMessage.reasoningContent,
             };
         }
     }
