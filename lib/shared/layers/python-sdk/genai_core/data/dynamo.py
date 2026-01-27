@@ -182,7 +182,7 @@ class ChatHistoryHandler:
         runtime_id: Optional[str] = None,
         runtime_version: Optional[str] = None,
         endpoint_name: Optional[str] = None,
-        rationale: Optional[str] = None,
+        reasoning_content: Optional[str] = None,
     ) -> None:
         """Adds a new message to the chat history.
 
@@ -206,8 +206,8 @@ class ChatHistoryHandler:
             message_data["inferenceConfig"] = self._convert_floats_to_strings(
                 inferenceConfig
             )
-        if rationale:
-            message_data["rationale"] = rationale
+        if reasoning_content:
+            message_data["reasoningContent"] = reasoning_content
 
         to_add = [
             {

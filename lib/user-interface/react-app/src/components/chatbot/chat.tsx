@@ -133,6 +133,9 @@ export default function Chat(props: { sessionId?: string }) {
                                 executionTimeMs: x!.executionTimeMs
                                     ? x!.executionTimeMs
                                     : undefined,
+                                reasoningContent: x!.reasoningContent
+                                    ? x!.reasoningContent
+                                    : undefined,
                                 tokens: [
                                     // put dummy token here just to render the "Thinking Process" component
                                     {
@@ -141,13 +144,6 @@ export default function Chat(props: { sessionId?: string }) {
                                         runId: "history",
                                     },
                                 ],
-                                thinkingTokens: x.rationale
-                                    ? Array.from(x.rationale).map((char, index) => ({
-                                          sequenceNumber: index,
-                                          value: char,
-                                          runId: "history",
-                                      }))
-                                    : undefined,
                             })),
                     );
 

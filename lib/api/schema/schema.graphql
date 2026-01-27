@@ -10,7 +10,7 @@ type SessionHistoryItem @aws_cognito_user_pools {
     messageId: String!
     references: String
     feedback: String
-    rationale: String
+    reasoningContent: String
     executionTimeMs: Int
     complete: Boolean
 }

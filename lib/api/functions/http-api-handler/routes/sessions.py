@@ -61,8 +61,8 @@ def get_session(user_id: str, id: str):
         if "feedback" in data:
             logger.info(data.get("feedback"))
             history_item["feedback"] = json.dumps(data.get("feedback"))
-        if "rationale" in data:
-            history_item["rationale"] = data["rationale"]
+        if "reasoningContent" in data:
+            history_item["reasoningContent"] = data["reasoningContent"]
         if "executionTimeMs" in data:
             history_item["executionTimeMs"] = data["executionTimeMs"]
         history.append(history_item)

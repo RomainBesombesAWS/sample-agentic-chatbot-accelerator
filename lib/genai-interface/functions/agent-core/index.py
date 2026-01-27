@@ -222,7 +222,7 @@ def handle_run(record: InputModel) -> None:
     save_conversation_exchange(
         record=record,
         ai_response=response_data.get("content", ""),
-        rationale=response_data.get("rationale", ""),
+        reasoning_content=response_data.get("reasoningContent", ""),
         references=response_data.get("references"),
         runtime_id=record.data.agentRuntimeId,
         runtime_version=runtime_version,
@@ -263,7 +263,7 @@ def parse_sse_events(sse_stream: str) -> Tuple[list[dict], str]:
 def save_conversation_exchange(
     ai_response: str,
     record: InputModel,
-    rationale: str,
+    reasoning_content: str,
     references: Optional[str],
     runtime_id: str,
     runtime_version: str,
@@ -315,7 +315,7 @@ def save_conversation_exchange(
         message=assistant_response,
         render=True,
         references=parsed_refs,
-        rationale=rationale,
+        reasoning_content=reasoning_content,
     )
 
 
