@@ -10,6 +10,7 @@ import os
 from typing import TYPE_CHECKING
 
 import boto3
+from botocore.exceptions import ClientError
 from strands.hooks.events import (
     AfterToolCallEvent,
     BeforeToolCallEvent,
@@ -129,7 +130,7 @@ class AgentCallbacks:
                         "toolName": message.get("toolName"),
                     },
                 )
-            except Exception as err:
+            except (ClientError, ValueError) as err:
                 self._logger.warning(
                     "Failed to publish tool invocation to SNS",
                     extra={"error": str(err)},

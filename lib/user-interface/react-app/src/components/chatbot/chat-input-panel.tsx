@@ -318,22 +318,10 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
 
                                     // Save tool actions if any were performed
                                     const messageIndex = messageHistoryRef.current.length - 1;
-                                    console.log(
-                                        "Tool actions for message",
-                                        messageIndex,
-                                        ":",
-                                        toolActions[messageIndex],
-                                    );
-                                    console.log("All tool actions:", toolActions);
                                     if (
                                         toolActions[messageIndex] &&
                                         toolActions[messageIndex].length > 0
                                     ) {
-                                        console.log("Calling saveToolActions mutation with:", {
-                                            sessionId: props.session.id,
-                                            messageId: lastMessage.messageId,
-                                            toolActions: JSON.stringify(toolActions[messageIndex]),
-                                        });
                                         client
                                             .graphql({
                                                 query: saveToolActions,
@@ -344,9 +332,6 @@ export default function ChatInputPanel(props: ChatInputPanelProps) {
                                                         toolActions[messageIndex],
                                                     ),
                                                 },
-                                            })
-                                            .then((result) => {
-                                                console.log("saveToolActions result:", result);
                                             })
                                             .catch((err) =>
                                                 console.error("Failed to save tool actions:", err),
