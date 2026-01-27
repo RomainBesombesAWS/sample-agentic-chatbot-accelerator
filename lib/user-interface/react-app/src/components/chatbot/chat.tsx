@@ -81,15 +81,32 @@ export default function Chat(props: { sessionId?: string }) {
     const [agentsAvailable, setAgentsAvailable] = useState<boolean | null>(null);
     const navigate = useNavigate();
     const chatContainerRef = useRef<HTMLDivElement>(null);
+    const messagesContainerRef = useRef<HTMLDivElement>(null);
 
     // Auto-scroll to bottom when message history changes
+    // Only scroll if the messages content actually exceeds the available viewport space
     useLayoutEffect(() => {
         if (ChatScrollState.skipNextHistoryUpdate) {
             return;
         }
 
-        if (!ChatScrollState.userHasScrolled && chatContainerRef.current) {
-            chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+        if (messageHistory.length < 2) {
+            return;
+        }
+
+        const container = chatContainerRef.current;
+        const messagesContainer = messagesContainerRef.current;
+        if (!ChatScrollState.userHasScrolled && container && messagesContainer) {
+            // Get the height of the messages content
+            const messagesHeight = messagesContainer.getBoundingClientRect().height;
+            // Get the visible height of the scroll container
+            const containerHeight = container.clientHeight;
+
+            // Only scroll if messages content is taller than the visible area
+            // (with some margin for the input area and padding)
+            if (messagesHeight > containerHeight * 0.6) {
+                container.scrollTop = container.scrollHeight;
+            }
         }
     }, [messageHistory]);
 
@@ -213,16 +230,18 @@ export default function Chat(props: { sessionId?: string }) {
                         </Alert>
                     )}
 
-                    <SpaceBetween direction="vertical" size="m">
-                        {messageHistory.map((message, idx) => (
-                            <ChatMessage
-                                key={idx}
-                                message={message}
-                                sessionId={session.id}
-                                setAnnex={setAnnex}
-                            />
-                        ))}
-                    </SpaceBetween>
+                    <div ref={messagesContainerRef}>
+                        <SpaceBetween direction="vertical" size="m">
+                            {messageHistory.map((message, idx) => (
+                                <ChatMessage
+                                    key={idx}
+                                    message={message}
+                                    sessionId={session.id}
+                                    setAnnex={setAnnex}
+                                />
+                            ))}
+                        </SpaceBetween>
+                    </div>
                     <div className={styles.welcome_text}>
                         {messageHistory.length == 0 && !session?.loading && (
                             <center>{CHATBOT_NAME}</center>
