@@ -45,6 +45,16 @@ export class Authentication extends Construct {
             signInAliases: {
                 email: true,
             },
+            standardAttributes: {
+                givenName: {
+                    required: true,
+                    mutable: true,
+                },
+                familyName: {
+                    required: true,
+                    mutable: true,
+                },
+            },
         });
 
         // Create User Pool Client with various auth flows enabled

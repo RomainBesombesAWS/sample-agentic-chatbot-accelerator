@@ -28,12 +28,27 @@ export default function GlobalHeader() {
                 return;
             }
             const attributes = await fetchUserAttributes();
-            const userName = attributes.email!;
-            setUserName(userName);
+            const email = attributes.email!;
+            const givenName = attributes.given_name ?? "";
+            const familyName = attributes.family_name ?? "";
+
+            // Display full name in dropdown, fallback to email if names not set
+            const displayName =
+                givenName || familyName ? `${givenName} ${familyName}`.trim() : email;
+            setUserName(displayName);
+
+            // Use given name for tooltips/chat, fallback to email prefix
+            const shortName = givenName || email.split("@")[0];
+
+            // Initials: first letter of given + family name, fallback to email prefix
+            const initials =
+                givenName && familyName
+                    ? `${givenName.charAt(0)}${familyName.charAt(0)}`.toUpperCase()
+                    : email.substring(0, 2).toUpperCase();
 
             StorageHelper.setUserId(result.username);
-            StorageHelper.setUserName(userName.split("@")[0]);
-            StorageHelper.setUserInitials(userName.substring(0, 2).toUpperCase());
+            StorageHelper.setUserName(shortName);
+            StorageHelper.setUserInitials(initials);
         })();
     }, []);
 
