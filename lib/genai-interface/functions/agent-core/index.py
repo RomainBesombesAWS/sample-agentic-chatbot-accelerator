@@ -5,6 +5,7 @@
 # -----------------------------------------------------------------------
 from __future__ import annotations
 
+import codecs
 import json
 import os
 import re
@@ -193,34 +194,32 @@ def handle_run(record: InputModel) -> None:
             accountId=ACCOUNT_ID,
         )
 
-        byte_buffer = b""  # Buffer for incomplete UTF-8 sequences
-        sse_buffer = ""  # Buffer for incomplete SSE events
+        # Use incremental decoder to handle UTF-8 characters split across chunk boundaries
+        utf8_decoder = codecs.getincrementaldecoder("utf-8")(errors="strict")
+        sse_buffer = ""
         response_data = dict()
         for chunk in response.get("response", []):
-            # Accumulate raw bytes first to handle split UTF-8 characters
-            byte_buffer += chunk
-
-            # Try to decode as much as possible, keeping incomplete sequences
-            decoded_text = ""
-            try:
-                decoded_text = byte_buffer.decode("utf-8")
-                byte_buffer = b""
-            except UnicodeDecodeError:
-                # Find the longest decodable prefix by trimming up to 3 bytes
-                # (max UTF-8 char is 4 bytes, so incomplete can be at most 3)
-                for trim_bytes in range(1, 4):
-                    try:
-                        decoded_text = byte_buffer[:-trim_bytes].decode("utf-8")
-                        byte_buffer = byte_buffer[-trim_bytes:]
-                        break
-                    except UnicodeDecodeError:
-                        continue
-                else:
-                    # Cannot decode anything yet, continue accumulating
-                    continue
-
+            # final=False allows incomplete UTF-8 sequences at end of chunk
+            decoded_text = utf8_decoder.decode(chunk, final=False)
             events, sse_buffer = parse_sse_events(sse_buffer + decoded_text)
             logger.debug(f"Events: {events}")
+            for event in events:
+                if event.get("action") == "final_response":
+                    response_data = event.get("data", {})
+                    logger.info(
+                        "The agent returned a final response", extra={"event": event}
+                    )
+                elif event.get("error"):
+                    logger.error(event["error"])
+                    raise LogosException(event["error"])
+                else:
+                    logger.debug("Parsed event", extra={"event": event})
+                send_to_client(event)
+
+        # Flush any remaining bytes from the decoder
+        final_text = utf8_decoder.decode(b"", final=True)
+        if final_text:
+            events, sse_buffer = parse_sse_events(sse_buffer + final_text)
             for event in events:
                 if event.get("action") == "final_response":
                     response_data = event.get("data", {})
