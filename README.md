@@ -57,6 +57,7 @@ Upon review and confirmation, clicking "Create Runtime" initiates the endpoint d
 - [Knowledge Base Management](./docs/src/kb-management.md)
 - [Development Guide](./docs/src/development-guide.md)
 - [Agent Factory](./docs/src/agent-factory.md)
+- [Agent Event Architecture](./docs/src/token-streaming-architecture.md)
 
 ## Optional Features
 

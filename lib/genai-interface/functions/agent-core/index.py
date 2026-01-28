@@ -196,12 +196,12 @@ def handle_run(record: InputModel) -> None:
 
         # Use incremental decoder to handle UTF-8 characters split across chunk boundaries
         utf8_decoder = codecs.getincrementaldecoder("utf-8")(errors="strict")
-        sse_buffer = ""
+        buffer = ""
         response_data = dict()
         for chunk in response.get("response", []):
             # final=False allows incomplete UTF-8 sequences at end of chunk
             decoded_text = utf8_decoder.decode(chunk, final=False)
-            events, sse_buffer = parse_sse_events(sse_buffer + decoded_text)
+            events, buffer = parse_events(buffer + decoded_text)
             logger.debug(f"Events: {events}")
             for event in events:
                 if event.get("action") == "final_response":
@@ -219,7 +219,7 @@ def handle_run(record: InputModel) -> None:
         # Flush any remaining bytes from the decoder
         final_text = utf8_decoder.decode(b"", final=True)
         if final_text:
-            events, sse_buffer = parse_sse_events(sse_buffer + final_text)
+            events, buffer = parse_events(buffer + final_text)
             for event in events:
                 if event.get("action") == "final_response":
                     response_data = event.get("data", {})
@@ -252,17 +252,17 @@ def handle_run(record: InputModel) -> None:
 
 
 @tracer.capture_method
-def parse_sse_events(sse_stream: str) -> Tuple[list[dict], str]:
-    """Parse Server-Sent Events from stream and extract JSON events.
+def parse_events(stream: str) -> Tuple[list[dict], str]:
+    """Parse events from stream and extract JSON events.
 
     Args:
-        sse_stream (str): Raw SSE stream data
+        stream (str): Raw stream data
 
     Returns:
         Tuple[list[dict], str]: Parsed events and remaining unparsed data
     """
     parsed_events = []
-    unparsed_data = sse_stream
+    unparsed_data = stream
 
     while True:
         event_match = re.search(r"data: ({.*?})\n", unparsed_data)

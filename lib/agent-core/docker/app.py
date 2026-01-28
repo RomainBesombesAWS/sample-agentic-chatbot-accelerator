@@ -220,7 +220,7 @@ async def invoke(payload, context: RequestContext):
                 yield final_answer_payload
     except Exception as err:
         logger.exception(err)
-        raise
+        yield {"error": str(err), "action": "error"}
 
 
 if __name__ == "__main__":
