@@ -6,6 +6,7 @@
 import {
     Box,
     Button,
+    ColumnLayout,
     FormField,
     Modal,
     Select,
@@ -13,8 +14,11 @@ import {
     Table,
     Textarea,
 } from "@cloudscape-design/components";
+import { generateClient } from "aws-amplify/api";
 import { useContext, useEffect, useState } from "react";
+import { McpServer } from "../../../API";
 import { AppContext } from "../../../common/app-context";
+import { listAvailableMcpServers as listAvailableMcpServersQuery } from "../../../graphql/queries";
 import { AgentCoreRuntimeConfiguration } from "../../wizard/types";
 
 interface VersionInfo {
@@ -38,10 +42,12 @@ export default function ViewVersionModal({
     onVersionSelect,
 }: ViewVersionModalProps) {
     const appContext = useContext(AppContext);
+    const apiClient = generateClient();
 
     const [selectedVersion, setSelectedVersion] = useState<string>("");
     const [agentConfig, setAgentConfig] = useState<AgentCoreRuntimeConfiguration | null>(null);
     const [loadingConfig, setLoadingConfig] = useState(false);
+    const [availableMcpServers, setAvailableMcpServers] = useState<McpServer[]>([]);
 
     const handleVersionChange = async (version: string) => {
         if (!version) return;
@@ -77,6 +83,24 @@ export default function ViewVersionModal({
         return modelId; // fallback to showing the ID if no match found
     };
 
+    // Fetch available MCP servers when modal opens
+    useEffect(() => {
+        const fetchMcpServers = async () => {
+            try {
+                const result = await apiClient.graphql({ query: listAvailableMcpServersQuery });
+                if (result.data?.listAvailableMcpServers) {
+                    setAvailableMcpServers(result.data.listAvailableMcpServers as McpServer[]);
+                }
+            } catch (error) {
+                console.error("Failed to fetch MCP servers:", error);
+            }
+        };
+
+        if (visible) {
+            fetchMcpServers();
+        }
+    }, [visible]);
+
     useEffect(() => {
         if (visible && versions.length > 0 && !selectedVersion) {
             // First try to find a version with DEFAULT qualifier
@@ -87,18 +111,97 @@ export default function ViewVersionModal({
         }
     }, [visible, versions]);
 
+    // Recursive function to render parameter values
+    const renderValue = (value: unknown, depth: number = 0): React.ReactNode => {
+        if (value === null || value === undefined) {
+            return <Box color="text-status-inactive">null</Box>;
+        }
+
+        if (Array.isArray(value)) {
+            if (value.length === 0) {
+                return <Box color="text-status-inactive">[]</Box>;
+            }
+            return (
+                <SpaceBetween direction="vertical" size="xxs">
+                    {value.map((item, index) => (
+                        <Box key={index} margin={{ left: depth > 0 ? "l" : undefined }}>
+                            <Box variant="awsui-key-label" display="inline">
+                                [{index}]:
+                            </Box>{" "}
+                            {renderValue(item, depth + 1)}
+                        </Box>
+                    ))}
+                </SpaceBetween>
+            );
+        }
+
+        if (typeof value === "object") {
+            const entries = Object.entries(value as Record<string, unknown>);
+            if (entries.length === 0) {
+                return <Box color="text-status-inactive">{"{}"}</Box>;
+            }
+            return (
+                <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                    {entries.map(([key, val]) => (
+                        <div key={key} style={{ marginLeft: depth > 0 ? "16px" : undefined }}>
+                            {typeof val === "object" && val !== null ? (
+                                <>
+                                    <Box variant="awsui-key-label">{key}:</Box>
+                                    <div style={{ marginTop: "2px" }}>
+                                        {renderValue(val, depth + 1)}
+                                    </div>
+                                </>
+                            ) : (
+                                <span>
+                                    <Box variant="awsui-key-label" display="inline">
+                                        {key}:
+                                    </Box>{" "}
+                                    {renderValue(val, depth + 1)}
+                                </span>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            );
+        }
+
+        if (typeof value === "boolean") {
+            return (
+                <Box display="inline" color="text-status-info">
+                    {value.toString()}
+                </Box>
+            );
+        }
+
+        if (typeof value === "number") {
+            return <Box display="inline">{value}</Box>;
+        }
+
+        return <Box display="inline">{String(value)}</Box>;
+    };
+
     const toolTableItems =
         agentConfig?.tools.map((toolName) => ({
             name: toolName,
             parameters: agentConfig.toolParameters[toolName] || {},
         })) || [];
 
+    // Get MCP server details for configured servers
+    const mcpServerTableItems =
+        agentConfig?.mcpServers?.map((serverName) => {
+            const serverInfo = availableMcpServers.find((s) => s.name === serverName);
+            return {
+                name: serverName,
+                description: serverInfo?.description || "No description available",
+            };
+        }) || [];
+
     return (
         <Modal
             visible={visible}
             onDismiss={onDismiss}
             header={`View Agent: ${agentName}`}
-            size="large"
+            size="max"
             footer={
                 <Box float="right">
                     <Button onClick={onDismiss}>Close</Button>
@@ -145,28 +248,31 @@ export default function ViewVersionModal({
                 ) : agentConfig ? (
                     <SpaceBetween direction="vertical" size="m">
                         <FormField label="Model Configuration">
-                            <Box fontSize="body-s">
-                                <div style={{ marginBottom: "8px" }}>
-                                    <strong>Model:</strong>{" "}
-                                    {getModelName(agentConfig.modelInferenceParameters.modelId)}
-                                </div>
-                                <div>
-                                    <strong>Parameters:</strong>
-                                </div>
-                                <pre
-                                    style={{
-                                        fontSize: "12px",
-                                        margin: "4px 0 0 16px",
-                                        whiteSpace: "pre-wrap",
-                                        fontFamily: "monospace",
-                                    }}
-                                >
-                                    {JSON.stringify(
-                                        agentConfig.modelInferenceParameters.parameters,
-                                        null,
-                                        2,
-                                    )}
-                                </pre>
+                            <Box padding="m">
+                                <ColumnLayout columns={3} variant="text-grid">
+                                    <div>
+                                        <Box variant="awsui-key-label">Model</Box>
+                                        <Box>
+                                            {getModelName(
+                                                agentConfig.modelInferenceParameters.modelId,
+                                            )}
+                                        </Box>
+                                    </div>
+                                    <div>
+                                        <Box variant="awsui-key-label">Temperature</Box>
+                                        <Box>
+                                            {agentConfig.modelInferenceParameters.parameters
+                                                .temperature ?? "N/A"}
+                                        </Box>
+                                    </div>
+                                    <div>
+                                        <Box variant="awsui-key-label">Max Tokens</Box>
+                                        <Box>
+                                            {agentConfig.modelInferenceParameters.parameters
+                                                .maxTokens ?? "N/A"}
+                                        </Box>
+                                    </div>
+                                </ColumnLayout>
                             </Box>
                         </FormField>
 
@@ -174,43 +280,65 @@ export default function ViewVersionModal({
                             <Textarea value={agentConfig.instructions} disabled rows={6} />
                         </FormField>
 
-                        <FormField label="Tools and Parameters">
-                            <Table
-                                items={toolTableItems}
-                                columnDefinitions={[
-                                    {
-                                        id: "name",
-                                        header: "Tool Name",
-                                        cell: (item) => item.name,
-                                        isRowHeader: true,
-                                    },
-                                    {
-                                        id: "parameters",
-                                        header: "Parameters",
-                                        cell: (item) =>
-                                            Object.keys(item.parameters).length > 0 ? (
-                                                <pre
-                                                    style={{
-                                                        fontSize: "12px",
-                                                        margin: 0,
-                                                        whiteSpace: "pre-wrap",
-                                                        fontFamily: "monospace",
-                                                    }}
+                        {toolTableItems.length > 0 && (
+                            <FormField label="Tools and Parameters">
+                                <Table
+                                    items={toolTableItems}
+                                    columnDefinitions={[
+                                        {
+                                            id: "name",
+                                            header: "Tool Name",
+                                            cell: (item) => item.name,
+                                            isRowHeader: true,
+                                        },
+                                        {
+                                            id: "parameters",
+                                            header: "Parameters",
+                                            cell: (item) => {
+                                                if (Object.keys(item.parameters).length === 0) {
+                                                    return (
+                                                        <Box color="text-status-inactive">None</Box>
+                                                    );
+                                                }
+                                                return renderValue(item.parameters);
+                                            },
+                                        },
+                                    ]}
+                                />
+                            </FormField>
+                        )}
+
+                        {mcpServerTableItems.length > 0 && (
+                            <FormField label="MCP Servers">
+                                <Table
+                                    items={mcpServerTableItems}
+                                    columnDefinitions={[
+                                        {
+                                            id: "name",
+                                            header: "Server Name",
+                                            cell: (item) => item.name,
+                                            isRowHeader: true,
+                                        },
+                                        {
+                                            id: "description",
+                                            header: "Description",
+                                            cell: (item) => (
+                                                <Box
+                                                    color={
+                                                        item.description ===
+                                                        "No description available"
+                                                            ? "text-status-inactive"
+                                                            : undefined
+                                                    }
                                                 >
-                                                    {JSON.stringify(item.parameters, null, 2)}
-                                                </pre>
-                                            ) : (
-                                                "None"
+                                                    {item.description}
+                                                </Box>
                                             ),
-                                    },
-                                ]}
-                                empty={
-                                    <Box textAlign="center" color="inherit">
-                                        <Box variant="strong">No tools configured</Box>
-                                    </Box>
-                                }
-                            />
-                        </FormField>
+                                        },
+                                    ]}
+                                />
+                            </FormField>
+                        )}
                     </SpaceBetween>
                 ) : null}
             </SpaceBetween>
