@@ -95,73 +95,69 @@ The CDK stack is configured through the `SystemConfig` interface defined in [lib
 ### Example of Configuration File
 
 ```yaml
-prefix: dev
+prefix: temp
 enableGeoRestrictions: false
 allowedGeoRegions: []
 dataProcessingParameters:
-    default:
-        inputPrefix: inputs
-        dataSourcePrefix: knowledge-base-data-source
-        processingPrefix: processing
-        stagingMidfix: input
-        transcribeMidfix: transcribe
-        languageCode: en-US
+    inputPrefix: inputs
+    dataSourcePrefix: knowledge-base-data-source
+    processingPrefix: processing
+    stagingMidfix: input
+    transcribeMidfix: transcribe
+    languageCode: en-US
 knowledgeBaseParameters:
-    default:
-        chunkingStrategy:
-            type: HIERARCHICAL
-            hierarchicalChunkingProps:
-                overlapTokens: 60
-                maxParentTokenSize: 1500
-                maxChildTokenSize: 300
-        embeddingModel:
-            modelId: amazon.titan-embed-text-v2:0
-            vectorDimension: 1024
-        dataProcessings:
-            - default
-        description: Knowledge Base that contains resources on AWS services.
+    chunkingStrategy:
+        type: HIERARCHICAL
+        hierarchicalChunkingProps:
+            overlapTokens: 60
+            maxParentTokenSize: 1500
+            maxChildTokenSize: 300
+    embeddingModel:
+        modelId: amazon.titan-embed-text-v2:0
+        vectorDimension: 1024
+    dataSourcePrefix: knowledge-base-data-source
+    description: Knowledge Base that contains resources on AWS services.
 supportedModels:
-    Claude Haiku 3.5: "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0"
-    Claude Sonnet 4.0: "[REGION-PREFIX].anthropic.claude-sonnet-4-20250514-v1:0"
+    Claude Sonnet 4.5: "[REGION-PREFIX].anthropic.claude-sonnet-4-5-20250929-v1:0"
     Claude Haiku 4.5: "[REGION-PREFIX].anthropic.claude-haiku-4-5-20251001-v1:0"
-    Nova Micro: "[REGION-PREFIX].amazon.nova-micro-v1:0"
-    Nova Lite: "[REGION-PREFIX].amazon.nova-lite-v1:0"
-    Nova Pro: "[REGION-PREFIX].amazon.nova-pro-v1:0"
-    Nova Premier: "[REGION-PREFIX].amazon.nova-premier-v1:0"
+    Nova 2 Lite: "[REGION-PREFIX].amazon.nova-2-lite-v1:0"
+    GPT OSS 20B: "openai.gpt-oss-20b-1:0"
 rerankingModels:
-    Cohere Rerank 3.5: "cohere.rerank-v3-5:0"
-    Amazon Rerank 1.0: "amazon.rerank-v1:0"
+    Cohere Rerank 3.5: cohere.rerank-v3-5:0
+    Amazon Rerank 1.0: amazon.rerank-v1:0
 toolRegistry:
-  - name: "get_current_time"
-    description: "Get the current date and time in the specified timezone. Helpful when user refers to relative time (yesterday, today, this year, now, etc.)"
-    invokesSubAgent: false
-  - name: "invoke_subagent"
-    description: "Invoke a sub-agent to handle specialized tasks or domain-specific queries that require dedicated processing"
-    invokesSubAgent: true
+    - name: "get_current_time"
+      description: "Get the current date and time in the specified timezone. Helpful when user refers to relative time (yesterday, today, this year, now, etc.)"
+      invokesSubAgent: false
+    - name: "invoke_subagent"
+      description: "Invoke a sub-agent to handle specialized tasks or domain-specific queries that require dedicated processing"
+      invokesSubAgent: true
 ingestionLambdaProps:
     timeoutInMinutes: 3
     reservedConcurrency: 20
 agentCoreObservability:
-    enableTransactionSearch: true
+    enableTransactionSearch: false
     indexingPercentage: 10
+mcpServerRegistry:
+    - name: pubmed_mcp
+      runtimeId: mcp_pubmed_server-yourid
+      qualifier: DEFAULT
+      description: A Model Context Protocol (MCP) server that provides tools for searching, retrieving, and exploring biomedical literature from PubMed via NCBI E-utilities.
 agentRuntimeConfig:
     modelInferenceParameters:
-        modelId: "[REGION-PREFIX].anthropic.claude-3-5-haiku-20241022-v1:0"
+        modelId: us.amazon.nova-2-lite-v1:0
         parameters:
-            temperature: 0.5
-            maxTokens: 4096
-    instructions: "You are a helpful AI assistant. Be concise and accurate."
-    tools:
-        - "get_current_time"
+            maxTokens: 2000
+            temperature: 0.9
+    instructions: |
+        You an agent who is create at making jokes.
+        Your answer should contain the joke inside <final></final> XML tags.
+        If the user does not specify a topic, ask for it before generating the joke.
+    description: Testing Agent CDK deployment with a joke maker
+    tools: []
     toolParameters: {}
     mcpServers: []
-    conversationManager: "sliding_window"
-    description: "Default agent runtime deployed via CDK"
-    memoryCfg:
-        retentionDays: 30
-    lifecycleCfg:
-        idleRuntimeSessionTimeoutInMinutes: 30
-        maxLifetimeInHours: 24
+    conversationManager: sliding_window
 ```
 
 ⚠️ If you have enabled already transaction search in the account where you want to deploy the stack, set `enableTransactionSearch` to `false` otherwise the deployment will fail.

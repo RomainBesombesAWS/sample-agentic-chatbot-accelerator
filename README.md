@@ -7,47 +7,46 @@ The Agentic Chatbot Accelerator (internal name, Logos) is a web application depl
 ![Architecture](./docs/imgs/architecture.png)
 
 - **Frontend & User Access**
-  - *React Static Website* Hosted on Amazon S3 and distributed via Amazon CloudFront
-  - *User Authentication*: Managed via Amazon Cognito
-  - *GraphQL API*: AWS AppSync serves as the primary interface for backend communication
-- **AI Chatbot Service**
-  - *User Message Flow*:
-    - Users send messages through an AppSync mutation and subscribe to responses via GraphQL subscription
-    - Inbound messages are published to an SNS topic
-  - *Inbound Message Handler* (Lambda):
-    - Subscribes to SNS for incoming messages
-    - Invokes an agent hosted on Bedrock AgentCore runtime
-    - Saves conversation history to DynamoDB for UI rendering
-    - Publishes tokens and final responses to an outgoing SNS topic
-  - *Outbound Message Handler* (Lambda):
-    - Subscribes to the outgoing SNS topic
-    - Publishes responses back through AppSync GraphQL subscription for real-time delivery to clients
-- **Agent Factory**
-  - **AppSync Resolvers**: Handle CRUD operations for Bedrock AgentCore runtimes
-  - **Agent Configuration**:
-    - ECR image contains AWS Strands Agents with flexible configuration options
+  - React Static Website: Hosted on Amazon S3 and distributed globally via Amazon CloudFront for low-latency access
+  - User Authentication: Managed through Amazon Cognito for secure identity and access management
+  - GraphQL API: AWS AppSync serves as the primary interface for real-time backend communication
+- **AI Chatbot Service** - The chatbot service orchestrates bidirectional message flow between users and AI agents:
+  - User Message Flow:
+    - Users send messages through an AppSync mutation and subscribe to responses via GraphQL subscriptions
+    - Inbound messages are published to an Amazon SNS topic for asynchronous processing
+  - Inbound Message Handler (AWS Lambda):
+    - Subscribes to the SNS topic for incoming messages
+    - Invokes the conversational agent hosted on Amazon Bedrock AgentCore runtime
+    - Persists conversation history to Amazon DynamoDB for UI rendering and session management
+    - Publishes streaming tokens and final responses to an outbound SNS topic
+  - Outbound Message Handler (Lambda):
+    - Subscribes to the outbound SNS topic
+    - Delivers responses back to clients in real-time through AppSync GraphQL subscriptions
+- **Agent Factory** - The Agent Factory provides dynamic agent lifecycle management and configuration:
+  - AppSync Resolvers: Handle CRUD operations for Bedrock AgentCore runtime instances
+  - Agent Configuration:
+    - Amazon ECR container images package AWS Strands Agents with flexible configuration options
     - Runtime configurations are dynamically applied based on settings stored in DynamoDB
-    - Supports Create/Delete runtime, Endpoint management, and Favorite endpoint persistence
-  - **Agent Runtime Dependencies**:
-    - **Foundation Models**: Serverless models hosted on Amazon Bedrock
-    - **Data Sources**: Bedrock Knowledge Bases for semantic search and retrieval-augmented generation (RAG)
-    - **Storage**: DynamoDB for state and configuration management
+    - Supports agent runtime creation/deletion, endpoint management, and favorite endpoint persistence
+  - Agent Runtime Dependencies:
+    - Foundation Models: Serverless large language models hosted on Amazon Bedrock
+    - Data Sources: Amazon Bedrock Knowledge Bases enable semantic/hybrid search and retrieval-augmented generation (RAG)
+  - Storage: Amazon DynamoDB for agent configuration management
+- **Agent Execution Environment** - The agent execution layer handles the core AI processing and integration:
+  - Runtime Deployment: Agents are deployed to Amazon Bedrock AgentCore Runtime as Docker containers registered in Amazon ECR
+  - Knowledge Integration (**if enabled in CDK configuration**):
+    - Agents connect to Amazon Bedrock Knowledge Bases to implement retrieval tools for RAG
+    - Knowledge bases are automatically populated via an AWS Step Functions workflow triggered when documents are uploaded to a designated Amazon S3 bucket
+  - Observability & Monitoring (Amazon AgentCore Observability):
+    - Agent runtime logs are stored in Amazon CloudWatch Logs for debugging and analysis
+    - Distributed traces are captured in AWS X-Ray for performance monitoring and troubleshooting
+  - State Management: Agents persist conversational state using Amazon Bedrock AgentCore Memory (when enabled) for context-aware interactions
 
 ## UX Flow
 
-### Chatbot Experience
+- Check out the [AgentCore Endpoint Manager demo](https://amazondeu.sharepoint.com/:v:/r/sites/GenAIICEMEA/Shared%20Documents/GenAIIC%20EMEA%20All/Reusable%20Assets/Agentic%20Chatbot%20Accelerator%20-%20Logos/demos/20260128/20260128-runtime-setup.mov?csf=1&web=1&e=TU4kIc)
+- Check out the [Agent Chat demo](https://amazondeu.sharepoint.com/:v:/r/sites/GenAIICEMEA/Shared%20Documents/GenAIIC%20EMEA%20All/Reusable%20Assets/Agentic%20Chatbot%20Accelerator%20-%20Logos/demos/20260128/20260128-chatbot-exp.mov?csf=1&web=1&e=dWxqiW)
 
-![Chatbot Experience](./docs/gifs/ux-chatbot-experience.gif)
-
-The chatbot experience flow demonstrates a seamless conversational interface that begins once the agent runtime and specific endpoint are configured. Users then interact with an empty chat interface where they can submit natural language requests. Upon submission, the agent acknowledges the request and communicates its understanding of the task while indicating which specialized agent or tool it will deploy to process the request—streaming tokens in real-time to provide immediate feedback. The system then generates and displays comprehensive, structured output such as formatted quiz questions with multiple options, answers, and detailed explanations. Finally, the interface allows users to view and manage their session history through a dedicated sessions panel, where all past interactions are logged with metadata including timestamps, agent runtime information, and endpoint details for full transparency and auditability.
-
-### Agent Factory
-
-![Agent Factory](./docs/gifs/ux-agent-factory-experience.gif)
-
-The AgentCore Runtime Manager configuration flow provides a comprehensive, step-by-step guided experience for creating and deploying AgentCore runtimes. Users begin by accessing the AgentCore Manager and initiating a new runtime endpoint creation, which opens a multi-step wizard. The Basic Configuration step allows users to define agent identity, provide detailed instructions, and select a conversation manager interface. The Model Configuration step enables selection of the underlying language model and fine-tuning of generation parameters to control output behavior. The Tools Configuration step permits users to define and configure specialized tools—such as sub-agent invocation tools. The Knowledge Bases configuration step allows administrators to optionally attach domain-specific knowledge bases to the agent.The flow culminates in a Review step before deployment, and all configured agents are then listed in the AgentCore Runtime Manager with full visibility into agent names, runtime IDs, version numbers, and qualifiers.
-
-Upon review and confirmation, clicking "Create Runtime" initiates the endpoint deployment process. Once deployed, the newly created agent appears in the AgentCore Runtime Manager list with full metadata visibility including agent name, unique runtime ID, version count, and information that maps qualifiers (endpoint names) to version. Users can search, filter, and manage multiple agents from this centralized dashboard, with options to create new versions, tag versions, set favorites, view details, or delete agents. This complete flow ensures administrators have full control over agent lifecycle management from configuration through deployment and ongoing operations management.
 
 ## Dive Deeper
 
@@ -88,3 +87,4 @@ The accelerator supports flexible deployment configurations. The **Knowledge Bas
 - Ovidiu Iacoboaiea (oviacob@)
 - Romain Besombes (rbesomb@)
 - Deniz Yilmaz (dyilma@)
+- Mohamed Ghoneim (ghoneimm@)
