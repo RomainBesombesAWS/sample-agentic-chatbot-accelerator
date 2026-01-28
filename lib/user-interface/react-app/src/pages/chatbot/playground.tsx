@@ -41,6 +41,9 @@ export default function Playground() {
                             <ul>
                                 <li>{t("CHATBOT.PLAYGROUND.HELP_FEATURES_1")}</li>
                                 <li>{t("CHATBOT.PLAYGROUND.HELP_FEATURES_2")}</li>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_FEATURES_3")}</li>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_FEATURES_4")}</li>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_FEATURES_5")}</li>
                             </ul>
                         </div>
                         <div>
@@ -49,6 +52,7 @@ export default function Playground() {
                                 <li>{t("CHATBOT.PLAYGROUND.HELP_TIPS_1")}</li>
                                 <li>{t("CHATBOT.PLAYGROUND.HELP_TIPS_2")}</li>
                                 <li>{t("CHATBOT.PLAYGROUND.HELP_TIPS_3")}</li>
+                                <li>{t("CHATBOT.PLAYGROUND.HELP_TIPS_4")}</li>
                             </ul>
                         </div>
                     </SpaceBetween>

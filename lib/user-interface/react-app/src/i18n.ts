@@ -44,6 +44,12 @@ i18n.use(initReactI18next).init({
                     "New Thread (+): Click the + icon above to start a fresh conversation",
                 "CHATBOT.PLAYGROUND.HELP_FEATURES_2":
                     "Feedback: Use thumbs up/down to rate responses",
+                "CHATBOT.PLAYGROUND.HELP_FEATURES_3":
+                    "Tool Steps: View agent actions during and after response generation (click to expand)",
+                "CHATBOT.PLAYGROUND.HELP_FEATURES_4":
+                    "Model Reasoning: Click the 💡 icon to view the model's thinking process (available with reasoning models)",
+                "CHATBOT.PLAYGROUND.HELP_FEATURES_5":
+                    "Scroll Navigation: Use the ↑ icon to quickly scroll back to your question",
                 "CHATBOT.PLAYGROUND.HELP_TIPS_TITLE": "Tips",
                 "CHATBOT.PLAYGROUND.HELP_TIPS_1":
                     "Runtime selection is locked once a conversation starts",
@@ -51,9 +57,40 @@ i18n.use(initReactI18next).init({
                     "Use 'User Sessions' in the sidebar to view past conversations",
                 "CHATBOT.PLAYGROUND.HELP_TIPS_3":
                     "Agents may use tools to fetch data, search knowledge bases, or perform actions",
+                "CHATBOT.PLAYGROUND.HELP_TIPS_4":
+                    "Response execution time is displayed for each AI response",
                 "CHATBOT.PLAYGROUND.VIEW_CHUNK_MSG": "View",
                 "CHATBOT.PLAYGROUND.LOADING_MSG": "Loading session",
                 "CHATBOT.PLAYGROUND.NEW_THREAD_MSG": "New Thread",
+                //
+                "ADMIN.AGENTCORE.USER_GUIDE_MSG": "AgentCore Manager Guide",
+                "ADMIN.AGENTCORE.HELP_OVERVIEW_TITLE": "Overview",
+                "ADMIN.AGENTCORE.HELP_OVERVIEW_1":
+                    "The AgentCore Manager allows you to create, manage, and deploy AI agent runtimes",
+                "ADMIN.AGENTCORE.HELP_OVERVIEW_2":
+                    "Each agent can have multiple versions and endpoints (qualifiers) for different deployments",
+                "ADMIN.AGENTCORE.HELP_ACTIONS_TITLE": "Actions",
+                "ADMIN.AGENTCORE.HELP_ACTIONS_1":
+                    "New Agent: Create a new agent runtime from scratch",
+                "ADMIN.AGENTCORE.HELP_ACTIONS_2":
+                    "New Version: Create a new version based on an existing agent's configuration",
+                "ADMIN.AGENTCORE.HELP_ACTIONS_3":
+                    "Tag Version: Create a named endpoint (qualifier) pointing to a specific version",
+                "ADMIN.AGENTCORE.HELP_ACTIONS_4":
+                    "Set as Favorite: Mark an endpoint as the default for quick access in chat",
+                "ADMIN.AGENTCORE.HELP_ACTIONS_5":
+                    "View: Inspect agent versions, configurations, and assigned qualifiers",
+                "ADMIN.AGENTCORE.HELP_ACTIONS_6":
+                    "Delete: Remove an entire agent or specific endpoints",
+                "ADMIN.AGENTCORE.HELP_TIPS_TITLE": "Tips",
+                "ADMIN.AGENTCORE.HELP_TIPS_1":
+                    "Qualifiers (endpoints) allow you to maintain multiple deployments (e.g., 'dev', 'prod') of the same agent",
+                "ADMIN.AGENTCORE.HELP_TIPS_2":
+                    "The ⭐ icon indicates your favorite endpoint, which is pre-selected in the chat interface",
+                "ADMIN.AGENTCORE.HELP_TIPS_3":
+                    "Use the filter to search agents by name, status, or runtime ID",
+                "ADMIN.AGENTCORE.HELP_TIPS_4":
+                    "Click on agent names or runtime IDs to copy them to clipboard",
                 //
                 "COMMON.INFO.GET_STARTED_MSG": "Get started!",
                 "COMMON.INFO.DUMMY_MSG": "Lorem Ipsum...",
