@@ -198,8 +198,6 @@ async def invoke(payload, context: RequestContext):
                         extra={"modelReasoning": {"content": reasoning_content}},
                     )
                     final_answer_data["reasoningContent"] = reasoning_content
-                else:
-                    logger.info("Did not use a reasoning model")
 
                 if CALLBACKS and CALLBACKS.metadata.get("references"):
                     final_answer_data["references"] = json.dumps(
