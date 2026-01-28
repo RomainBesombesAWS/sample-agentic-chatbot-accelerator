@@ -360,6 +360,11 @@
                     }
                 }
             },
+            "Next": "Wait Before Notify"
+        },
+        "Wait Before Notify": {
+            "Type": "Wait",
+            "Seconds": 5,
             "Next": "Notify Client"
         },
         "Notify Client": {
