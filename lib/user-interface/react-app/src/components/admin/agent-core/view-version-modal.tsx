@@ -21,6 +21,8 @@ import { AppContext } from "../../../common/app-context";
 import { listAvailableMcpServers as listAvailableMcpServersQuery } from "../../../graphql/queries";
 import { AgentCoreRuntimeConfiguration } from "../../wizard/types";
 
+const apiClient = generateClient();
+
 interface VersionInfo {
     version: string;
     qualifiers: string[];
@@ -42,7 +44,6 @@ export default function ViewVersionModal({
     onVersionSelect,
 }: ViewVersionModalProps) {
     const appContext = useContext(AppContext);
-    const apiClient = generateClient();
 
     const [selectedVersion, setSelectedVersion] = useState<string>("");
     const [agentConfig, setAgentConfig] = useState<AgentCoreRuntimeConfiguration | null>(null);
