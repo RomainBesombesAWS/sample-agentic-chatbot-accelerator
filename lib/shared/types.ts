@@ -309,7 +309,7 @@ export interface SystemConfig {
 
     supportedModels: Record<string, string>;
 
-    rerankingModels: Record<string, string>;
+    rerankingModels?: Record<string, string>;
 
     toolRegistry: Tool[];
 
