@@ -5,42 +5,28 @@ This is AWS Content subject to the terms of the Customer Agreement
 */
 import { existsSync, readFileSync } from "fs";
 import * as yaml from "js-yaml";
-import { ChunkingStrategyType, SystemConfig } from "../lib/shared/types";
+import { SystemConfig } from "../lib/shared/types";
 
 export function getConfig(): SystemConfig {
     if (existsSync("./bin/config.yaml")) {
         const yamlContent = readFileSync("./bin/config.yaml", "utf8");
         return yaml.load(yamlContent, { schema: yaml.CORE_SCHEMA }) as SystemConfig;
     }
+    // The default configuration:
+    //  - Uses "dev" prefix for all resource names
+    //  - Disables geographic restrictions (CloudFront accessible globally)
+    //  - Configures three Bedrock models: Claude Haiku 4.5, Claude Sonnet 4.5, and Nova 2 Lite
+    //  - Does not deploy constructs related to Knowledge Base
+    //  - Does not deploy AgentCore runtime meaning that users will have to create those from the application
+    //  - Registers only the invoke_subagent tool for sub-agent orchestration
+    //  - Ingestion Lambda: 3-minute timeout, 20 reserved concurrent executions
+    //  - Observability: Transaction Search disabled by default (see docs/src/troubleshooting.md)
+    //      Set enableTransactionSearch to true if it's not already enabled in your AWS account.
+    //      Without Transaction Search enabled, agent traces will not be generated.
     return {
         prefix: "dev",
         enableGeoRestrictions: false,
         allowedGeoRegions: [],
-        dataProcessingParameters: {
-            inputPrefix: "inputs",
-            dataSourcePrefix: "knowledge-base-data-source",
-            processingPrefix: "processing",
-            stagingMidfix: "input",
-            transcribeMidfix: "transcribe",
-            languageCode: "en-US",
-        },
-
-        knowledgeBaseParameters: {
-            chunkingStrategy: {
-                type: ChunkingStrategyType.HIERARCHICAL,
-                hierarchicalChunkingProps: {
-                    overlapTokens: 60,
-                    maxParentTokenSize: 1500,
-                    maxChildTokenSize: 300,
-                },
-            },
-            embeddingModel: {
-                modelId: "amazon.titan-embed-text-v2:0",
-                vectorDimension: 1024,
-            },
-            dataSourcePrefix: "knowledge-base-data-source",
-            description: "Knowledge Base for searching helpful information.",
-        },
 
         supportedModels: {
             "Claude Haiku 4.5": "[REGION-PREFIX].anthropic.claude-haiku-4-5-20251001-v1:0",
@@ -48,18 +34,7 @@ export function getConfig(): SystemConfig {
             "Nova 2 Lite": "[REGION-PREFIX].amazon.nova-2-lite-v1:0",
         },
 
-        rerankingModels: {
-            "Cohere Rerank 3.5": "cohere.rerank-v3-5:0",
-            "Amazon Rerank 1.0": "amazon.rerank-v1:0",
-        },
-
         toolRegistry: [
-            {
-                name: "get_current_time",
-                description:
-                    "Get the current date and time in the specified timezone. Helpful when user refers to relative time (yesterday, today, this year, now, etc.)",
-                invokesSubAgent: false,
-            },
             {
                 name: "invoke_subagent",
                 description:
@@ -77,8 +52,11 @@ export function getConfig(): SystemConfig {
         },
 
         agentCoreObservability: {
-            enableTransactionSearch: true,
-            indexingPercentage: 10,
+            // Transaction Search is an account-level X-Ray setting for distributed tracing.
+            // Set to true ONLY if Transaction Search is not already enabled in your AWS account.
+            // If already enabled, keep false to avoid deployment errors (see docs/src/troubleshooting.md).
+            enableTransactionSearch: false,
+            indexingPercentage: 10, // Percentage of traces to index (1-100)
         },
     };
 }
