@@ -57,6 +57,7 @@ The Agentic Chatbot Accelerator (internal name, Logos) is a web application depl
 - [Development Guide](./docs/src/development-guide.md)
 - [Agent Factory](./docs/src/agent-factory.md)
 - [Agent Event Architecture](./docs/src/token-streaming-architecture.md)
+- [Observability Insights](./docs/src/observability-insights.md)
 
 ## Optional Features
 
