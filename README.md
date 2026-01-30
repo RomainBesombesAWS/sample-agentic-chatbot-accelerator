@@ -45,8 +45,8 @@ The Agentic Chatbot Accelerator (internal name, Logos) is a web application depl
 
 ## UX Flow
 
-- Check out the [AgentCore Endpoint Manager demo](https://amazondeu.sharepoint.com/:v:/r/sites/GenAIICEMEA/Shared%20Documents/GenAIIC%20EMEA%20All/Reusable%20Assets/Agentic%20Chatbot%20Accelerator%20-%20Logos/demos/20260128/20260128-runtime-setup.mov?csf=1&web=1&e=TU4kIc)
-- Check out the [Agent Chat demo](https://amazondeu.sharepoint.com/:v:/r/sites/GenAIICEMEA/Shared%20Documents/GenAIIC%20EMEA%20All/Reusable%20Assets/Agentic%20Chatbot%20Accelerator%20-%20Logos/demos/20260128/20260128-chatbot-exp.mov?csf=1&web=1&e=dWxqiW)
+- Check out the [AgentCore Endpoint Manager demo](./docs/gifs/runtime-setup.gif)
+- Check out the [Agent Chat demo](./docs/gifs/chatbot-exp.gif)
 
 
 ## Dive Deeper
