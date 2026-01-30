@@ -28,6 +28,7 @@ The Agentic Chatbot Accelerator (internal name, Logos) is a web application depl
     - Amazon ECR container images package AWS Strands Agents with flexible configuration options
     - Runtime configurations are dynamically applied based on settings stored in DynamoDB
     - Supports agent runtime creation/deletion, endpoint management, and favorite endpoint persistence
+    - MCP Servers: Users can attach existing Model Context Protocol (MCP) servers to their agents, enabling integration with external tools and resources
   - Agent Runtime Dependencies:
     - Foundation Models: Serverless large language models hosted on Amazon Bedrock
     - Data Sources: Amazon Bedrock Knowledge Bases enable semantic/hybrid search and retrieval-augmented generation (RAG)
