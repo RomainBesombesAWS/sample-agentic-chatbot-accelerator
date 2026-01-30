@@ -1284,24 +1284,6 @@ export default function AgentCoreRuntimeCreatorWizard({
                         )}
 
                         <FormField
-                            label="Enable Implicit Filtering"
-                            description="Enable implicit category-based filtering. When enabled, the agent can filter knowledge base results by providing category tags."
-                        >
-                            <Checkbox
-                                checked={currentKbParams?.enable_implicit_filtering || false}
-                                onChange={({ detail }) =>
-                                    updateToolParameter(
-                                        selectedKbForConfig,
-                                        "enable_implicit_filtering",
-                                        detail.checked,
-                                    )
-                                }
-                            >
-                                Enable implicit filtering by categories
-                            </Checkbox>
-                        </FormField>
-
-                        <FormField
                             label="Search Type Configuration"
                             description="Configure the search strategy for retrieval"
                         >
