@@ -1,6 +1,6 @@
 /* Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
-This is AWS Content subject to the terms of the Customer Agreement
+SPDX-License-Identifier: Apache-2.0
 ----------------------------------------------------------------------
 
 */
