@@ -82,3 +82,13 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for detailed contribution guidelines.
 - **Bug Reports & Feature Requests**: Create issues in GitHub for bugs or new feature proposals
 - **Security Scan**: Run ASH (Automated Security Helper) scan before opening a pull request for review
 - **Major Changes**: Propose a design document before implementing significant features or architectural changes
+
+## Security
+
+Note: this asset represents a proof-of-value for the services included and is not intended as a production-ready solution. You must determine how the AWS Shared Responsibility applies to their specific use case and implement the needed controls to achieve their desired security outcomes. AWS offers a broad set of security tools and configurations to enable our customers.
+
+Ultimately it is your responsibility as the developer of a full stack application to ensure all of its aspects are secure. We provide security best practices in repository documentation and provide a secure baseline but Amazon holds no responsibility for the security of applications built from this tool.
+
+## License
+
+This project is licensed under the Apache-2.0 License.
