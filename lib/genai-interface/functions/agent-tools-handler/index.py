@@ -23,8 +23,8 @@ if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext
 
 # ------------------------- Lambda Powertools ----------------------- #
-logger = Logger(service="logos-agentToolsHandler")
-tracer = Tracer(service="logos-agentToolsHandler")
+logger = Logger(service="aca-agentToolsHandler")
+tracer = Tracer(service="aca-agentToolsHandler")
 # ------------------------------------------------------------------- #
 CLIENT = boto3.client("bedrock-runtime")
 

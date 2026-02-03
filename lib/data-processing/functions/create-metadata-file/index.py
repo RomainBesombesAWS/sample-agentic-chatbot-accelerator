@@ -15,15 +15,15 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.parser import BaseModel, event_parser
 from botocore.exceptions import ClientError
 from genai_core.data.dynamo import DocumentStore
-from genai_core.exceptions import LogosException
+from genai_core.exceptions import AcaException
 
 # ------------------------- Environment Variables ------------------------ #
 TABLE_NAME = os.environ.get("TABLE_NAME", "todo")
 # ------------------------------------------------------------------------ #
 
 # ------------------------- Lambda Powertools ------------------------ #
-logger = Logger(service="Logos-dataProcessing-createMetadataFile")
-tracer = Tracer(service="Logos-dataProcessing-createMetadataFile")
+logger = Logger(service="aca-dataProcessing-createMetadataFile")
+tracer = Tracer(service="aca-dataProcessing-createMetadataFile")
 # -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #
@@ -83,7 +83,7 @@ def handler(event: InputModel, _) -> Mapping:
         Mapping: Response containing status code and output model (see `OutputModel`) as body if successful, and error message otherwise
 
     Raises:
-        LogosException: If there is an error retrieving document from DynamoDB
+        AcaException: If there is an error retrieving document from DynamoDB
         ClientError: If there is an error uploading metadata file to S3
     """
     logger.info(
@@ -95,10 +95,10 @@ def handler(event: InputModel, _) -> Mapping:
         doc_store = DocumentStore(table_name=TABLE_NAME, logger=logger)
         record = doc_store.get_document(event.documentId)
         if record is None:
-            raise LogosException(
+            raise AcaException(
                 f"The document {event.documentId} is not part of the dynamoDB table"
             )
-    except LogosException as err:
+    except AcaException as err:
         logger.exception(err)
         return {
             "statusCode": 400,

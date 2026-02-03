@@ -1,6 +1,6 @@
 {
     "QueryLanguage": "JSONata",
-    "Comment": "ACA - create AgentCore Runtime",
+    "Comment": "Agentic Chatbot Accelerator - create AgentCore Runtime",
     "StartAt": "Parse Input Arguments",
     "States": {
         "Parse Input Arguments": {

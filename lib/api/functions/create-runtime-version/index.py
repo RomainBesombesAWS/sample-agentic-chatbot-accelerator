@@ -12,7 +12,7 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.parser import BaseModel, event_parser
 from botocore.exceptions import ClientError
 from genai_core.api_helper.types import AgentConfiguration
-from genai_core.exceptions import LogosException
+from genai_core.exceptions import AcaException
 
 # ------------------- Lambda Powertools -------------------- #
 tracer = Tracer(service="graphQL-startRuntimeCreation")
@@ -136,7 +136,7 @@ def handler(event: InputModel, _) -> dict:
 
     Raises:
         ClientError: If listing runtimes or creating/updating runtime fails.
-        LogosException: If attempting to add a version to a runtime created
+        AcaException: If attempting to add a version to a runtime created
             from a different stack/environment.
 
     Returns:
@@ -185,7 +185,7 @@ def handler(event: InputModel, _) -> dict:
         if not tags_match(agent.agentRuntimeArn):
             err_msg = "It is not possible to add a version to a runtime that was not created from the same stack and environment"
             logger.error(err_msg)
-            raise LogosException(err_msg)
+            raise AcaException(err_msg)
     else:
         logger.info(f"Creating a new AgentCore runtime for agent {event.agentName}")
         api_args["agentRuntimeName"] = event.agentName

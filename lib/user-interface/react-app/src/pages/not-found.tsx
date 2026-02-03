@@ -19,7 +19,7 @@ import BaseAppLayout from "../components/base-app-layout";
 
 export default function NotFound() {
     const onFollow = useOnFollow();
-    const { t } = useTranslation("LOGOS");
+    const { t } = useTranslation("ACA");
 
     return (
         <BaseAppLayout

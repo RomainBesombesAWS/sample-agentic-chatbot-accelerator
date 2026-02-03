@@ -26,13 +26,13 @@ import * as path from "path";
 import { SystemConfig } from "../shared/types";
 import { createLambda, generatePrefix, getTagConditions, stableStringify } from "../shared/utils";
 
-interface LogosAgentCoreContainerProps {
+interface AcaAgentCoreContainerProps {
     config: SystemConfig;
     readonly shared: Shared;
     readonly knowledgeBaseId: string | undefined;
 }
 
-export class LogosAgentCoreContainer extends Construct {
+export class AcaAgentCoreContainer extends Construct {
     public readonly imageAsset: DockerImageAsset;
     public readonly executionRole: Role;
     public readonly agentCoreRuntimeTable: dynamodb.Table;
@@ -41,7 +41,7 @@ export class LogosAgentCoreContainer extends Construct {
     public readonly agentCoreSummaryTable: dynamodb.Table;
     public readonly agentToolsTopic: sns.Topic;
 
-    constructor(scope: Construct, id: string, props: LogosAgentCoreContainerProps) {
+    constructor(scope: Construct, id: string, props: AcaAgentCoreContainerProps) {
         super(scope, id);
 
         const prefix = generatePrefix(this);

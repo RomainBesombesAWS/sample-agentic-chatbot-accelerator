@@ -45,7 +45,7 @@ export default function ChatMessage(props: ChatMessageProps) {
         return `${(ms / 1000).toFixed(1)}s`;
     };
 
-    const { t } = useTranslation("LOGOS");
+    const { t } = useTranslation("ACA");
     const client = generateClient();
 
     if (props.message.content && props.message.content.length > 0) {

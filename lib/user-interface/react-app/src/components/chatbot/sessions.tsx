@@ -54,7 +54,7 @@ export default function Sessions(props: SessionsProps) {
     const [renameSessionId, setRenameSessionId] = useState("");
     const [renameValue, setRenameValue] = useState("");
 
-    const { t } = useTranslation("LOGOS");
+    const { t } = useTranslation("ACA");
 
     const { items, collectionProps, paginationProps } = useCollection(sessions, {
         filtering: {

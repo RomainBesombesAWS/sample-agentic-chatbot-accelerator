@@ -10,7 +10,7 @@ import { initReactI18next } from "react-i18next";
 i18n.use(initReactI18next).init({
     resources: {
         en: {
-            LOGOS: {
+            ACA: {
                 "CHATBOT.CONFIGURATION.NEW_BUTTON": "New configuration",
                 "CHATBOT.CONFIGURATION.REFRESH_BUTTON": "Refresh",
                 "CHATBOT.CONFIGURATION.VIEW_BUTTON": "View",

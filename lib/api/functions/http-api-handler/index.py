@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Dict
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import AppSyncResolver
 from aws_lambda_powertools.logging import correlation_paths
-from genai_core.exceptions import LogosException
+from genai_core.exceptions import AcaException
 from pydantic import ValidationError
 from routes.ai_tools import router as ai_tools_router
 from routes.feedback import router as feedback_router
@@ -55,7 +55,7 @@ def handler(event: Dict, context: LambdaContext):
         errors = e.errors(include_url=False, include_context=False, include_input=False)
         logger.warning("Validation error", errors=errors)
         raise ValueError(f"Invalid request. Details: {errors}")
-    except LogosException as e:
+    except AcaException as e:
         logger.warning(str(e))
         raise e
     except Exception as e:

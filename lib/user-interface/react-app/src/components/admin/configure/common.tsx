@@ -69,7 +69,7 @@ export function ConfigurationCommonManager<T extends BaseConfig>(
     const [error, setError] = useState("");
     const [errorFileLoad, setErrorFileLoad] = useState("");
     const [status, setStatus] = useState<OperationStatus | undefined>(undefined);
-    const { t } = useTranslation("LOGOS");
+    const { t } = useTranslation("ACA");
 
     const [preferences, setPreferences] = useState<CodeEditorProps.Preferences>({
         theme: StorageHelper.getTheme() === Mode.Light ? "cloud_editor" : "cloud_editor_dark",

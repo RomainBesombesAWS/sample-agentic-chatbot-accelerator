@@ -26,8 +26,8 @@ from genai_core.processing.types import (
 from genai_core.processing.utils import generate_doc_hash
 
 # ------------------------- Lambda Powertools ------------------------ #
-logger = Logger(service="Logos-dataProcessing-startPipeline")
-tracer = Tracer(service="Logos-dataProcessing-startPipeline")
+logger = Logger(service="aca-dataProcessing-startPipeline")
+tracer = Tracer(service="aca-dataProcessing-startPipeline")
 # -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #

@@ -19,8 +19,8 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import ClientError
 
 # ------------------------- Lambda Powertools ------------------------ #
-logger = Logger(service="Logos-knowledgeBase-sync")
-tracer = Tracer(service="Logos-knowledgeBase-sync")
+logger = Logger(service="aca-knowledgeBase-sync")
+tracer = Tracer(service="aca-knowledgeBase-sync")
 processor = BatchProcessor(event_type=EventType.SQS)
 # -------------------------------------------------------------------- #
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Sequence
 
 
-class LogosException(Exception):
+class AcaException(Exception):
     """Base definition of exception that functions part of `genai_core` can raise
 
     Attributes:
@@ -14,7 +14,7 @@ class LogosException(Exception):
     """
 
     __error_code__ = 0
-    __app__ = "LOGOS"
+    __app__ = "ACA"
 
     @classmethod
     def get_error_number(cls) -> int:
@@ -35,7 +35,7 @@ class LogosException(Exception):
         return f"Custom exception: {super().__str__()}"
 
 
-class UserNotFoundException(LogosException):
+class UserNotFoundException(AcaException):
     """Exception raised when a user is not found in the system.
 
     Error code: 001
@@ -48,7 +48,7 @@ class UserNotFoundException(LogosException):
 
 
 @dataclass
-class WriteToDynamoError(LogosException):
+class WriteToDynamoError(AcaException):
     """Exception raised when a write to DynamoDB operation fails
 
     Error code: 002
@@ -67,7 +67,7 @@ class WriteToDynamoError(LogosException):
 
 
 @dataclass
-class ReadFromDynamoError(LogosException):
+class ReadFromDynamoError(AcaException):
     """Exception raised when a read from DynamoDB operation fails
 
     Error code: 003
@@ -85,7 +85,7 @@ class ReadFromDynamoError(LogosException):
         return f"[{self.get_error_code()}] Unable to read from table {self.table_name}"
 
 
-class StartTranscribeJobError(LogosException):
+class StartTranscribeJobError(AcaException):
     """Exception raised when starting an Amazon Transcribe job fails
 
     Error code: 004
@@ -97,7 +97,7 @@ class StartTranscribeJobError(LogosException):
         return f"[{self.get_error_code()}] Unable to start Amazon Transcribe job"
 
 
-class TranscribeJobFailed(LogosException):
+class TranscribeJobFailed(AcaException):
     """Exception raised when an Amazon Transcribe job fails to complete
 
     Error code: 005
@@ -110,7 +110,7 @@ class TranscribeJobFailed(LogosException):
 
 
 @dataclass
-class BadClient(LogosException):
+class BadClient(AcaException):
     """Exception raised when an AWS client is missing required methods
 
     Error code: 006
@@ -128,7 +128,7 @@ class BadClient(LogosException):
 
 
 @dataclass
-class InvalidReference(LogosException):
+class InvalidReference(AcaException):
     """Exception raised when a reference is not valid
 
     Error code: 007
@@ -148,7 +148,7 @@ class InvalidReference(LogosException):
 
 
 @dataclass
-class BedrockRuntimeValidationException(LogosException):
+class BedrockRuntimeValidationException(AcaException):
     """Exception raised when a model cannot be used for on-demand throughput
 
     Error code: 008
@@ -166,7 +166,7 @@ class BedrockRuntimeValidationException(LogosException):
 
 
 @dataclass
-class BedrockRuntimeThrottlingException(LogosException):
+class BedrockRuntimeThrottlingException(AcaException):
     """Exception raised when a model cannot be used for on-demand throughput
 
     Error code: 008
@@ -185,7 +185,7 @@ class BedrockRuntimeThrottlingException(LogosException):
 
 
 @dataclass
-class InvalidConfiguration(LogosException):
+class InvalidConfiguration(AcaException):
     __error_code__ = 10
 
     def __str__(self):
@@ -193,7 +193,7 @@ class InvalidConfiguration(LogosException):
 
 
 @dataclass
-class KnowledgeBaseWithNoIndexedDocuments(LogosException):
+class KnowledgeBaseWithNoIndexedDocuments(AcaException):
     """Exception raised when a knowledge base has no indexed documents
 
     Error code: 011
@@ -211,7 +211,7 @@ class KnowledgeBaseWithNoIndexedDocuments(LogosException):
 
 
 @dataclass
-class FailedIndexCreation(LogosException):
+class FailedIndexCreation(AcaException):
     __error_code__ = 12
 
     def __str__(self):
@@ -221,7 +221,7 @@ class FailedIndexCreation(LogosException):
 
 
 @dataclass
-class FailedIndexDeletion(LogosException):
+class FailedIndexDeletion(AcaException):
     __error_code__ = 123
 
     def __str__(self):
@@ -231,7 +231,7 @@ class FailedIndexDeletion(LogosException):
 
 
 @dataclass
-class StrandsAgentsError(LogosException):
+class StrandsAgentsError(AcaException):
     __error_code__ = 14
 
     err_msg: str

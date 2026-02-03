@@ -20,7 +20,7 @@ import RouterButton from "../components/wrappers/router-button";
 
 export default function Welcome() {
     const onFollow = useOnFollow();
-    const { t } = useTranslation("LOGOS");
+    const { t } = useTranslation("ACA");
 
     return (
         <BaseAppLayout

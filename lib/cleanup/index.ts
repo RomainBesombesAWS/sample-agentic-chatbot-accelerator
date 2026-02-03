@@ -51,7 +51,7 @@ export class Cleanup extends Construct {
         const environmentVariables: Record<string, string> = {
             CDK_KNOWLEDGE_BASE_IDS: cdkKnowledgeBaseIds,
             CDK_RULE_NAMES: cdkRuleNamesStr,
-            STACK_TAG: transformedTags.Stack || "_logos",
+            STACK_TAG: transformedTags.Stack || "_aca",
             ENVIRONMENT_TAG: transformedTags.Environment || "_tag",
         };
 
@@ -75,7 +75,7 @@ export class Cleanup extends Construct {
         }
 
         // Add permissions for Bedrock knowledge base cleanup
-        // Restricted to resources tagged with "logos"
+        // Restricted to resources tagged with "aca"
         cleanupLambda.addToRolePolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,
@@ -115,7 +115,7 @@ export class Cleanup extends Construct {
         // );
 
         // Add permissions for EventBridge rule cleanup
-        // Restricted to resources tagged with "Logos"
+        // Restricted to resources tagged with "aca"
         cleanupLambda.addToRolePolicy(
             new iam.PolicyStatement({
                 effect: iam.Effect.ALLOW,

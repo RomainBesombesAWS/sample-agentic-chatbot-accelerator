@@ -30,7 +30,7 @@ from genai_core.api_helper.types import (
     S3Document,
     StatusResponse,
 )
-from genai_core.exceptions import LogosException, ReadFromDynamoError
+from genai_core.exceptions import AcaException, ReadFromDynamoError
 from genai_core.processing.utils import generate_doc_hash
 from retry import retry
 
@@ -52,7 +52,7 @@ AWS_REGION = os.environ["AWS_DEFAULT_REGION"]
 AWS_ACCOUNT = boto3.client("sts").get_caller_identity().get("Account")
 ENV_PREFIX = os.environ["ENV_PREFIX"]
 DOCUMENT_TABLE_NAME = os.environ.get("DOCUMENT_TABLE_NAME")
-STACK_NAME = os.environ.get("STACK_NAME", "logos")
+STACK_NAME = os.environ.get("STACK_NAME", "aca")
 DATA_BUCKET_ARN = os.environ["DATA_BUCKET_ARN"]
 START_PIPELINE_QUEUE_ARN = os.environ["START_PIPELINE_QUEUE_ARN"]
 
@@ -67,11 +67,11 @@ COLLECTION_ID = os.environ["COLLECTION_ID"]
 @tracer.capture_method
 @fetch_user_id(router)
 def list_knowledge_bases(user_id: str) -> Sequence[Mapping]:
-    """List knowledge bases created with Logos in the current environment.
+    """List knowledge bases created with ACA in the current environment.
 
     This function retrieves all knowledge bases from Amazon Bedrock and filters them based on:
     - Active status
-    - Stack tag matching 'logos'
+    - Stack tag matching 'aca'
     - Environment tag matching ENV_PREFIX
     - Created by CDK or the current user
 
@@ -85,9 +85,7 @@ def list_knowledge_bases(user_id: str) -> Sequence[Mapping]:
         ClientError: If there is an error calling the Bedrock API
     """
     knowledge_bases = []
-    logger.info(
-        f"Listing Knowledge bases created with Logos in {ENV_PREFIX} environment"
-    )
+    logger.info(f"Listing Knowledge bases created with ACA in {ENV_PREFIX} environment")
     try:
         response = BEDROCK_AGENT_CLIENT.list_knowledge_bases()
         for kb in response.get("knowledgeBaseSummaries", []):
@@ -160,7 +158,7 @@ def list_data_sources(user_id: str, kbId: str) -> Sequence[Mapping]:
 
             ds_status = data_source.get("status")
 
-            # note that it is not possible to associate tags to KB data source / assuming that KB was created with Logos
+            # note that it is not possible to associate tags to KB data source / assuming that KB was created with ACA
             if ds_status == "AVAILABLE" and ds_type == "S3":
                 match_ds = S3DataSource(
                     name=data_source["name"],
@@ -517,7 +515,7 @@ def create_knowledge_base(user_id: str, kbName: str, props: str) -> Dict:
                 ),
             ),
         )
-    except LogosException as err:
+    except AcaException as err:
         logger.error(err)
         return {"status": StatusResponse.SERVICE_ERROR.value}
 
@@ -1061,9 +1059,7 @@ def _check_on_kb_delete(kb_id: str):
         status_response = BEDROCK_AGENT_CLIENT.get_knowledge_base(knowledgeBaseId=kb_id)
         status = status_response.get("status")
         logger.info(f"Status of KB {kb_id}: {status}")
-        raise LogosException(
-            "Delete in progress"
-        )  # raise exception here to force retry
+        raise AcaException("Delete in progress")  # raise exception here to force retry
     except BEDROCK_AGENT_CLIENT.exceptions.ResourceNotFoundException:
         # KB no longer exists - deletion successful
         logger.info(f"KB {kb_id} successfully deleted.")

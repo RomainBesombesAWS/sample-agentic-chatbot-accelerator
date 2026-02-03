@@ -12,7 +12,7 @@ import Chat from "../../components/chatbot/chat";
 
 export default function Playground() {
     const { sessionId } = useParams();
-    const { t } = useTranslation("LOGOS");
+    const { t } = useTranslation("ACA");
     const navigate = useNavigate();
 
     return (

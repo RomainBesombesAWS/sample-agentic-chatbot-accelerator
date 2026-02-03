@@ -21,7 +21,7 @@ import { ChatBotHistoryItem, ChatBotMessageType, Feedback, ToolActionItem } from
 /**
  * Chat Component
  *
- * A React component that provides a complete chat interface for the Logos chatbot application.
+ * A React component that provides a complete chat interface for the Agentic Chatbot Accelerator application.
  * Manages chat sessions, message history, and real-time communication with the backend.
  *
  * Features:
@@ -74,7 +74,7 @@ export default function Chat(props: { sessionId?: string }) {
     });
     const [initError] = useState<string | undefined>(undefined);
     const [messageHistory, setMessageHistory] = useState<ChatBotHistoryItem[]>([]);
-    const { t } = useTranslation("LOGOS");
+    const { t } = useTranslation("ACA");
 
     const [annex, setAnnex] = useState<React.ReactElement | null>(null);
 

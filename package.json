@@ -1,8 +1,8 @@
 {
-    "name": "logos-stack",
-    "version": "2.0.0-alpha",
+    "name": "aca-stack",
+    "version": "1.0.0",
     "bin": {
-        "logos": "bin/logos.js"
+        "aca": "bin/aca.js"
     },
     "scripts": {
         "build": "npx @aws-amplify/cli codegen && npx tsc",

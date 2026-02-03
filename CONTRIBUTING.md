@@ -112,7 +112,7 @@ agentic-chatbot-accelerator/
 ├── bin/                    # CDK app entry point and configuration
 │   ├── config.ts          # Default TypeScript configuration
 │   ├── config.yaml        # YAML configuration override (not Git versioned)
-│   └── logos.ts           # CDK app entry point
+│   └── aca.ts             # CDK app entry point
 ├── lib/                    # CDK constructs and infrastructure code
 │   ├── api/               # GraphQL API and Lambda functions
 │   ├── agent-core/        # AgentCore runtime infrastructure
@@ -123,7 +123,7 @@ agentic-chatbot-accelerator/
 │   ├── authentication/    # Cognito User Pool setup
 │   ├── cleanup/           # Resource cleanup functions
 │   ├── shared/            # Common utilities, types, and Lambda layers
-│   └── logos-stack.ts     # Main CDK stack
+│   └── aca-stack.ts       # Main CDK stack
 ├── docs/                   # Documentation
 │   ├── src/               # Markdown documentation files
 │   ├── imgs/              # Documentation images

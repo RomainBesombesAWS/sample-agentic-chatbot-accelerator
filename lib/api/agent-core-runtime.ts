@@ -81,7 +81,7 @@ export class AgentCoreApis extends Construct {
                 TOOL_REGISTRY_TABLE: props.toolRegistryTable.tableName,
                 MCP_SERVER_REGISTRY_TABLE: props.mcpServerRegistryTable.tableName,
                 ACCOUNT_ID: cdk.Aws.ACCOUNT_ID,
-                STACK_TAG: transformedTags.Stack || "logos",
+                STACK_TAG: transformedTags.Stack || "aca",
                 ENVIRONMENT_TAG: transformedTags.Environment || "",
             },
             runtime: props.shared.pythonRuntime,

@@ -1,6 +1,6 @@
 {
     "QueryLanguage": "JSONata",
-    "Comment": "ACA - delete AgentCore Runtime",
+    "Comment": "Agentic Chatbot Accelerator - delete AgentCore Runtime",
     "StartAt": "Initialize Request",
     "States": {
         "Initialize Request": {

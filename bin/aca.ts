@@ -7,17 +7,17 @@
 import * as cdk from "aws-cdk-lib";
 import { AwsSolutionsChecks } from "cdk-nag";
 import "source-map-support/register";
-import { LogosStack } from "../lib/logos-stack";
+import { AcaStack } from "../lib/aca-stack";
 import { getConfig } from "./config";
 
 const app = new cdk.App();
 const config = getConfig();
 
-// in principle if the prefix is `dev` the stack should be called dev-Logos
+// in principle if the prefix is `dev` the stack should be called dev-aca
 // however, we, treat `dev` as default config. This might be changed if you are starting from scratch in a new account
-const baseName = "Logos";
+const baseName = "aca";
 const stackName = config.prefix == "" ? baseName : `${config.prefix}-${baseName}`;
-const stack = new LogosStack(app, stackName, {
+const stack = new AcaStack(app, stackName, {
     config: config,
 });
 cdk.Tags.of(stack).add("Stack", baseName.toLowerCase());

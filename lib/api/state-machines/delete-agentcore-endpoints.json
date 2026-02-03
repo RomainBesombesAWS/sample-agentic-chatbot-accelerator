@@ -1,6 +1,6 @@
 {
     "QueryLanguage": "JSONata",
-    "Comment": "ACA - delete multiple AgentCore runtime endpoints",
+    "Comment": "Agentic Chatbot Accelerator - delete multiple AgentCore runtime endpoints",
     "StartAt": "Initialize Request",
     "States": {
         "Initialize Request": {

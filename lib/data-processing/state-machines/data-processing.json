@@ -1,6 +1,6 @@
 {
     "QueryLanguage": "JSONata",
-    "Comment": "Logos data processing pipeline",
+    "Comment": "Agentic Chatbot Accelerator - data processing pipeline",
     "StartAt": "Process Messages",
     "States": {
         "Process Messages": {

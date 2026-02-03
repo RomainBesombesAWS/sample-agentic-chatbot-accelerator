@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
     Authenticator,
     Heading,
@@ -6,24 +5,25 @@ import {
     defaultDarkModeOverride,
     useTheme,
 } from "@aws-amplify/ui-react";
-import App from "../app";
 import { Amplify } from "aws-amplify";
+import { useEffect, useState } from "react";
+import App from "../app";
 
-import { AppConfig } from "../common/types";
-import { AppContext } from "../common/app-context";
-import { Alert, StatusIndicator } from "@cloudscape-design/components";
-import { StorageHelper } from "../common/helpers/storage-helper";
-import { Mode } from "@cloudscape-design/global-styles";
 import "@aws-amplify/ui-react/styles.css";
-import { CHATBOT_NAME } from "../common/constants";
+import { Alert, StatusIndicator } from "@cloudscape-design/components";
+import { Mode } from "@cloudscape-design/global-styles";
 import { useTranslation } from "react-i18next";
+import { AppContext } from "../common/app-context";
+import { CHATBOT_NAME } from "../common/constants";
+import { StorageHelper } from "../common/helpers/storage-helper";
+import { AppConfig } from "../common/types";
 
 export default function AppConfigured() {
     const { tokens } = useTheme();
     const [config, setConfig] = useState<AppConfig | null>(null);
     const [error, setError] = useState<boolean | null>(null);
     const [theme, setTheme] = useState(StorageHelper.getTheme());
-    const { t } = useTranslation("LOGOS");
+    const { t } = useTranslation("ACA");
 
     useEffect(() => {
         (async () => {

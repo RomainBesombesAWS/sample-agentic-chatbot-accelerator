@@ -20,7 +20,7 @@ from botocore.exceptions import ClientError
 from genai_core.api_helper.message_handler import send_to_client
 from genai_core.api_helper.types import ChatbotAction
 from genai_core.data.dynamo import ChatHistoryHandler
-from genai_core.exceptions import LogosException
+from genai_core.exceptions import AcaException
 from genai_core.types import ChatbotMessage, EFramework, ERole
 from pydantic import ValidationError
 
@@ -29,8 +29,8 @@ if TYPE_CHECKING:
     from aws_lambda_powertools.utilities.typing import LambdaContext
 
 # ------------------------- Lambda Powertools ----------------------- #
-logger = Logger(service="logos-agentCoreInterface")
-tracer = Tracer(service="logos-agentCoreInterface")
+logger = Logger(service="aca-agentCoreInterface")
+tracer = Tracer(service="aca-agentCoreInterface")
 # ------------------------------------------------------------------- #
 
 # ---------------------- Environment Variables ---------------------- #
@@ -130,25 +130,25 @@ def handle_run(record: InputModel) -> None:
         record (InputModel): Input model containing user prompt and agent configuration
 
     Raises:
-        LogosException: When prompt is missing
-        LogosException: When agent runtime ID is missing
-        LogosException: When qualifier/endpoint name is missing
-        LogosException: When agent invocation fails
+        AcaException: When prompt is missing
+        AcaException: When agent runtime ID is missing
+        AcaException: When qualifier/endpoint name is missing
+        AcaException: When agent invocation fails
     """
     if record.data.text is None:
         err_msg = "Run request must contain a prompt"
         logger.error(err_msg)
-        raise LogosException(err_msg)
+        raise AcaException(err_msg)
 
     if record.data.agentRuntimeId is None:
         err_msg = "Run request must contain the runtime ID of the agent to be used"
         logger.error(err_msg)
-        raise LogosException(err_msg)
+        raise AcaException(err_msg)
 
     if record.data.qualifier is None:
         err_msg = "Run request must contain the name of the endpoint to be used"
         logger.error(err_msg)
-        raise LogosException(err_msg)
+        raise AcaException(err_msg)
 
     logger.info(
         "User added a message to a chatbot session",
@@ -211,7 +211,7 @@ def handle_run(record: InputModel) -> None:
                     )
                 elif event.get("error"):
                     logger.error(event["error"])
-                    raise LogosException(event["error"])
+                    raise AcaException(event["error"])
                 else:
                     logger.debug("Parsed event", extra={"event": event})
                 send_to_client(event)
@@ -228,7 +228,7 @@ def handle_run(record: InputModel) -> None:
                     )
                 elif event.get("error"):
                     logger.error(event["error"])
-                    raise LogosException(event["error"])
+                    raise AcaException(event["error"])
                 else:
                     logger.debug("Parsed event", extra={"event": event})
                 send_to_client(event)
@@ -238,7 +238,7 @@ def handle_run(record: InputModel) -> None:
             err_msg,
             extra={"rawErrorMessage": str(err)},
         )
-        raise LogosException(err_msg) from err
+        raise AcaException(err_msg) from err
 
     save_conversation_exchange(
         record=record,
@@ -387,7 +387,7 @@ def handler(event: SNSEvent, _: LambdaContext) -> dict:
                 extra={"originalErrorMessage": str(err)},
             )
             continue
-        except LogosException as err:
+        except AcaException as err:
             logger.exception(err)
             err_msg = (
                 str(err) if err.get_error_number() in (8, 9, 10, 11) else ERROR_MESSAGE

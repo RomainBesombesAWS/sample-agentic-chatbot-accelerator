@@ -4,7 +4,7 @@ import * as sns from "aws-cdk-lib/aws-sns";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
-import { LogosAgentCoreContainer } from "./agent-core";
+import { AcaAgentCoreContainer } from "./agent-core";
 import { ChatbotApi } from "./api";
 import { Authentication } from "./authentication";
 import { Cleanup } from "./cleanup";
@@ -16,15 +16,15 @@ import { Shared } from "./shared";
 import { Direction, Framework, SystemConfig } from "./shared/types";
 import { UserInterface } from "./user-interface";
 
-export interface LogosProps extends cdk.StackProps {
+export interface AcaProps extends cdk.StackProps {
     readonly config: SystemConfig;
 }
 
-export class LogosStack extends cdk.Stack {
-    constructor(scope: Construct, id: string, props: LogosProps) {
+export class AcaStack extends cdk.Stack {
+    constructor(scope: Construct, id: string, props: AcaProps) {
         super(scope, id, {
             ...props,
-            description: "Logos (uksb-enc2nrtqd0)",
+            description: "AWS Agentic Chatbot Accelerator (uksb-enc2nrtqd0)",
         });
 
         // Parameters
@@ -65,7 +65,7 @@ export class LogosStack extends cdk.Stack {
         const auth = new Authentication(this, "Authentication", props.config);
 
         // temp below
-        const agentCoreInfra = new LogosAgentCoreContainer(this, "AgentCoreInfra", {
+        const agentCoreInfra = new AcaAgentCoreContainer(this, "AgentCoreInfra", {
             shared: shared,
             config: props.config,
             knowledgeBaseId: knowledgeBase?.knowledgeBase.knowledgeBaseId,

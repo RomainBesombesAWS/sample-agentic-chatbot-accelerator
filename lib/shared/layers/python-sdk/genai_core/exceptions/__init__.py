@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # ------------------------------------------------------------------------ #
 from .exceptions import (
+    AcaException,
     BadClient,
     BedrockRuntimeThrottlingException,
     BedrockRuntimeValidationException,
@@ -11,7 +12,6 @@ from .exceptions import (
     InvalidConfiguration,
     InvalidReference,
     KnowledgeBaseWithNoIndexedDocuments,
-    LogosException,
     ReadFromDynamoError,
     StartTranscribeJobError,
     StrandsAgentsError,
@@ -24,7 +24,7 @@ __all__ = [
     "BadClient",
     "BedrockRuntimeThrottlingException",
     "BedrockRuntimeValidationException",
-    "LogosException",
+    "AcaException",
     "UserNotFoundException",
     "ReadFromDynamoError",
     "WriteToDynamoError",

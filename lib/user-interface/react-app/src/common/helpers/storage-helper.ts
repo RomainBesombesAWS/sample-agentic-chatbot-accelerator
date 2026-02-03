@@ -8,7 +8,7 @@ File:
 import { Mode, applyMode } from "@cloudscape-design/global-styles";
 import { NavigationPanelState } from "../types";
 
-const PREFIX = "logos";
+const PREFIX = "aca";
 const THEME_STORAGE_NAME = `${PREFIX}-theme`;
 const NAVIGATION_PANEL_STATE_STORAGE_NAME = `${PREFIX}-navigation-panel-state`;
 const USER_NAME = `${PREFIX}-userName`;

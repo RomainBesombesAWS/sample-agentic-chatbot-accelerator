@@ -108,7 +108,7 @@ export class KnowledgeBaseOps extends Construct {
                     COLLECTION_ID: props.vectorCollection.collectionId,
                     DATA_BUCKET_ARN: props.dataBucket.bucketArn,
                     START_PIPELINE_QUEUE_ARN: props.queueStartPipeline.queueArn,
-                    STACK_NAME: transformedTags.Stack || "logos",
+                    STACK_NAME: transformedTags.Stack || "aca",
                     ENV_PREFIX: transformedTags.Environment || "_tag",
                     REGION_NAME: cdk.Aws.REGION,
                 },

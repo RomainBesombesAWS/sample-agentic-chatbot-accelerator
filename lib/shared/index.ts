@@ -37,7 +37,7 @@ export class Shared extends Construct {
             POWERTOOLS_DEV: "false",
             LOG_LEVEL: "INFO",
             POWERTOOLS_LOGGER_LOG_EVENT: "true",
-            POWERTOOLS_SERVICE_NAME: "logos",
+            POWERTOOLS_SERVICE_NAME: "aca",
         };
 
         const powerToolsArn =

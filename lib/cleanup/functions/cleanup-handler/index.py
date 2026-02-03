@@ -21,8 +21,8 @@ from botocore.client import BaseClient
 from botocore.exceptions import ClientError
 
 # ------------------------- Lambda Powertools ------------------------ #
-logger = Logger(service="logos-cleanUpResources")
-tracer = Tracer(service="logos-cleanUpResources")
+logger = Logger(service="aca-cleanUpResources")
+tracer = Tracer(service="aca-cleanUpResources")
 
 
 # ----------------------- Environment Variables ---------------------- #
@@ -252,7 +252,7 @@ def _remove_runtimes() -> None:
 
         try:
             if (
-                tags.get("Environment", "_logos") == ENVIRONMENT_TAG
+                tags.get("Environment", "_aca") == ENVIRONMENT_TAG
                 and tags.get("Stack", "_tag") == STACK_TAG
                 and tags.get("Owner") != "CDK"
             ):
@@ -267,7 +267,7 @@ def _remove_runtimes() -> None:
                 )
 
             # Environment: dev
-            # Stack: logos
+            # Stack: aca
         except ClientError as err:
             logger.error(
                 f"Failed to delete {runtime.identifier}",
@@ -333,7 +333,7 @@ def _remove_memories() -> None:
 
         try:
             if (
-                tags.get("Environment", "_logos") == ENVIRONMENT_TAG
+                tags.get("Environment", "_aca") == ENVIRONMENT_TAG
                 and tags.get("Stack", "_tag") == STACK_TAG
                 and tags.get("Owner") != "CDK"
             ):

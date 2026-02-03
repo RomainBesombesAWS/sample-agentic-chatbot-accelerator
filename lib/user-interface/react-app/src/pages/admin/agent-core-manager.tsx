@@ -15,7 +15,7 @@ import BaseAppLayout from "../../components/base-app-layout";
 export default function AgentCoreManagerPage() {
     const [toolsOpen, setToolsOpen] = useState(false);
     const onFollow = useOnFollow();
-    const { t } = useTranslation("LOGOS");
+    const { t } = useTranslation("ACA");
 
     return (
         <BaseAppLayout

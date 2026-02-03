@@ -11,8 +11,8 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.parser import BaseModel, event_parser
 
 # ------------------------- Lambda Powertools ------------------------ #
-logger = Logger(service="Logos-dataProcessing-readJson")
-tracer = Tracer(service="Logos-dataProcessing-readJson")
+logger = Logger(service="aca-dataProcessing-readJson")
+tracer = Tracer(service="aca-dataProcessing-readJson")
 # -------------------------------------------------------------------- #
 
 # --------------------------- AWS CLIENTS ---------------------------- #
