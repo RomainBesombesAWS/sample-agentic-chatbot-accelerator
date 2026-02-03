@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Agentic Chatbot Accelerator (Logos) is a full-stack web application built with AWS CDK that enables rapid deployment of agentic chatbots powered by AWS Bedrock AgentCore and AWS Strands. This guide covers the complete development workflow from setup to deployment.
+The Agentic Chatbot Accelerator is a full-stack web application built with AWS CDK that enables rapid deployment of agentic chatbots powered by AWS Bedrock AgentCore and AWS Strands. This guide covers the complete development workflow from setup to deployment.
 
 ## Project Structure
 
@@ -51,7 +51,6 @@ agentic-chatbot-accelerator/
 │   └── src/               # Markdown documentation
 ├── test/                  # CDK component tests - not implemented
 ├── .gitignore             # Git ignore rules
-├── .gitlab-ci.yml         # GitLab CI/CD pipeline
 ├── .pre-commit-config.yaml # Pre-commit hook configuration
 ├── cdk.json               # CDK configuration
 ├── Makefile               # Build automation
@@ -183,19 +182,13 @@ If you get a CDK deployment error after changing frontend code, you might want t
 
 ### Pre-commit Hooks
 
-Set up 3rd party hooks by running:
-
-```bash
-sudo git defender —-precommit-tool-setup -v
-```
-
-Then, the following quality hooks will automatically run on commit:
+The following quality hooks will automatically run on commit:
 
 - Code formatting (Black, Prettier)
 - Linting (Ruff, ESLint)
 - Type checking
 
-ASH needs to be manually executed as it can take time to run the automated security scan. We suggest running ASH scans only before opening merge requests, and on repositories that only contain remote changes (not the `cdk.out` folder). Run the following command to execute ASH:
+ASH needs to be manually executed as it can take time to run the automated security scan. We suggest running ASH scans only before opening pull requests, and on repositories that only contain remote changes (not the `cdk.out` folder). Run the following command to execute ASH:
 
 ```bash
 make run-ash

@@ -1,3 +1,4 @@
+# TODO - to be removed before OS
 variables:
   UV_VERSION: "0.5"
   PYTHON_VERSION: "3.13"

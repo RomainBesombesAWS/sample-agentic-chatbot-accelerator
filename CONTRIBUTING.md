@@ -103,11 +103,6 @@ Before contributing, ensure you have the following installed:
    pre-commit install
    ```
 
-5. **Set Up 3rd Party Hooks**:
-   ```bash
-   sudo git defender --precommit-tool-setup -v
-   ```
-
 ### Project Structure
 
 Familiarize yourself with the project structure:
