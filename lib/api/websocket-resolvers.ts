@@ -8,7 +8,6 @@ import * as path from "path";
 import * as cdk from "aws-cdk-lib";
 import * as appsync from "aws-cdk-lib/aws-appsync";
 import { UserPool } from "aws-cdk-lib/aws-cognito";
-import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as sns from "aws-cdk-lib/aws-sns";
 import { NagSuppressions } from "cdk-nag";
 import { Construct } from "constructs";
@@ -29,7 +28,7 @@ interface WebsocketResolversProps {
  * WebsocketResolvers - Manages AppSync resolvers for websocket communication
  *
  * This class sets up the following resolvers:
- *  - sendQuery: Lambda resolver for sending queries via SNS
+ *  - sendQuery: HTTP resolver for sending queries via SNS (direct HTTP call)
  *  - publishResponse: Resolver for publishing responses
  *  - receiveMessages: Subscription resolver for receiving messages
  */
@@ -66,51 +65,53 @@ export class WebsocketResolvers extends Construct {
         });
     }
 
+    /**
+     * Creates an HTTP resolver for sendQuery mutation
+     * Uses direct HTTP call to SNS API instead of Lambda for:
+     * - Lower latency (no Lambda cold starts)
+     * - Reduced cost (no Lambda invocations)
+     * - Simpler architecture
+     */
     private create_send_query_resolver(
         prefix: string,
         props: WebsocketResolversProps,
     ): appsync.Resolver {
         const api = props.api;
         const snsTopic = props.topic;
-        const resolverFunction = new lambda.Function(this, "sendQueryLambdaResolver", {
-            functionName: `${prefix}-sendQueryLambdaResolver`,
-            code: lambda.Code.fromAsset(
-                path.join(__dirname, "functions/resolvers/send-query-lambda-resolver"),
-            ),
-            handler: "index.handler",
-            environment: {
-                SNS_TOPIC_ARN: snsTopic.topicArn,
+
+        // Add environment variable for the topic ARN (used by the JS resolver)
+        api.addEnvironmentVariable("messagesTopicArn", snsTopic.topicArn);
+
+        // Create HTTP data source for SNS
+        const snsHttpDataSource = api.addHttpDataSource(
+            "SnsHttpDataSource",
+            `https://sns.${cdk.Aws.REGION}.amazonaws.com/`,
+            {
+                name: `${prefix}-snsHttpDataSource`,
+                authorizationConfig: {
+                    signingRegion: cdk.Aws.REGION,
+                    signingServiceName: "sns",
+                },
             },
-            layers: [props.shared.powerToolsLayer],
-            runtime: lambda.Runtime.PYTHON_3_14,
-            timeout: cdk.Duration.minutes(1),
-        });
-        snsTopic.grantPublish(resolverFunction);
-        const functionDataSource = api.addLambdaDataSource(
-            "realtimeResolverFunction",
-            resolverFunction,
         );
-        const resolver = api.createResolver("send-message-resolver", {
+        snsTopic.grantPublish(snsHttpDataSource);
+
+        // Create resolver using JavaScript HTTP resolver
+        const resolver = snsHttpDataSource.createResolver("send-message-resolver", {
             typeName: "Mutation",
             fieldName: "sendQuery",
-            dataSource: functionDataSource,
+            code: appsync.Code.fromAsset(
+                path.join(__dirname, "functions/resolvers/send-query-http-resolver.js"),
+            ),
+            runtime: appsync.FunctionRuntime.JS_1_0_0,
         });
+
         NagSuppressions.addResourceSuppressions(
-            functionDataSource,
+            snsHttpDataSource,
             [
                 {
                     id: "AwsSolutions-IAM5",
-                    reason: "IAM role implicitly created by CDK.",
-                },
-            ],
-            true,
-        );
-        NagSuppressions.addResourceSuppressions(
-            resolverFunction,
-            [
-                {
-                    id: "AwsSolutions-IAM4",
-                    reason: "IAM role implicitly created by CDK.",
+                    reason: "IAM role implicitly created by CDK for HTTP data source.",
                 },
             ],
             true,

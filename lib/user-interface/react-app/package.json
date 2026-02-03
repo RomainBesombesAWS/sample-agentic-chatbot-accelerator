@@ -67,6 +67,7 @@
         "zen-observable": "^0.10.0"
     },
     "overrides": {
+        "fast-xml-parser": "^5.3.4",
         "@aws-amplify/geo@2.3.12": {
             "fast-xml-parser": "4.4.1"
         },

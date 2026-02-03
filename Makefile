@@ -15,3 +15,6 @@ deploy-finch:
 	CDK_DOCKER=finch npx cdk deploy $(if $(PROFILE),--profile $(PROFILE))
 run-ash:
 	pre-commit run --hook-stage manual ash
+clean-build:
+	git clean -fx lib/
+	git clean -fx bin/
