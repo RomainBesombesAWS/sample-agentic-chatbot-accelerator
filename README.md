@@ -77,6 +77,8 @@ The accelerator supports flexible deployment configurations. The **Knowledge Bas
 
 ## How to Contribute
 
-- **Bug Reports & Feature Requests**: Create issues in GitLab for bugs or new feature proposals
-- **Security Scan**: Run ASH (Automated Security Helper) scan before opening a merge request for review
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for detailed contribution guidelines.
+
+- **Bug Reports & Feature Requests**: Create issues in GitHub for bugs or new feature proposals
+- **Security Scan**: Run ASH (Automated Security Helper) scan before opening a pull request for review
 - **Major Changes**: Propose a design document before implementing significant features or architectural changes
