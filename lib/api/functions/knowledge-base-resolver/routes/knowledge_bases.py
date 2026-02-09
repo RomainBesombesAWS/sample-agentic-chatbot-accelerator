@@ -999,9 +999,9 @@ def _create_data_source(
             "maxTokens": props.chunkingProps.semanticChunkingProps.maxTokens,
         }
     else:
-        assert (
-            props.chunkingProps == ChunkingType.NONE
-        ), f"Add implementation for chunking type {props.chunkingProps.type}"
+        raise ValueError(
+            f"Add implementation for chunking type {props.chunkingProps.type}"
+        )
 
     create_data_source_args = {
         "dataDeletionPolicy": "DELETE",

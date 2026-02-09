@@ -46,3 +46,6 @@ lib/api/functions/notify-runtime-update/graphql.ts
 
 # Demo MCP servers
 CustomMcpServer/
+
+# ASH scan results
+.ash/

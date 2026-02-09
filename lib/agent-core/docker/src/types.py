@@ -20,9 +20,13 @@ class EStreamEvent(Enum):
         FINAL_RESPONSE_TOKEN: Event indicating the final response has been generated
     """
 
-    STREAM_COMPLETE = "STREAM_COMPLETE"
-    THINKING_TOKEN = "THINKING_TOKEN"
-    FINAL_RESPONSE_TOKEN = "FINAL_RESPONSE_TOKEN"
+    STREAM_COMPLETE = (
+        "STREAM_COMPLETE"  # nosec B105 - not a password, stream event type
+    )
+    THINKING_TOKEN = "THINKING_TOKEN"  # nosec B105 - not a password, stream event type
+    FINAL_RESPONSE_TOKEN = (
+        "FINAL_RESPONSE_TOKEN"  # nosec B105 - not a password, stream event type
+    )
 
 
 class EConversationManagerType(str, Enum):
@@ -129,7 +133,9 @@ class ChatbotAction(Enum):
 
     HEARTBEAT = "heartbeat"
     RUN = "run"
-    ON_NEW_LLM_TOKEN = "on_new_llm_token"
+    ON_NEW_LLM_TOKEN = (
+        "on_new_llm_token"  # nosec B105 - not a password, chatbot action type
+    )
     FINAL_RESPONSE = "final_response"
 
 

@@ -28,6 +28,35 @@ function sanitizePath(inputPath: string): string {
     return sanitizedPath;
 }
 
+// Helper function to safely join and validate paths
+function safePathJoin(basePath: string, ...segments: string[]): string {
+    // Validate each segment doesn't contain path traversal patterns
+    for (const segment of segments) {
+        if (segment.includes("..") || segment.startsWith("/") || segment.startsWith("\\")) {
+            throw new Error(`Invalid path segment: ${segment}`);
+        }
+    }
+
+    // Segments are validated above for path traversal patterns - safe to join
+    // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+    const joinedPath = path.join(basePath, ...segments);
+
+    // Use path.resolve() for cross-platform consistent comparison
+    // This ensures consistent path separators on Windows (/ vs \)
+    // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+    const resolvedBase = path.resolve(basePath);
+    // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+    const resolvedPath = path.resolve(joinedPath);
+
+    // Ensure the result is still within the base path
+    // The + path.sep check prevents false positives (e.g., /base-extended matching /base)
+    if (!resolvedPath.startsWith(resolvedBase + path.sep) && resolvedPath !== resolvedBase) {
+        throw new Error("Invalid path: Path traversal detected after join");
+    }
+
+    return resolvedPath;
+}
+
 /**
  * Calculates a hash value from an array of file/directory paths.
  *
@@ -43,15 +72,15 @@ function calculateHash(paths: string[]): string {
         const dirs = fs.readdirSync(sanitizedPath);
         let hash = calculateHash(
             dirs
-                .filter((d) => fs.statSync(path.join(sanitizedPath, d)).isDirectory())
-                .map((v) => path.join(sanitizedPath, v)),
+                .filter((d) => fs.statSync(safePathJoin(sanitizedPath, d)).isDirectory())
+                .map((v) => safePathJoin(sanitizedPath, v)),
         );
         return md5hash(
             mh +
                 dirs
-                    .filter((d) => fs.statSync(path.join(sanitizedPath, d)).isFile())
+                    .filter((d) => fs.statSync(safePathJoin(sanitizedPath, d)).isFile())
                     .reduce((h, f) => {
-                        return md5hash(h + fs.readFileSync(path.join(sanitizedPath, f)));
+                        return md5hash(h + fs.readFileSync(safePathJoin(sanitizedPath, f)));
                     }, hash),
         );
     }, "");

@@ -300,7 +300,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                     variables: {
                         s3ObjectNames: selectedItems.map((object) => {
                             const parts = object.uri.replace("s3://", "").split("/");
-                            console.log(parts);
+                            console.log("S3 URI parts:", JSON.stringify(parts));
                             if (parts.length < 2) {
                                 throw new Error("Invalid S3 URI format");
                             }
@@ -363,7 +363,8 @@ export default function DocumentManager(props: DocumentManagerProps) {
 
                     return result;
                 } catch (error) {
-                    console.error(`Error uploading ${file.name}:`, error);
+                    // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
+                    console.error("Error uploading file:", file.name, error);
                     throw error;
                 }
             });
@@ -561,7 +562,7 @@ export default function DocumentManager(props: DocumentManagerProps) {
                 message: "Metadata update failed",
             });
             if (error) {
-                console.error(`Error uploading ${metadataFile[0].name}:`, error);
+                console.error("Error uploading metadata file:", metadataFile[0].name, error);
                 throw error;
             }
         };
