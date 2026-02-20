@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------------
 // Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 //
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: MIT-0
 // ----------------------------------------------------------------------
 import { Button, FormField, Select, SpaceBetween } from "@cloudscape-design/components";
 import type { IconProps } from "@cloudscape-design/components/icon";

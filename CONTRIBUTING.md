@@ -1,6 +1,3 @@
-Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
-SPDX-License-Identifier: Apache-2.0
-
 # Contributing to the Agentic Chatbot Accelerator
 
 Thank you for your interest in contributing to the Agentic Chatbot Accelerator! This document provides guidelines and instructions for contributing to this project.
@@ -10,6 +7,9 @@ Thank you for your interest in contributing to the Agentic Chatbot Accelerator! 
 - [Contributing to the Agentic Chatbot Accelerator](#contributing-to-the-agentic-chatbot-accelerator)
   - [Table of Contents](#table-of-contents)
   - [Code of Conduct](#code-of-conduct)
+  - [Reporting Bugs/Feature Requests](#reporting-bugsfeature-requests)
+  - [Contributing via Pull Requests](#contributing-via-pull-requests)
+  - [Finding contributions to work on](#finding-contributions-to-work-on)
   - [Use of AI Coding Assistants](#use-of-ai-coding-assistants)
   - [Project Principles](#project-principles)
   - [Getting Started](#getting-started)
@@ -26,7 +26,6 @@ Thank you for your interest in contributing to the Agentic Chatbot Accelerator! 
     - [Documentation Contributions](#documentation-contributions)
     - [Tool Extensions](#tool-extensions)
     - [Bug Fixes](#bug-fixes)
-  - [Pull Request Process](#pull-request-process)
   - [Coding Standards](#coding-standards)
     - [Python](#python)
     - [TypeScript/JavaScript](#typescriptjavascript)
@@ -43,6 +42,42 @@ Thank you for your interest in contributing to the Agentic Chatbot Accelerator! 
 This project has adopted the [Amazon Open Source Code of Conduct](https://aws.github.io/code-of-conduct).
 For more information see the [Code of Conduct FAQ](https://aws.github.io/code-of-conduct-faq) or contact
 opensource-codeofconduct@amazon.com with any additional questions or comments.
+
+## Reporting Bugs/Feature Requests
+
+We welcome you to use the GitHub issue tracker to report bugs or suggest features.
+
+When filing an issue, please check existing open, or recently closed, issues to make sure somebody else hasn't already
+reported the issue. Please try to include as much information as you can. Details like these are incredibly useful:
+
+* A reproducible test case or series of steps
+* The version of our code being used
+* Any modifications you've made relevant to the bug
+* Anything unusual about your environment or deployment
+
+
+## Contributing via Pull Requests
+Contributions via pull requests are much appreciated. Before sending us a pull request, please ensure that:
+
+1. You are working against the latest source on the *main* branch.
+2. You check existing open, and recently merged, pull requests to make sure someone else hasn't addressed the problem already.
+3. You open an issue to discuss any significant work - we would hate for your time to be wasted.
+
+To send us a pull request, please:
+
+1. Fork the repository.
+2. Modify the source; please focus on the specific change you are contributing. If you also reformat all the code, it will be hard for us to focus on your change.
+3. Ensure local tests pass.
+4. Commit to your fork using clear commit messages.
+5. Send us a pull request, answering any default questions in the pull request interface.
+6. Pay attention to any automated CI failures reported in the pull request, and stay involved in the conversation.
+
+GitHub provides additional document on [forking a repository](https://help.github.com/articles/fork-a-repo/) and
+[creating a pull request](https://help.github.com/articles/creating-a-pull-request/).
+
+
+## Finding contributions to work on
+Looking at the existing issues is a great way to find something to contribute on. As our projects, by default, use the default GitHub issue labels (enhancement/bug/duplicate/help wanted/invalid/question/wontfix), looking at any 'help wanted' issues is a great place to start.
 
 ## Use of AI Coding Assistants
 
@@ -237,35 +272,6 @@ Follow the [Expanding AI Tools](./docs/src/expanding-ai-tools.md) guide to add:
 - Reference the related issue in your PR
 - Include steps to reproduce (if not in the issue)
 - Add regression tests where applicable
-
-## Pull Request Process
-
-1. **Ensure Quality Gates Pass**:
-   - All pre-commit hooks pass
-   - ASH security scan completes successfully
-   - CDK synthesizes without errors
-
-2. **Update Documentation**:
-   - Update README.md for significant features
-   - Add/update documentation in `docs/src/` as needed
-   - Include inline code comments for complex logic
-
-3. **Create a Pull Request**:
-   - Submit a PR to the `main` branch
-   - Provide a clear description including:
-     - **What**: Summary of changes
-     - **Why**: Motivation and context
-     - **How**: Implementation approach (if not obvious)
-     - **Testing**: How you validated the changes
-
-4. **Code Review**:
-   - Address reviewer feedback promptly
-   - Keep discussions constructive
-   - Request re-review after making changes
-
-5. **Merge**:
-   - PRs require approval before merging
-   - Squash commits for a clean history
 
 ## Coding Standards
 

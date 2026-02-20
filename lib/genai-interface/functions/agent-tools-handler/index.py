@@ -1,7 +1,7 @@
 # -----------------------------------------------------------------------
 # Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT-0
 # -----------------------------------------------------------------------
 """
 Lambda handler for processing agent tools messages from SNS topic.
