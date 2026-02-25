@@ -27,7 +27,7 @@ lint:
   <<: *setup
   stage: lint
   script:
-    - SKIP=terraform_fmt,terraform_validate pre-commit run --all-files
+    - SKIP=terraform-fmt,terraform-validate pre-commit run --all-files
 
 # test:
 #   <<: *setup
