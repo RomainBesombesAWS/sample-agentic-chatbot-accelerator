@@ -1,5 +1,7 @@
 # Agentic Chatbot Accelerator
 
+> ℹ️ This project is now open source at [aws-samples/sample-agentic-chatbot-accelerator](https://github.com/aws-samples/sample-agentic-chatbot-accelerator). All development and issue tracking takes place on the open-source repository—this GitLab is maintained only as a mirror.
+
 The Agentic Chatbot Accelerator is a web application deployment solution that utilizes Infrastructure as Code (CDK) to enable customers to create agentic chatbots. Built on AWS Strands and Bedrock AgentCore, this solution streamlines the development of agentic-powered chatbots.
 
 ## Architecture
