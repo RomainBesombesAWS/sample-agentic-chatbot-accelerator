@@ -203,7 +203,11 @@ def handler(event: InputModel, _) -> dict:
 
     if is_swarm or is_graph:
         if not AGENTS_TABLE_NAME or not AGENTS_SUMMARY_TABLE_NAME:
-            arch_type = ArchitectureType.SWARM.value if is_swarm else ArchitectureType.GRAPH.value
+            arch_type = (
+                ArchitectureType.SWARM.value
+                if is_swarm
+                else ArchitectureType.GRAPH.value
+            )
             err_msg = f"AGENTS_TABLE_NAME and AGENTS_SUMMARY_TABLE_NAME environment variables must be set for {arch_type} architecture"
             logger.error(err_msg)
             raise ValueError(err_msg)
