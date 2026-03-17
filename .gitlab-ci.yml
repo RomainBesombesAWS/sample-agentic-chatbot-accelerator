@@ -1,4 +1,3 @@
-# TODO - to be removed before OS
 variables:
   UV_VERSION: "0.5"
   PYTHON_VERSION: "3.13"
@@ -24,8 +23,21 @@ cache:
     - uv sync --group dev
 
 lint:
-  <<: *setup
+  image: ghcr.io/astral-sh/uv:${UV_VERSION}-python${PYTHON_VERSION}-${BASE_LAYER}
   stage: lint
+  cache:
+    - key: pre-commit-${CI_COMMIT_REF_SLUG}
+      paths:
+        - .pre-commit-cache/
+  variables:
+    PRE_COMMIT_HOME: ${CI_PROJECT_DIR}/.pre-commit-cache
+  before_script:
+    - apt-get update && apt-get install -y git
+    - if [ ! -d ".venv" ]; then uv venv; else echo "Using cached venv"; fi
+    - . .venv/bin/activate
+    - uv pip install pre-commit
+  when: manual
+  allow_failure: false
   script:
     - SKIP=terraform-fmt,terraform-validate pre-commit run --all-files
 
