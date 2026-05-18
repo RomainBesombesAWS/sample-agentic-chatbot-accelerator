@@ -7,20 +7,21 @@ import json
 import logging
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import TYPE_CHECKING
 
-from bedrock_agentcore.runtime import BedrockAgentCoreApp, RequestContext
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from opentelemetry import baggage
 from opentelemetry.context import attach
 from shared.agentcore_memory import create_session_manager
 from shared.mcp_client import MCPClientManager
+from shared.session_history import save_conversation_exchange
 from shared.utils import enrich_trajectory
 from src.data_source import parse_configuration
 from src.factory import create_agent
 from src.registry import AVAILABLE_MCPS
 from src.structured_output import build_structured_output_model
-from src.types import ChatbotAction
+from starlette.responses import StreamingResponse
 from strands_evals.mappers import StrandsInMemorySessionMapper
 
 # Trajectory capture imports for evaluation features
@@ -31,91 +32,78 @@ if TYPE_CHECKING:
     from strands.agent import AgentResult
 
 
-logger = logging.getLogger("bedrock_agentcore.app")
+logger = logging.getLogger("agentcore.app")
 logger.setLevel(logging.INFO)
 
-app = BedrockAgentCoreApp()
-
-# Global agent variable - initialized once per session
-AGENT = None
-CURRENT_SESSION_ID: str | None = None
-CALLBACKS = None
-MCP_CLIENT_MANAGER: MCPClientManager | None = None
-STRUCTURED_OUTPUT_MODEL = (
-    None  # Pydantic model for structured output (built from config)
-)
-
-TELEMETRY = StrandsEvalsTelemetry().setup_in_memory_exporter()
-MEMORY_EXPORTER = TELEMETRY.in_memory_exporter
+app = FastAPI()
 
 MEMORY_ID = os.environ.get("memoryId")
 AWS_REGION = os.environ.get("AWS_REGION")
 
 
-@app.entrypoint
-async def invoke(payload, context: RequestContext):
-    """Process user input and return a response"""
-    global AGENT, CURRENT_SESSION_ID, CALLBACKS, MCP_CLIENT_MANAGER, STRUCTURED_OUTPUT_MODEL
+# ============================================================
+# Health Check (required by AgentCore)
+# ============================================================
+@app.get("/ping")
+async def ping():
+    return {"status": "Healthy", "time_of_last_update": int(datetime.now().timestamp())}
 
-    user_message = payload.get("prompt", "Hello")
-    user_id = payload.get("userId")
-    message_id = payload.get("messageId")
-    session_id = context.session_id
 
-    # Trajectory capture flag for evaluation features
-    # When true, agent execution traces are captured and returned
-    include_trajectory = payload.get("includeTrajectory", False)
+# ============================================================
+# INVOCATIONS: HTTP POST endpoint for agent-to-agent calls
+# ============================================================
 
-    # Propagate session ID for observability
-    ctx = baggage.set_baggage("session.id", session_id)
-    attach(ctx)
+# Module-level state for /invocations — same pattern as the WebSocket handler:
+# agent starts as None and is (re)created when the session changes.
+_inv_agent = None
+_inv_callbacks = None
+_inv_mcp_manager: MCPClientManager | None = None
+_inv_current_session_id: str | None = None
 
-    # Clear previous trajectory data if capturing is enabled
-    if include_trajectory:
-        MEMORY_EXPORTER.clear()
-        logger.info("Trajectory capture enabled for this request")
 
-    # Initialize agent once per session (or if session changes) (should not happen)
-    if AGENT is None or CURRENT_SESSION_ID != session_id:
-        # initialize a new agent once for each runtime container session.
-        # conversation state will be persisted in both local memory
-        # and remote agentcore memory. for resumed sessions,
-        # AgentCoreMemorySessionManager will rehydrate state from agentcore memory
+@app.post("/invocations")
+async def invocations(request: Request):
+    """HTTP POST endpoint for agent-to-agent communication.
 
-        # Clean up previous session's MCP connections if session changed (should not happen)
-        if MCP_CLIENT_MANAGER and CURRENT_SESSION_ID != session_id:
-            MCP_CLIENT_MANAGER.cleanup_connections()
+    Called by ``invoke_agent_runtime`` when an orchestrator agent delegates
+    a task to this agent.  Returns an SSE stream compatible with
+    ``parse_agent_runtime_response``.
 
-        logger.info(
-            "Initializing agent for session",
-            extra={
-                "context": {
-                    "sessionId": session_id,
-                    "userId": user_id,
-                }
-            },
-        )
+    Request body (JSON):
+        - prompt (str): The user/orchestrator query.
+        - userId (str, optional): Defaults to ``"orchestrator"``.
+        - sessionId (str, optional): Auto-generated if absent.
+    """
+    global _inv_agent, _inv_callbacks, _inv_mcp_manager, _inv_current_session_id
+
+    body = await request.json()
+    prompt = body.get("prompt", "")
+    user_id = body.get("userId", "orchestrator")
+    session_id = body.get("sessionId", str(uuid.uuid4()))
+
+    logger.info(
+        "Invocation received (agent-to-agent)",
+        extra={"prompt": prompt, "userId": user_id, "sessionId": session_id},
+    )
+
+    # Initialize or reinitialize agent when session changes (same pattern as /ws)
+    if _inv_agent is None or _inv_current_session_id != session_id:
+        if _inv_mcp_manager and _inv_current_session_id != session_id:
+            _inv_mcp_manager.cleanup_connections()
 
         try:
             configuration = parse_configuration(logger)
-            logger.info(f"Agent configuration: {configuration.model_dump_json()}")
 
-            # Init MCP Clients if provided in agent config
             if configuration.mcpServers:
-                MCP_CLIENT_MANAGER = MCPClientManager(
+                _inv_mcp_manager = MCPClientManager(
                     mcp_servers=configuration.mcpServers,
                     logger=logger,
                     mcp_registry=AVAILABLE_MCPS,
                 )
-                MCP_CLIENT_MANAGER.init_mcp_clients()
+                _inv_mcp_manager.init_mcp_clients()
 
-            # Create session manager if memory is enabled
             session_manager = None
             if MEMORY_ID and session_id:
-                logger.info(
-                    "Creating session manager with AgentCore Memory",
-                    extra={"context": {"memoryId": MEMORY_ID}},
-                )
                 session_manager = create_session_manager(
                     memory_id=MEMORY_ID,
                     session_id=session_id,
@@ -123,253 +111,678 @@ async def invoke(payload, context: RequestContext):
                     region_name=AWS_REGION,
                 )
 
-            # Trace attributes for trajectory capture
-            # These link OpenTelemetry spans to this session for evaluation
-            trace_attrs = None
-            if include_trajectory:
-                trace_attrs = {
-                    "gen_ai.conversation.id": session_id,
-                    "session.id": session_id,
-                }
-                logger.info(
-                    "Agent configured with trace attributes for trajectory capture"
-                )
-
-            # Parse optional session state from payload (stringified JSON)
-            state_json = payload.get("state")
-            state = None
-            if state_json:
-                try:
-                    state = json.loads(state_json)
-                except json.JSONDecodeError:
-                    logger.warning(
-                        "Malformed JSON in state payload; ignoring session state",
-                        extra={"rawState": state_json},
-                    )
-
-            AGENT, CALLBACKS = create_agent(
+            _inv_agent, _inv_callbacks = create_agent(
                 configuration,
                 logger,
-                session_id,  # type: ignore
+                session_id,
                 user_id,
-                MCP_CLIENT_MANAGER,
+                _inv_mcp_manager,
                 session_manager,
-                trace_attributes=trace_attrs,  # type: ignore
-                state=state,
             )
-            CURRENT_SESSION_ID = session_id
-
-            # Build structured output model from config (if specified)
-            # When present, the agent's final response will be parsed into
-            # this Pydantic model, similar to passing structured_output_model
-            # directly in the notebook example.
-            if configuration.structuredOutput:
-                STRUCTURED_OUTPUT_MODEL = build_structured_output_model(
-                    configuration.structuredOutput
-                )
-                logger.info(
-                    "Structured output model built from configuration",
-                    extra={
-                        "fields": [
-                            f.model_dump() for f in configuration.structuredOutput
-                        ]
-                    },
-                )
-            else:
-                STRUCTURED_OUTPUT_MODEL = None
+            _inv_current_session_id = session_id
 
         except Exception as err:
             logger.error(
-                "Failed to initialize agent", extra={"rawErrorMessage": str(err)}
+                "Failed to initialize agent for /invocations", extra={"error": str(err)}
             )
-            if MCP_CLIENT_MANAGER:
-                MCP_CLIENT_MANAGER.cleanup_connections()  # cleanup mcp connection if agent creation fails
-            raise err
+            error_event = json.dumps({"error": str(err)})
 
-    # Clean up metadata originated by the agent from a previous message in the same session
-    if CALLBACKS:
-        CALLBACKS.reset_metadata()
+            async def _error_stream():
+                yield f"data: {error_event}\n\n"
 
-    if payload.get("isHeartbeat"):
-        logger.info("Exiting function because the payload is only a heartbeat")
-        return
+            return StreamingResponse(_error_stream(), media_type="text/event-stream")
 
-    # Hydrate agent state from payload on every non-heartbeat message.
-    state_json = payload.get("state")
-    if state_json and AGENT:
+    async def _sse_generator():
         try:
-            state_data = json.loads(state_json)
-        except json.JSONDecodeError:
-            logger.warning(
-                "Malformed JSON in state payload; skipping state hydration",
-                extra={"rawState": state_json},
-            )
-        else:
-            for key, value in state_data.items():
-                AGENT.state.set(key, value)
-            logger.info(
-                "Agent state hydrated from payload",
-                extra={"stateKeys": list(state_data.keys())},
-            )
+            async for event in _inv_agent.stream_async(  # type: ignore
+                prompt,
+                invocation_state={"userId": user_id, "sessionId": session_id},
+            ):
+                if "data" in event:
+                    # Stream tokens to keep the connection alive (prevents read timeout)
+                    token_event = json.dumps(
+                        {
+                            "action": "on_new_llm_token",
+                            "data": {"token": {"value": event["data"]}},
+                        }
+                    )
+                    yield f"data: {token_event}\n\n"
 
-    logger.info(
-        "Calling agent with user message and context",
-        extra={
-            "prompt": user_message,
-            "context": {"sessionId": context.session_id, "userId": user_id},
+                elif "result" in event:
+                    content = str(event["result"])
+                    logger.info(
+                        "Invocation complete",
+                        extra={"responseLength": len(content), "sessionId": session_id},
+                    )
+                    final_event = json.dumps(
+                        {"action": "final_response", "data": {"content": content}}
+                    )
+                    yield f"data: {final_event}\n\n"
+
+        except Exception as err:
+            logger.exception(f"Invocation error: {err}")
+            error_event = json.dumps({"error": str(err)})
+            yield f"data: {error_event}\n\n"
+
+    return StreamingResponse(_sse_generator(), media_type="text/event-stream")
+
+
+# ============================================================
+# TEXT MODE: WebSocket endpoint for text streaming
+# ============================================================
+@app.websocket("/ws")
+async def text_chat(websocket: WebSocket):
+    """
+    WebSocket endpoint for text-based chat with real-time token streaming.
+
+    Protocol:
+    - Client sends: {"type": "text_input", "text": "...", "sessionId": "...",
+                      "userId": "...", "messageId": "..."}
+    - Server sends: {"type": "text_token", "data": "...", "sequenceNumber": N, "runId": "..."}
+    - Server sends: {"type": "tool_action", "toolName": "...", "description": "...",
+                      "invocationNumber": N}
+    - Server sends: {"type": "final_response", "content": "...", "sessionId": "...",
+                      "messageId": "...", "references": "...", "reasoningContent": "..."}
+    - Server sends: {"type": "error", "message": "..."}
+    """
+    await websocket.accept()
+    logger.info("Text WebSocket connection accepted")
+
+    agent = None
+    callbacks = None
+    mcp_client_manager: MCPClientManager | None = None
+    current_session_id: str | None = None
+    structured_output_model = None
+
+    telemetry = StrandsEvalsTelemetry().setup_in_memory_exporter()
+    memory_exporter = telemetry.in_memory_exporter
+
+    try:
+        while True:
+            message = await websocket.receive_json()
+            msg_type = message.get("type")
+
+            # Voice mode: if the first message is voice_init, switch to BidiAgent
+            if msg_type == "voice_init":
+                voice_session_id = message.get("sessionId", str(uuid.uuid4()))
+                voice_user_id = message.get("userId", "voice-user")
+                logger.info(
+                    f"Switching to voice mode (BidiAgent) for session {voice_session_id}"
+                )
+                await _handle_voice_mode(
+                    websocket, logger, voice_session_id, voice_user_id
+                )
+                return  # voice mode takes over the connection
+
+            if msg_type == "text_input":
+                user_message = message.get("text", "")
+                session_id = message.get("sessionId", str(uuid.uuid4()))
+                user_id = message.get("userId", "")
+                message_id = message.get("messageId", str(uuid.uuid4()))
+                include_trajectory = message.get("includeTrajectory", False)
+
+                # Propagate session ID for observability
+                ctx = baggage.set_baggage("session.id", session_id)
+                attach(ctx)
+
+                # Clear previous trajectory data if capturing is enabled
+                if include_trajectory:
+                    memory_exporter.clear()
+
+                # Initialize or reinitialize agent for new session
+                if agent is None or current_session_id != session_id:
+                    # Clean up previous session's MCP connections if session changed
+                    if mcp_client_manager and current_session_id != session_id:
+                        mcp_client_manager.cleanup_connections()
+
+                    logger.info(
+                        "Initializing agent for session",
+                        extra={
+                            "context": {
+                                "sessionId": session_id,
+                                "userId": user_id,
+                            }
+                        },
+                    )
+
+                    try:
+                        configuration = parse_configuration(logger)
+                        logger.info(
+                            f"Agent configuration: {configuration.model_dump_json()}"
+                        )
+
+                        # Init MCP Clients if provided in agent config
+                        if configuration.mcpServers:
+                            mcp_client_manager = MCPClientManager(
+                                mcp_servers=configuration.mcpServers,
+                                logger=logger,
+                                mcp_registry=AVAILABLE_MCPS,
+                            )
+                            mcp_client_manager.init_mcp_clients()
+
+                        # Create session manager if memory is enabled
+                        session_manager = None
+                        if MEMORY_ID and session_id:
+                            logger.info(
+                                "Creating session manager with AgentCore Memory",
+                                extra={"context": {"memoryId": MEMORY_ID}},
+                            )
+                            session_manager = create_session_manager(
+                                memory_id=MEMORY_ID,
+                                session_id=session_id,
+                                user_id=user_id,
+                                region_name=AWS_REGION,
+                            )
+
+                        # Trace attributes for trajectory capture
+                        trace_attrs = None
+                        if include_trajectory:
+                            trace_attrs = {
+                                "gen_ai.conversation.id": session_id,
+                                "session.id": session_id,
+                            }
+
+                        # Parse optional session state
+                        state_json = message.get("state")
+                        state = None
+                        if state_json:
+                            try:
+                                state = (
+                                    json.loads(state_json)
+                                    if isinstance(state_json, str)
+                                    else state_json
+                                )
+                            except json.JSONDecodeError:
+                                logger.warning(
+                                    "Malformed JSON in state payload; ignoring session state",
+                                    extra={"rawState": state_json},
+                                )
+
+                        agent, callbacks = create_agent(
+                            configuration,
+                            logger,
+                            session_id,
+                            user_id,
+                            mcp_client_manager,
+                            session_manager,
+                            trace_attributes=trace_attrs,
+                            state=state,
+                        )
+                        current_session_id = session_id
+
+                        # Build structured output model from config (if specified)
+                        if configuration.structuredOutput:
+                            structured_output_model = build_structured_output_model(
+                                configuration.structuredOutput
+                            )
+                            logger.info(
+                                "Structured output model built from configuration",
+                                extra={
+                                    "fields": [
+                                        f.model_dump()
+                                        for f in configuration.structuredOutput
+                                    ]
+                                },
+                            )
+                        else:
+                            structured_output_model = None
+
+                    except Exception as err:
+                        logger.error(
+                            "Failed to initialize agent",
+                            extra={"rawErrorMessage": str(err)},
+                        )
+                        if mcp_client_manager:
+                            mcp_client_manager.cleanup_connections()
+                        await websocket.send_json(
+                            {"type": "error", "message": str(err)}
+                        )
+                        continue
+
+                # Reset metadata for new turn and pass WebSocket reference
+                if callbacks:
+                    callbacks.reset_metadata()
+                    callbacks._websocket = websocket  # type: ignore
+
+                # Hydrate agent state from message on every non-heartbeat message
+                state_json = message.get("state")
+                if state_json and agent:
+                    try:
+                        state_data = (
+                            json.loads(state_json)
+                            if isinstance(state_json, str)
+                            else state_json
+                        )
+                    except json.JSONDecodeError:
+                        logger.warning(
+                            "Malformed JSON in state payload; skipping state hydration"
+                        )
+                    else:
+                        for key, value in state_data.items():
+                            agent.state.set(key, value)
+                        logger.info(
+                            "Agent state hydrated from payload",
+                            extra={"stateKeys": list(state_data.keys())},
+                        )
+
+                logger.info(
+                    "Calling agent with user message and context",
+                    extra={
+                        "prompt": user_message,
+                        "context": {
+                            "sessionId": session_id,
+                            "userId": user_id,
+                        },
+                    },
+                )
+
+                # Stream response tokens
+                try:
+                    run_id = str(uuid.uuid4())
+                    token_id = 0
+
+                    # Build stream_async kwargs
+                    stream_kwargs: dict = {
+                        "invocation_state": {
+                            "userId": user_id,
+                            "sessionId": session_id,
+                        },
+                    }
+                    if structured_output_model is not None:
+                        stream_kwargs[
+                            "structured_output_model"
+                        ] = structured_output_model
+
+                    async for event in agent.stream_async(
+                        user_message, **stream_kwargs
+                    ):
+                        if "data" in event:
+                            await websocket.send_json(
+                                {
+                                    "type": "text_token",
+                                    "data": event["data"],
+                                    "sequenceNumber": token_id,
+                                    "runId": f"t-{run_id}",
+                                }
+                            )
+                            token_id += 1
+
+                        elif "result" in event:
+                            raw_result: AgentResult = event["result"]
+                            logger.info(
+                                "Agent result event",
+                                extra={
+                                    "agentResponse": raw_result.to_dict(),
+                                    "agentMetrics": raw_result.metrics.accumulated_usage,
+                                    "latencyMs": raw_result.metrics.accumulated_metrics.get(
+                                        "latencyMs", "??"
+                                    ),
+                                },
+                            )
+
+                            # Extract reasoning content
+                            reasoning_content = _extract_reasoning(raw_result)
+
+                            final_data: dict = {
+                                "type": "final_response",
+                                "content": str(raw_result),
+                                "sessionId": session_id,
+                                "messageId": message_id,
+                            }
+
+                            if reasoning_content:
+                                logger.info(
+                                    "Model reasoning process",
+                                    extra={
+                                        "modelReasoning": {"content": reasoning_content}
+                                    },
+                                )
+                                final_data["reasoningContent"] = reasoning_content
+
+                            if callbacks and callbacks.metadata.get("references"):
+                                final_data["references"] = json.dumps(
+                                    callbacks.metadata["references"]
+                                )
+
+                            # Include structured output when available
+                            if structured_output_model is not None:
+                                try:
+                                    structured = raw_result.structured_output
+                                    if structured is not None:
+                                        final_data[
+                                            "structuredOutput"
+                                        ] = structured.model_dump_json()
+                                        logger.info(
+                                            "Structured output included in response",
+                                            extra={
+                                                "structuredOutput": structured.model_dump()
+                                            },
+                                        )
+                                except Exception as so_err:
+                                    logger.warning(
+                                        f"Failed to extract structured output: {so_err}",
+                                        extra={"error": str(so_err)},
+                                    )
+
+                            # Capture trajectory for evaluation features
+                            if include_trajectory:
+                                try:
+                                    finished_spans = (
+                                        memory_exporter.get_finished_spans()
+                                    )
+                                    if finished_spans:
+                                        mapper = StrandsInMemorySessionMapper()
+                                        trajectory_session = mapper.map_to_session(
+                                            finished_spans, session_id=session_id  # type: ignore
+                                        )
+                                        if callbacks and hasattr(
+                                            callbacks, "tool_executions"
+                                        ):
+                                            trajectory_session = enrich_trajectory(
+                                                trajectory_session,
+                                                callbacks.tool_executions,
+                                                logger,
+                                            )
+                                        final_data["trajectory"] = trajectory_session
+                                        logger.info(
+                                            "Trajectory captured for evaluation",
+                                            extra={"spanCount": len(finished_spans)},
+                                        )
+                                    else:
+                                        logger.warning(
+                                            "No spans captured for trajectory"
+                                        )
+                                except Exception as traj_err:
+                                    logger.warning(
+                                        f"Failed to capture trajectory: {traj_err}",
+                                        extra={"error": str(traj_err)},
+                                    )
+
+                            logger.info(
+                                "Sending the final answer",
+                                extra={
+                                    "finalAnswerData": {
+                                        k: v
+                                        for k, v in final_data.items()
+                                        if k != "trajectory"
+                                    }
+                                },
+                            )
+
+                            await websocket.send_json(final_data)
+
+                            # Save conversation to session history (DynamoDB)
+                            try:
+                                save_conversation_exchange(
+                                    session_id=session_id,
+                                    user_id=user_id,
+                                    message_id=message_id,
+                                    user_message=user_message,
+                                    ai_response=final_data.get("content", ""),
+                                    references=final_data.get("references"),
+                                    reasoning_content=final_data.get(
+                                        "reasoningContent"
+                                    ),
+                                    structured_output=final_data.get(
+                                        "structuredOutput"
+                                    ),
+                                    runtime_id=message.get(
+                                        "agentRuntimeId",
+                                        os.environ.get("agentName", ""),
+                                    ),
+                                    endpoint_name=message.get("qualifier", "DEFAULT"),
+                                )
+                            except Exception as hist_err:
+                                logger.warning(
+                                    f"Failed to save session history: {hist_err}"
+                                )
+
+                except Exception as err:
+                    logger.exception(f"Error streaming response: {err}")
+                    await websocket.send_json({"type": "error", "message": str(err)})
+
+            elif msg_type == "heartbeat":
+                await websocket.send_json({"type": "heartbeat_ack"})
+
+    except WebSocketDisconnect:
+        logger.info("Text WebSocket client disconnected")
+    except Exception as e:
+        logger.error(f"Text WebSocket error: {e}")
+    finally:
+        if mcp_client_manager:
+            mcp_client_manager.cleanup_connections()
+
+
+async def _handle_voice_mode(
+    websocket: WebSocket, log, session_id: str = "", user_id: str = "voice-user"
+) -> None:
+    """Handle voice mode using BidiAgent with Nova Sonic.
+
+    Called when the /ws handler receives a voice_init message.
+    Takes over the WebSocket connection for bidirectional audio streaming.
+    """
+    from shared.bidi_ws_adapter import WebSocketBidiInput, WebSocketBidiOutput
+    from strands.experimental.bidi import BidiAgent
+    from strands.experimental.bidi.models import BidiNovaSonicModel
+    from strands.experimental.bidi.tools import stop_conversation
+
+    configuration = parse_configuration(log)
+
+    # Get model from agent configuration and validate it's a Nova Sonic model
+    # (BidiAgent only supports Nova Sonic — other models will fail silently)
+    SUPPORTED_SONIC_MODELS = {"amazon.nova-sonic-v1:0", "amazon.nova-2-sonic-v1:0"}
+    MODEL_ID = configuration.modelInferenceParameters.modelId
+    if MODEL_ID not in SUPPORTED_SONIC_MODELS:
+        raise ValueError(
+            f"Voice mode requires a Nova Sonic model, but agent is configured with '{MODEL_ID}'. "
+            f"Supported models: {SUPPORTED_SONIC_MODELS}"
+        )
+    BEDROCK_REGION = os.getenv("BEDROCK_REGION", AWS_REGION or "us-east-1")
+
+    sonic_model = BidiNovaSonicModel(
+        model_id=MODEL_ID,
+        provider_config={
+            "audio": {
+                "voice": "tiffany",
+                "input_rate": 16000,
+                "output_rate": 16000,
+                "channels": 1,
+                "format": "pcm",
+            },
+            "inference": {},
         },
+        client_config={"region": BEDROCK_REGION},
+    )
+
+    tools = _initialize_voice_tools(configuration)
+
+    # Initialize MCP clients for voice mode (same as text mode)
+    mcp_client_manager = None
+    if configuration.mcpServers:
+        from shared.mcp_client import MCPClientManager
+        from src.registry import AVAILABLE_MCPS
+
+        mcp_client_manager = MCPClientManager(
+            mcp_servers=configuration.mcpServers,
+            logger=log,
+            mcp_registry=AVAILABLE_MCPS,
+        )
+        mcp_client_manager.init_mcp_clients()
+        # Add MCP tools to the tools list
+        mcp_tools = mcp_client_manager.load_mcp_tools()
+        tools.extend(mcp_tools)
+        log.info(f"Loaded {len(mcp_tools)} MCP tools for voice mode")
+
+    # Create session manager if memory is enabled (same as text mode)
+    # This persists conversation history across BidiAgent turns and reconnections
+    session_manager = None
+    if MEMORY_ID and session_id:
+        log.info(
+            "Creating session manager for voice mode",
+            extra={
+                "context": {
+                    "memoryId": MEMORY_ID,
+                    "sessionId": session_id,
+                    "userId": user_id,
+                }
+            },
+        )
+        session_manager = create_session_manager(
+            memory_id=MEMORY_ID,
+            session_id=session_id,
+            user_id=user_id,
+            region_name=AWS_REGION,
+        )
+
+    voice_agent = BidiAgent(
+        model=sonic_model,
+        tools=tools + [stop_conversation],
+        system_prompt=configuration.instructions,
+        session_manager=session_manager,
+    )
+
+    # NOTE: BeforeToolCallEvent/AfterToolCallEvent are standard Agent hooks and do NOT
+    # fire in BidiAgent. Tool descriptions for voice mode are handled directly by
+    # WebSocketBidiOutput._send_tool_description() which calls Mistral when it detects
+    # a ToolUseStreamEvent in the output stream.
+
+    try:
+        ws_input = WebSocketBidiInput(websocket)
+        ws_output = WebSocketBidiOutput(websocket, session_id=session_id)
+
+        # Loop: BidiAgent.run() completes after each agent response.
+        # We keep re-running to accept follow-up questions on the same WebSocket.
+        # The loop exits when the user sends bidi_close (raises WebSocketDisconnect).
+        while True:
+            log.info("Voice: starting BidiAgent turn...")
+            await voice_agent.run(
+                inputs=[ws_input],  # type: ignore
+                outputs=[ws_output],
+            )
+            log.info("Voice: BidiAgent turn completed, awaiting next user input...")
+    except WebSocketDisconnect:
+        log.info("Voice WebSocket client disconnected")
+    except Exception as e:
+        log.error(f"Voice mode error: {e}")
+        import traceback
+
+        traceback.print_exc()
+    finally:
+        try:
+            await voice_agent.stop()
+        except Exception:
+            pass
+
+
+def _extract_reasoning(raw_result: "AgentResult") -> str:
+    """Extract reasoning content from agent result."""
+    reasoning = ""
+    for item in raw_result.message.get("content", []):
+        if isinstance(item, dict) and "reasoningContent" in item:
+            r_content = item["reasoningContent"]
+            if isinstance(r_content, dict) and "reasoningText" in r_content:
+                r_text = r_content["reasoningText"]
+                if isinstance(r_text, dict) and "text" in r_text:
+                    reasoning += r_text.get("text", "") + "\n"
+    return reasoning
+
+
+# ============================================================
+# VOICE MODE: WebSocket endpoint for bidirectional audio
+# ============================================================
+@app.websocket("/ws/voice")
+async def voice_chat(websocket: WebSocket):
+    """
+    WebSocket endpoint for bidirectional voice streaming via Nova Sonic.
+
+    Protocol (Strands BidiAgent native):
+    - Client sends: {"type": "bidi_audio_input", "audio": "<base64>", ...}
+    - Server sends: {"type": "bidi_audio_stream", "audio": "<base64>", ...}
+    - Server sends: {"type": "bidi_transcript_stream", ...}
+    - Server sends: {"type": "bidi_interruption", ...}
+    """
+    from strands.experimental.bidi import BidiAgent
+    from strands.experimental.bidi.models import BidiNovaSonicModel
+    from strands.experimental.bidi.tools import stop_conversation
+
+    MODEL_ID = os.getenv("VOICE_MODEL_ID", "amazon.nova-2-sonic-v1:0")
+    BEDROCK_REGION = os.getenv("BEDROCK_REGION", AWS_REGION or "us-east-1")
+
+    sonic_model = BidiNovaSonicModel(
+        model_id=MODEL_ID,
+        provider_config={
+            "audio": {
+                "voice": "tiffany",
+                "input_rate": 16000,
+                "output_rate": 16000,
+                "channels": 1,
+                "format": "pcm",
+            },
+            "inference": {},
+        },
+        client_config={"region": BEDROCK_REGION},
+    )
+
+    # Load tools from configuration
+    configuration = parse_configuration(logger)
+    tools = _initialize_voice_tools(configuration)
+
+    voice_agent = BidiAgent(
+        model=sonic_model,
+        tools=tools + [stop_conversation],
+        system_prompt=configuration.instructions,
     )
 
     try:
-        run_id = str(uuid.uuid4())
-        token_id = 0
-        # Build stream_async kwargs — only include structured_output_model
-        # when the configuration defines one (keeps backwards compatibility)
-        stream_kwargs: dict = {
-            "invocation_state": {"userId": user_id, "sessionId": session_id},
-        }
-        if STRUCTURED_OUTPUT_MODEL is not None:
-            stream_kwargs["structured_output_model"] = STRUCTURED_OUTPUT_MODEL
+        await websocket.accept()
+        logger.info("Voice WebSocket connection accepted")
 
-        async for event in AGENT.stream_async(user_message, **stream_kwargs):
-            if "data" in event:
-                data_to_send = {
-                    "action": ChatbotAction.ON_NEW_LLM_TOKEN.value,
-                    "userId": user_id,
-                    "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
-                    "type": "text",
-                    "framework": "AGENT_CORE",
-                    "data": {
-                        "sessionId": session_id,
-                        "token": {
-                            "runId": f"t-{run_id}",
-                            "sequenceNumber": token_id,
-                            "value": event["data"],
-                        },
-                    },
-                }
-                logger.debug("Sending a token", extra={"dataToSend": data_to_send})
-                yield data_to_send
-                token_id += 1
+        # Use WebSocket adapters that implement the BidiInput/BidiOutput protocols
+        from shared.bidi_ws_adapter import WebSocketBidiInput, WebSocketBidiOutput
 
-            elif "result" in event:
-                raw_final_response: AgentResult = event["result"]
-                logger.info(
-                    "Agent result event",
-                    extra={
-                        "agentResponse": raw_final_response.to_dict(),
-                        "agentMetrics": raw_final_response.metrics.accumulated_usage,
-                        "latencyMs": raw_final_response.metrics.accumulated_metrics.get(
-                            "latencyMs", "??"
-                        ),
-                    },
-                )
-                reasoning_content = ""
-                for item in raw_final_response.message.get("content", []):
-                    if isinstance(item, dict) and "reasoningContent" in item:
-                        r_content = item["reasoningContent"]
-                        if isinstance(r_content, dict) and "reasoningText" in r_content:
-                            r_text = r_content["reasoningText"]
-                            if isinstance(r_text, dict) and "text" in r_text:
-                                reasoning_content += r_text.get("text", "") + "\n"
+        ws_input = WebSocketBidiInput(websocket)
+        ws_output = WebSocketBidiOutput(websocket)
 
-                final_answer_data = {
-                    "content": str(raw_final_response),
-                    "sessionId": session_id,
-                    "messageId": message_id,
-                    "type": "text",
-                }
+        await voice_agent.run(
+            inputs=[ws_input],  # type: ignore
+            outputs=[ws_output],
+        )
 
-                if reasoning_content:
-                    logger.info(
-                        "Model reasoning process",
-                        extra={"modelReasoning": {"content": reasoning_content}},
-                    )
-                    final_answer_data["reasoningContent"] = reasoning_content
+    except WebSocketDisconnect:
+        logger.info("Voice WebSocket client disconnected")
+    except Exception as e:
+        logger.error(f"Voice WebSocket error: {e}")
+        import traceback
 
-                if CALLBACKS and CALLBACKS.metadata.get("references"):
-                    final_answer_data["references"] = json.dumps(
-                        CALLBACKS.metadata["references"]
-                    )
-
-                # Include structured output as JSON when available
-                # The Strands agent parses the LLM response into the Pydantic
-                # model and exposes it via result.structured_output
-                if STRUCTURED_OUTPUT_MODEL is not None:
-                    try:
-                        structured = raw_final_response.structured_output
-                        if structured is not None:
-                            final_answer_data[
-                                "structuredOutput"
-                            ] = structured.model_dump_json()
-                            logger.info(
-                                "Structured output included in response",
-                                extra={"structuredOutput": structured.model_dump()},
-                            )
-                    except Exception as so_err:
-                        logger.warning(
-                            f"Failed to extract structured output: {so_err}",
-                            extra={"error": str(so_err)},
-                        )
-
-                # Capture trajectory for evaluation features if requested
-                # The trajectory contains tool calls, reasoning steps, and other
-                # agent execution data needed by Strands evaluators
-                if include_trajectory:
-                    try:
-                        finished_spans = MEMORY_EXPORTER.get_finished_spans()
-                        if finished_spans:
-                            mapper = StrandsInMemorySessionMapper()
-                            trajectory_session = mapper.map_to_session(
-                                finished_spans, session_id=session_id  # type: ignore
-                            )
-
-                            # Post-process trajectory to inject captured tool arguments
-                            # The OpenTelemetry spans don't capture MCP tool arguments properly,
-                            # so we enrich the trajectory with data captured in callbacks
-                            if CALLBACKS and hasattr(CALLBACKS, "tool_executions"):
-                                trajectory_session = enrich_trajectory(
-                                    trajectory_session,
-                                    CALLBACKS.tool_executions,
-                                    logger,
-                                )
-                            final_answer_data["trajectory"] = trajectory_session
-                            logger.info(
-                                "Trajectory captured for evaluation",
-                                extra={"spanCount": len(finished_spans)},
-                            )
-                        else:
-                            logger.warning("No spans captured for trajectory")
-                    except Exception as traj_err:
-                        logger.warning(
-                            f"Failed to capture trajectory: {traj_err}",
-                            extra={"error": str(traj_err)},
-                        )
-
-                final_answer_payload = {
-                    "action": ChatbotAction.FINAL_RESPONSE.value,
-                    "userId": user_id,
-                    "timestamp": int(round(datetime.now(timezone.utc).timestamp())),
-                    "type": "text",
-                    "framework": "AGENT_CORE",
-                    "data": final_answer_data,
-                }
-                logger.info(
-                    "Sending the final answer",
-                    extra={
-                        "finalAnswerData": {
-                            k: v
-                            for k, v in final_answer_data.items()
-                            if k != "trajectory"
-                        }
-                    },
-                )
-
-                yield final_answer_payload
-    except Exception as err:
-        logger.exception(err)
-        yield {"error": str(err), "action": "error"}
+        traceback.print_exc()
+    finally:
+        try:
+            await websocket.close()
+            await voice_agent.stop()
+        except Exception as e:
+            logger.error(f"Failed to close the websocket and stop the voice agent: {e}")
+            pass
 
 
+def _initialize_voice_tools(configuration):
+    """Initialize tools from agent configuration for voice mode."""
+    from src.registry import AVAILABLE_TOOLS
+
+    tools = []
+    for tool_name in configuration.tools:
+        if tool_name in AVAILABLE_TOOLS:
+            record = AVAILABLE_TOOLS[tool_name]
+            params = configuration.toolParameters.get(tool_name, {})
+            params.pop("invokesSubAgent", None)
+            tools.append(record["factory"](**params))
+    return tools
+
+
+# ============================================================
+# Entry point
+# ============================================================
 if __name__ == "__main__":
-    app.run()
+    import uvicorn
+
+    host = "0.0.0.0" if os.getenv("DOCKER_CONTAINER") else "127.0.0.1"
+    uvicorn.run(app, host=host, port=8080)

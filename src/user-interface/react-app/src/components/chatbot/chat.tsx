@@ -4,19 +4,30 @@
 // SPDX-License-Identifier: MIT-0
 // ----------------------------------------------------------------------
 import { Alert, Button, SpaceBetween, StatusIndicator } from "@cloudscape-design/components";
+import type { IconProps } from "@cloudscape-design/components/icon";
 import { generateClient } from "aws-amplify/api";
+import { fetchUserAttributes } from "aws-amplify/auth";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { AppContext } from "../../common/app-context";
+import { VoiceConversationTurn } from "../../common/hooks/useVoiceAgent";
 import { CHATBOT_NAME } from "../../common/constants";
-import { getSession } from "../../graphql/queries";
+import {
+    getDefaultRuntimeConfiguration as getDefaultRuntimeConfigurationQuery,
+    getFavoriteRuntime as getFavoriteRuntimeQuery,
+    getSession,
+    listAgentEndpoints as listAgentEndpointsQuery,
+    listRuntimeAgents as listRuntimeAgentsQuery,
+} from "../../graphql/queries";
+import { saveVoiceSession as saveVoiceSessionMut } from "../../graphql/mutations";
 import styles from "../../styles/chat.module.scss";
-import ChatInputPanel, { ChatScrollState } from "./chat-input-panel";
+import ChatInputPanel, { ChatInputPanelHandle, ChatScrollState } from "./chat-input-panel";
 import ChatMessage from "./chat-message";
-import { ChatBotHistoryItem, ChatBotMessageType, Feedback, ToolActionItem } from "./types";
+import VoiceConversationView from "./VoiceConversationView";
+import { AgentOption, ChatBotHistoryItem, ChatBotMessageType, EndpointOption, Feedback, ToolActionItem } from "./types";
 
 /**
  * Chat Component
@@ -79,11 +90,270 @@ export default function Chat(props: { sessionId?: string }) {
     const [annex, setAnnex] = useState<React.ReactElement | null>(null);
 
     const [scrollPaused, setScrollPaused] = useState(false);
-    const [agentsAvailable, setAgentsAvailable] = useState<boolean | null>(null);
     const navigate = useNavigate();
+
+    // ================================================================
+    // Lifted Agent / Endpoint state (shared between text & voice views)
+    // ================================================================
+    const [agentRuntimeId, setAgentRuntimeId] = useState<string>("");
+    const [qualifier, setQualifier] = useState<string>("DEFAULT");
+    const [availableAgents, setAvailableAgents] = useState<AgentOption[]>([]);
+    const [availableEndpoints, setAvailableEndpoints] = useState<EndpointOption[]>([]);
+    const [agentsLoading, setAgentsLoading] = useState(true);
+    const [endpointsLoading, setEndpointsLoading] = useState(false);
+    const [voiceSupported, setVoiceSupported] = useState(false);
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+    const favoriteQualifierRef = useRef<string | null>(null);
+    const sessionEndpointRef = useRef<string | null>(null);
+    const client = generateClient();
+
+    // ================================================================
+    // Voice mode state
+    // ================================================================
+    const [voiceMode, setVoiceMode] = useState(false);
+    /** Restored voice turns for read-only session display */
+    const [restoredVoiceTurns, setRestoredVoiceTurns] = useState<VoiceConversationTurn[] | undefined>(undefined);
+    /** User display name from Cognito (for voice bubble labels) */
+    const [userName, setUserName] = useState<string | undefined>(undefined);
     const chatContainerRef = useRef<HTMLDivElement>(null);
     const messagesContainerRef = useRef<HTMLDivElement>(null);
     const lastUserMessageRef = useRef<HTMLDivElement>(null);
+    /** Guard: suppress auto-enter voice mode after explicit agent change to non-sonic */
+    const suppressAutoVoiceRef = useRef(false);
+    /** Ref to ChatInputPanel for imperatively closing the text WebSocket */
+    const chatInputPanelRef = useRef<ChatInputPanelHandle>(null);
+
+    // Derived: current agent name
+    const agentName = availableAgents.find((a) => a.value === agentRuntimeId)?.label || agentRuntimeId;
+
+    // Derived: agents available
+    const agentsAvailable = agentsLoading ? null : availableAgents.length > 0 ? true : false;
+
+    // ================================================================
+    // Agent / Endpoint loading logic (lifted from ChatInputPanel)
+    // ================================================================
+
+    // Load available runtime agents
+    const loadRuntimeAgents = async () => {
+        try {
+            setAgentsLoading(true);
+            const response = await client.graphql({
+                query: listRuntimeAgentsQuery,
+            });
+
+            const agents: AgentOption[] =
+                response.data.listRuntimeAgents?.map((agent: any) => {
+                    const getStatusIcon = (status: string): IconProps.Name => {
+                        switch (status.toLowerCase()) {
+                            case "ready":
+                                return "status-positive";
+                            case "updating":
+                                return "status-pending";
+                            case "failed":
+                                return "status-negative";
+                            default:
+                                return "status-info";
+                        }
+                    };
+                    return {
+                        label: agent.agentName,
+                        value: agent.agentRuntimeId,
+                        iconName: getStatusIcon(agent.status),
+                        disabled: agent.status.toLowerCase() !== "ready",
+                        architectureType: agent.architectureType || undefined,
+                    };
+                }) || [];
+
+            setAvailableAgents(agents);
+        } catch (error) {
+            console.error("Error fetching runtime agents:", error);
+        } finally {
+            setAgentsLoading(false);
+        }
+    };
+
+    // Load agents on mount and on refresh
+    useEffect(() => {
+        loadRuntimeAgents();
+    }, [refreshTrigger]);
+
+    const refreshAgents = () => setRefreshTrigger((prev) => prev + 1);
+
+    // Load favorite runtime for new sessions
+    useEffect(() => {
+        if (session.loading || session.runtimeId) return;
+
+        if (messageHistory.length === 0 && !agentRuntimeId) {
+            const loadFavoriteRuntime = async () => {
+                try {
+                    const result = await client.graphql({ query: getFavoriteRuntimeQuery });
+                    const favorite = result.data.getFavoriteRuntime;
+                    if (favorite) {
+                        favoriteQualifierRef.current = favorite.endpointName;
+                        setAgentRuntimeId(favorite.agentRuntimeId);
+                        setQualifier(favorite.endpointName);
+                    }
+                } catch (error) {
+                    // No favorite set, continue with defaults
+                }
+            };
+            loadFavoriteRuntime();
+        }
+    }, [messageHistory.length, agentRuntimeId, session.loading, session.runtimeId]);
+
+    // Restore agent/endpoint from session (loaded sessions — text or voice)
+    useEffect(() => {
+        const hasContent = messageHistory.length > 0 || !!restoredVoiceTurns;
+        if (session.runtimeId && hasContent) {
+            if (session.endpoint) {
+                sessionEndpointRef.current = session.endpoint;
+            }
+            setAgentRuntimeId(session.runtimeId);
+        }
+        if (session.endpoint && hasContent) {
+            setQualifier(session.endpoint);
+        }
+    }, [session.runtimeId, session.endpoint, messageHistory.length, restoredVoiceTurns]);
+
+    // Load endpoints when agentRuntimeId changes
+    useEffect(() => {
+        if (!agentRuntimeId) {
+            setAvailableEndpoints([{ label: "DEFAULT", value: "DEFAULT" }]);
+            setQualifier("DEFAULT");
+            return;
+        }
+
+        setEndpointsLoading(true);
+        client
+            .graphql({
+                query: listAgentEndpointsQuery,
+                variables: { agentRuntimeId },
+            })
+            .then((result: any) => {
+                const endpoints = result.data?.listAgentEndpoints || [];
+                const endpointOptions: EndpointOption[] = endpoints
+                    .filter((endpoint: any): endpoint is string => endpoint !== null)
+                    .map((endpoint: string) => ({ label: endpoint, value: endpoint }));
+
+                setAvailableEndpoints(endpointOptions);
+
+                // Check if there's a preserved qualifier from session or favorite
+                if (sessionEndpointRef.current) {
+                    if (endpointOptions.some((e) => e.value === sessionEndpointRef.current)) {
+                        setQualifier(sessionEndpointRef.current);
+                    } else {
+                        if (endpointOptions.some((e) => e.value === "QUALIFIER")) {
+                            setQualifier("QUALIFIER");
+                        } else if (endpointOptions.length > 0) {
+                            setQualifier(endpointOptions[0].value);
+                        } else {
+                            setQualifier("DEFAULT");
+                        }
+                    }
+                    sessionEndpointRef.current = null;
+                } else if (favoriteQualifierRef.current) {
+                    if (endpointOptions.some((e) => e.value === favoriteQualifierRef.current)) {
+                        setQualifier(favoriteQualifierRef.current);
+                    } else {
+                        if (endpointOptions.some((e) => e.value === "QUALIFIER")) {
+                            setQualifier("QUALIFIER");
+                        } else if (endpointOptions.length > 0) {
+                            setQualifier(endpointOptions[0].value);
+                        } else {
+                            setQualifier("DEFAULT");
+                        }
+                    }
+                    favoriteQualifierRef.current = null;
+                } else {
+                    if (endpointOptions.some((e) => e.value === "QUALIFIER")) {
+                        setQualifier("QUALIFIER");
+                    } else if (endpointOptions.length > 0) {
+                        setQualifier(endpointOptions[0].value);
+                    } else {
+                        setQualifier("DEFAULT");
+                    }
+                }
+            })
+            .catch((err: any) => {
+                console.error("Failed to load endpoints:", err);
+                setAvailableEndpoints([{ label: "DEFAULT", value: "DEFAULT" }]);
+                setQualifier("DEFAULT");
+                favoriteQualifierRef.current = null;
+            })
+            .finally(() => setEndpointsLoading(false));
+    }, [agentRuntimeId]);
+
+    // Check if selected agent supports voice mode
+    // (1) architectureType must be SINGLE or AGENTS_AS_TOOLS
+    // (2) model must contain "sonic" (Nova Sonic)
+    useEffect(() => {
+        if (!agentRuntimeId) {
+            setVoiceSupported(false);
+            return;
+        }
+
+        const selectedAgent = availableAgents.find((a) => a.value === agentRuntimeId);
+        if (!selectedAgent) {
+            setVoiceSupported(false);
+            return;
+        }
+
+        // Step 1: Check architectureType
+        const arch = selectedAgent.architectureType;
+        if (arch && arch !== "SINGLE" && arch !== "AGENTS_AS_TOOLS") {
+            setVoiceSupported(false);
+            return;
+        }
+
+        // Step 2: Load agent config to check model
+        const checkModel = async () => {
+            try {
+                const result = await client.graphql({
+                    query: getDefaultRuntimeConfigurationQuery,
+                    variables: { agentName: selectedAgent.label },
+                });
+                const config = JSON.parse(result.data.getDefaultRuntimeConfiguration);
+                const modelId = config?.modelInferenceParameters?.modelId || "";
+                setVoiceSupported(modelId.toLowerCase().includes("sonic"));
+            } catch {
+                // If we can't load config, default to architectureType check only
+                setVoiceSupported(arch === "SINGLE" || arch === "AGENTS_AS_TOOLS" || !arch);
+            }
+        };
+        checkModel();
+    }, [agentRuntimeId, availableAgents]);
+
+    // Auto-enter voice mode when a Nova Sonic agent is selected
+    useEffect(() => {
+        // Guard: skip if we just explicitly exited voice via agent change
+        if (suppressAutoVoiceRef.current) {
+            suppressAutoVoiceRef.current = false;
+            return;
+        }
+
+        if (!voiceSupported || !agentRuntimeId) return;
+        if (running || messageHistory.length > 0) return; // don't auto-switch mid-conversation
+        if (voiceMode) return; // already in voice mode
+
+        const selectedAgent = availableAgents.find((a) => a.value === agentRuntimeId);
+        if (!selectedAgent || selectedAgent.iconName !== "status-positive") return;
+
+        // Close the text WebSocket before entering voice mode to avoid
+        // session conflict on AgentCore (only one WS per session allowed).
+        const enterVoice = async () => {
+            if (chatInputPanelRef.current) {
+                await chatInputPanelRef.current.closeWebSocket();
+            }
+            setVoiceMode(true);
+            setRestoredVoiceTurns(undefined);
+        };
+        enterVoice();
+    }, [voiceSupported, agentRuntimeId, qualifier, availableAgents]);
+
+    // ================================================================
+    // Scroll management
+    // ================================================================
 
     // Scroll management when message history changes:
     // - On new message send: scroll so the user's message is at the top of the viewport
@@ -178,10 +448,15 @@ export default function Chat(props: { sessionId?: string }) {
         return () => container.removeEventListener("scroll", onContainerScroll);
     }, []);
 
+    // ================================================================
+    // Session loading
+    // ================================================================
+
     useEffect(() => {
         if (!appContext) return;
 
         setMessageHistory([]);
+        setRestoredVoiceTurns(undefined);
 
         (async () => {
             if (!props.sessionId) {
@@ -198,19 +473,79 @@ export default function Chat(props: { sessionId?: string }) {
                     variables: { id: props.sessionId },
                 });
                 if (result.data?.getSession?.history) {
-                    // load history
-                    console.log(result.data.getSession);
-                    // Scroll to the last user message after history renders
-                    ChatScrollState.scrollToUserMessage = true;
-                    console.log("History", result.data.getSession.history);
-                    setMessageHistory(
-                        result
-                            .data!.getSession!.history.filter((x) => x !== null)
-                            .map((x) => ({
+                    const historyItems = result.data.getSession.history.filter((x) => x !== null);
+
+                    // Detect voice session: all message IDs start with "voice-"
+                    const isVoiceSession =
+                        historyItems.length > 0 &&
+                        historyItems.every((x) => x!.messageId?.startsWith("voice-"));
+
+                    if (isVoiceSession) {
+                        // Reconstruct VoiceConversationTurn[] from the stored history
+                        const voiceTurns: VoiceConversationTurn[] = [];
+                        for (const item of historyItems) {
+                            if (!item) continue;
+                            // Skip voice_meta items (hidden metadata)
+                            if (item.type === "voice_meta") continue;
+                            const role: "user" | "assistant" | "tool" =
+                                item.type === "user" ? "user" :
+                                item.type === "tool" ? "tool" : "assistant";
+                            voiceTurns.push({
+                                role,
+                                text: item.content,
+                                timestamp: Date.now(),
+                                isFinal: true,
+                            });
+                        }
+
+                        // Filter out replay-artifact tool turns: a tool turn that appears
+                        // after an assistant turn and before a user turn is invalid
+                        // (valid pattern is user → tool → assistant, not assistant → tool → user).
+                        const cleanedTurns: VoiceConversationTurn[] = [];
+                        for (let i = 0; i < voiceTurns.length; i++) {
+                            const turn = voiceTurns[i];
+                            if (turn.role === "tool") {
+                                // Check if the previous finalized turn was "assistant"
+                                // AND the next non-tool turn is "user" → skip (replay artifact)
+                                const prevRole = cleanedTurns.length > 0
+                                    ? cleanedTurns[cleanedTurns.length - 1].role
+                                    : null;
+                                if (prevRole === "assistant") {
+                                    // Look ahead: is the next non-tool turn a user turn?
+                                    let nextNonToolIdx = i + 1;
+                                    while (nextNonToolIdx < voiceTurns.length && voiceTurns[nextNonToolIdx].role === "tool") {
+                                        nextNonToolIdx++;
+                                    }
+                                    const nextRole = nextNonToolIdx < voiceTurns.length
+                                        ? voiceTurns[nextNonToolIdx].role
+                                        : null;
+                                    if (nextRole === "user" || nextRole === null) {
+                                        // This is a replay artifact — skip it
+                                        continue;
+                                    }
+                                }
+                            }
+                            cleanedTurns.push(turn);
+                        }
+                        // Suppress auto-enter-voice (we're entering explicitly)
+                        suppressAutoVoiceRef.current = true;
+                        setRestoredVoiceTurns(cleanedTurns);
+                        setVoiceMode(true);
+                        setSession({
+                            id: props.sessionId,
+                            loading: false,
+                            runtimeId: result.data.getSession.runtimeId,
+                            endpoint: result.data.getSession.endpoint,
+                        });
+                    } else {
+                        // Normal text session — load as message history
+                        ChatScrollState.scrollToUserMessage = true;
+                        setMessageHistory(
+                            historyItems.map((x) => ({
                                 type: x!.type as ChatBotMessageType,
                                 content: x!.content,
                                 references: x!.references ? x!.references : undefined,
-                                messageId: x.messageId,
+                                messageId: x!.messageId,
                                 feedback: x!.feedback
                                     ? (JSON.parse(x!.feedback) as Feedback)
                                     : undefined,
@@ -228,7 +563,6 @@ export default function Chat(props: { sessionId?: string }) {
                                     ? (JSON.parse(x!.toolActions) as ToolActionItem[])
                                     : undefined,
                                 tokens: [
-                                    // put dummy token here just to render the "Thinking Process" component
                                     {
                                         sequenceNumber: 0,
                                         value: "",
@@ -236,14 +570,15 @@ export default function Chat(props: { sessionId?: string }) {
                                     },
                                 ],
                             })),
-                    );
+                        );
 
-                    setSession({
-                        id: props.sessionId,
-                        loading: false,
-                        runtimeId: result.data.getSession.runtimeId,
-                        endpoint: result.data.getSession.endpoint,
-                    });
+                        setSession({
+                            id: props.sessionId,
+                            loading: false,
+                            runtimeId: result.data.getSession.runtimeId,
+                            endpoint: result.data.getSession.endpoint,
+                        });
+                    }
                 } else {
                     setSession({ id: props.sessionId, loading: false });
                 }
@@ -256,13 +591,189 @@ export default function Chat(props: { sessionId?: string }) {
         })();
     }, [appContext, props.sessionId]);
 
+    // Fetch user display name from Cognito for voice bubble labels
+    useEffect(() => {
+        fetchUserAttributes()
+            .then((attrs) => {
+                // Prefer name, then given_name, then email, then sub
+                const displayName = attrs.name || attrs.given_name || attrs.email || attrs.sub;
+                if (displayName) setUserName(displayName);
+            })
+            .catch(() => {
+                // Fallback — leave as undefined (will show "You")
+            });
+    }, []);
+
+    // ================================================================
+    // Voice mode handlers
+    // ================================================================
+
+    /** Called from ChatInputPanel when user clicks "Start Voice" */
+    const handleVoiceStart = async (info: { agentRuntimeId: string; qualifier: string; agentName: string }) => {
+        // Close the text WebSocket BEFORE entering voice mode.
+        // AgentCore only allows one WebSocket per session — if the text WS
+        // is still alive when voice connects, the server will kill one of them.
+        if (chatInputPanelRef.current) {
+            await chatInputPanelRef.current.closeWebSocket();
+        }
+        // Ensure lifted state matches what was passed
+        setAgentRuntimeId(info.agentRuntimeId);
+        setQualifier(info.qualifier);
+        setVoiceMode(true);
+        setRestoredVoiceTurns(undefined);
+    };
+
+    /** Called when a live voice session ends — persist to DynamoDB and update local state */
+    const handleVoiceConversationEnd = async (turns: VoiceConversationTurn[]) => {
+        if (turns.length === 0) return;
+
+        try {
+            // Only keep final turns for persistence
+            const finalTurns = turns.filter((t) => t.isFinal);
+            if (finalTurns.length === 0) return;
+
+            // Save each turn sequentially in its exact order from the voice agent.
+            // This preserves the natural conversation flow: user → tool → assistant → tool → user → ...
+            // Each turn gets its own DynamoDB history item with a unique voice- prefixed messageId.
+            const dynamoHistory: Array<Record<string, any>> = [];
+            const historyItems: ChatBotHistoryItem[] = [];
+            let itemCount = 0;
+
+            for (const turn of finalTurns) {
+                itemCount++;
+                const msgId = `voice-${itemCount}-${crypto.randomUUID().slice(0, 8)}`;
+
+                if (turn.role === "user") {
+                    historyItems.push({
+                        type: ChatBotMessageType.Human,
+                        content: turn.text,
+                        messageId: msgId,
+                    });
+                    dynamoHistory.push({
+                        type: "user",
+                        messageId: msgId,
+                        render: true,
+                        data: { content: turn.text },
+                    });
+                } else if (turn.role === "assistant") {
+                    historyItems.push({
+                        type: ChatBotMessageType.AI,
+                        content: turn.text,
+                        messageId: msgId,
+                        complete: true,
+                        tokens: [{ sequenceNumber: 0, value: "", runId: "voice" }],
+                    });
+                    dynamoHistory.push({
+                        type: "assistant",
+                        messageId: msgId,
+                        render: true,
+                        data: { content: turn.text },
+                    });
+                } else if (turn.role === "tool") {
+                    // Tool turns are saved as their own items — rendered as centered pills
+                    dynamoHistory.push({
+                        type: "tool",
+                        messageId: msgId,
+                        render: true,
+                        data: { content: turn.text },
+                    });
+                }
+            }
+
+            // Add a hidden meta item with the raw voice turns JSON (for future use).
+            dynamoHistory.push({
+                type: "voice_meta",
+                messageId: "voice-meta",
+                render: false,
+                data: {
+                    content: "__VOICE_SESSION__",
+                    voiceTurns: JSON.stringify(finalTurns),
+                },
+            });
+
+            // Update local message history
+            setMessageHistory(historyItems);
+
+            // Persist to DynamoDB via GraphQL mutation
+            const apiClient = generateClient();
+            await apiClient.graphql({
+                query: saveVoiceSessionMut,
+                variables: {
+                    sessionId: session.id,
+                    history: JSON.stringify(dynamoHistory),
+                    runtimeId: agentRuntimeId || undefined,
+                    endpoint: qualifier || undefined,
+                },
+            });
+            console.log(`Voice session saved: ${session.id} (${itemCount} items)`);
+        } catch (err) {
+            console.error("Failed to save voice session:", err);
+        }
+    };
+
+    /** Called when user exits voice mode */
+    const handleVoiceExit = () => {
+        setVoiceMode(false);
+        setRestoredVoiceTurns(undefined);
+    };
+
+    /**
+     * Called from VoiceConversationView when user changes agent in the voice dropdown.
+     * If the new agent is sonic-capable, stay in voice mode (reconnect).
+     * If not, exit voice mode and return to text chat.
+     */
+    const handleAgentChangeFromVoice = (newAgentId: string, newQualifier: string, isSonic: boolean) => {
+        if (!isSonic) {
+            // Prevent auto-enter voice from re-triggering before voiceSupported updates
+            suppressAutoVoiceRef.current = true;
+        }
+        setAgentRuntimeId(newAgentId);
+        setQualifier(newQualifier);
+        if (!isSonic) {
+            handleVoiceExit();
+        }
+        // If sonic, VoiceConversationView will reconnect with new agentRuntimeId/qualifier via props
+    };
+
+    // ================================================================
+    // Render: Voice mode vs Text mode
+    // ================================================================
+    if (voiceMode && (agentRuntimeId || restoredVoiceTurns)) {
+        return (
+            <div
+                style={{
+                    width: "100%",
+                    height: "calc(100vh - 96px)",
+                    overflow: "hidden",
+                }}
+            >
+                <VoiceConversationView
+                    key={session.id}
+                    agentRuntimeId={agentRuntimeId}
+                    qualifier={qualifier}
+                    sessionId={session.id}
+                    agentName={agentName}
+                    userName={userName}
+                    onExit={handleVoiceExit}
+                    onConversationEnd={handleVoiceConversationEnd}
+                    restoredTurns={restoredVoiceTurns}
+                    availableAgents={availableAgents}
+                    availableEndpoints={availableEndpoints}
+                    agentsLoading={agentsLoading}
+                    endpointsLoading={endpointsLoading}
+                    onAgentChange={handleAgentChangeFromVoice}
+                />
+            </div>
+        );
+    }
+
     return (
         <div
             style={{
                 display: "grid",
                 gridTemplateColumns: annex ? "1fr 2fr" : "1fr",
                 width: "100%",
-                height: "100%", // Adjust as needed
+                height: "100%",
             }}
         >
             <div className={styles.chat_meta_container} ref={chatContainerRef}>
@@ -346,12 +857,23 @@ export default function Chat(props: { sessionId?: string }) {
                             </div>
                         )}
                         <ChatInputPanel
+                            ref={chatInputPanelRef}
                             session={session}
                             running={running}
                             setRunning={setRunning}
                             messageHistory={messageHistory}
                             setMessageHistory={(history) => setMessageHistory(history)}
-                            onAgentsAvailable={setAgentsAvailable}
+                            agentRuntimeId={agentRuntimeId}
+                            setAgentRuntimeId={setAgentRuntimeId}
+                            qualifier={qualifier}
+                            setQualifier={setQualifier}
+                            availableAgents={availableAgents}
+                            availableEndpoints={availableEndpoints}
+                            agentsLoading={agentsLoading}
+                            endpointsLoading={endpointsLoading}
+                            voiceSupported={voiceSupported}
+                            refreshAgents={refreshAgents}
+                            onVoiceStart={handleVoiceStart}
                         />
                     </div>
                 </div>

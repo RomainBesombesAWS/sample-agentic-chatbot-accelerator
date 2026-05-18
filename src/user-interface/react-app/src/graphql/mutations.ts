@@ -8,13 +8,6 @@ type GeneratedMutation<InputType, OutputType> = string & {
   __generatedMutationOutput: OutputType;
 };
 
-export const sendQuery = /* GraphQL */ `mutation SendQuery($data: String) {
-  sendQuery(data: $data)
-}
-` as GeneratedMutation<
-  APITypes.SendQueryMutationVariables,
-  APITypes.SendQueryMutation
->;
 export const publishResponse = /* GraphQL */ `mutation PublishResponse($sessionId: String, $userId: String, $data: String) {
   publishResponse(sessionId: $sessionId, userId: $userId, data: $data) {
     data
@@ -85,6 +78,23 @@ export const saveToolActions = /* GraphQL */ `mutation SaveToolActions(
 ` as GeneratedMutation<
   APITypes.SaveToolActionsMutationVariables,
   APITypes.SaveToolActionsMutation
+>;
+export const saveVoiceSession = /* GraphQL */ `mutation SaveVoiceSession(
+  $sessionId: String!
+  $history: String!
+  $runtimeId: String
+  $endpoint: String
+) {
+  saveVoiceSession(
+    sessionId: $sessionId
+    history: $history
+    runtimeId: $runtimeId
+    endpoint: $endpoint
+  )
+}
+` as GeneratedMutation<
+  APITypes.SaveVoiceSessionMutationVariables,
+  APITypes.SaveVoiceSessionMutation
 >;
 export const publishFeedback = /* GraphQL */ `mutation PublishFeedback(
   $feedback: String!

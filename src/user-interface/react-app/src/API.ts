@@ -228,14 +228,6 @@ export type FavoriteRuntime = {
   endpointName: string,
 };
 
-export type SendQueryMutationVariables = {
-  data?: string | null,
-};
-
-export type SendQueryMutation = {
-  sendQuery?: string | null,
-};
-
 export type PublishResponseMutationVariables = {
   sessionId?: string | null,
   userId?: string | null,
@@ -301,6 +293,17 @@ export type SaveToolActionsMutationVariables = {
 
 export type SaveToolActionsMutation = {
   saveToolActions?: boolean | null,
+};
+
+export type SaveVoiceSessionMutationVariables = {
+  sessionId: string,
+  history: string,
+  runtimeId?: string | null,
+  endpoint?: string | null,
+};
+
+export type SaveVoiceSessionMutation = {
+  saveVoiceSession?: boolean | null,
 };
 
 export type PublishFeedbackMutationVariables = {

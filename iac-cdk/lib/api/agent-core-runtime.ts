@@ -288,6 +288,7 @@ export class AgentCoreApis extends Construct {
                 __dirname,
                 "../../../src/api/functions/notify-runtime-update/index.ts",
             ),
+            projectRoot: path.join(__dirname, "../../.."),
             layers: [powertoolsLayerJS],
             handler: "index.handler",
             runtime: Runtime.NODEJS_LATEST,
@@ -628,6 +629,7 @@ export class AgentCoreApis extends Construct {
                 ENVIRONMENT_TAG: transformedTags.Environment,
                 STACK_TAG: transformedTags.Stack,
                 AGENT_TOOLS_TOPIC_ARN: props.agentToolsTopic.topicArn,
+                SESSIONS_TABLE_NAME: `${prefix}-sessionsTable`,
                 AGENTS_TABLE_NAME: props.agentCoreRuntimeTable.tableName,
                 AGENTS_SUMMARY_TABLE_NAME: props.agentCoreSummaryTable.tableName,
                 ...(props.config.bedrockAccessRoleArn && {
