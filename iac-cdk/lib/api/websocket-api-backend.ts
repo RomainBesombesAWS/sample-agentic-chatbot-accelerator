@@ -78,7 +78,14 @@ export class WebsocketApiBackend extends Construct {
                 __dirname,
                 "../../../src/api/functions/outgoing-message-handler/index.ts",
             ),
-            projectRoot: path.join(__dirname, "../../.."),
+            projectRoot: path.join(
+                __dirname,
+                "../../../src/api/functions/outgoing-message-handler",
+            ),
+            depsLockFilePath: path.join(
+                __dirname,
+                "../../../src/api/functions/outgoing-message-handler/package-lock.json",
+            ),
             layers: [powertoolsLayerJS],
             handler: "index.handler",
             runtime: Runtime.NODEJS_LATEST,

@@ -290,7 +290,14 @@ export class AgentCoreApis extends Construct {
                 __dirname,
                 "../../../src/api/functions/notify-runtime-update/index.ts",
             ),
-            projectRoot: path.join(__dirname, "../../.."),
+            projectRoot: path.join(
+                __dirname,
+                "../../../src/api/functions/notify-runtime-update",
+            ),
+            depsLockFilePath: path.join(
+                __dirname,
+                "../../../src/api/functions/notify-runtime-update/package-lock.json",
+            ),
             layers: [powertoolsLayerJS],
             handler: "index.handler",
             runtime: Runtime.NODEJS_LATEST,
