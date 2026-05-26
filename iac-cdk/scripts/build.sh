@@ -55,17 +55,12 @@ if [[ -z "$STACK_NAME" ]]; then
 
     if [[ -f "$CONFIG_YAML" ]]; then
         PREFIX=$(grep -E '^\s*prefix\s*:' "$CONFIG_YAML" | head -1 | sed 's/^[^:]*:\s*//' | tr -d '[:space:]' | tr -d '"' | tr -d "'")
-        if [[ -n "$PREFIX" ]]; then
-            STACK_NAME="${PREFIX}-aca-builder"
-            info "Auto-detected builder stack name from config.yaml: ${STACK_NAME}"
-        fi
     fi
 
-    if [[ -z "$STACK_NAME" ]]; then
-        err "Stack name required. Use --stack-name or set CDK_STACK_NAME."
-        err "Alternatively, set 'prefix' in iac-cdk/bin/config.yaml."
-        exit 1
-    fi
+    # Default to "dev" prefix (matches config.ts default when no config.yaml exists)
+    PREFIX="${PREFIX:-dev}"
+    STACK_NAME="${PREFIX}-aca-builder"
+    info "Auto-detected builder stack name: ${STACK_NAME}"
 fi
 
 REGION_FLAG=""
