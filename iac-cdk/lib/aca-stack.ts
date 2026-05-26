@@ -137,6 +137,8 @@ export class AcaStack extends cdk.Stack {
             agentToolsTopic: agentCoreInfra.agentToolsTopic,
             batchImage: props.builder.batchImage,
             skillsBucket: skillsBucket.bucket,
+            strandsEvalsLayerBucket: props.builder.strandsEvalsLayer.artifactBucket,
+            strandsEvalsLayerKey: props.builder.strandsEvalsLayer.artifactKey,
         });
 
         // Grant AgentCore containers permission to write session history to DynamoDB

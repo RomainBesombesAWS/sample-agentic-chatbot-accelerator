@@ -40,8 +40,9 @@ export class BuilderStack extends cdk.Stack {
     public readonly agentsAsToolsImage: CodeBuildDockerImage;
     public readonly batchImage: CodeBuildDockerImage;
 
-    // Pip layer
+    // Pip layers
     public readonly boto3Layer: CodeBuildPipLayer;
+    public readonly strandsEvalsLayer: CodeBuildPipLayer;
 
     // Npm build — React app
     public readonly reactAppBuild: CodeBuildNpmBuild;
@@ -104,6 +105,13 @@ export class BuilderStack extends cdk.Stack {
             runtime: pythonRuntime,
             architecture: props.lambdaArchitecture,
             requirementsDir: path.join(__dirname, "../../src/shared/layers/boto3-latest"),
+        });
+
+        this.strandsEvalsLayer = new CodeBuildPipLayer(this, "StrandsEvals", {
+            runtime: pythonRuntime,
+            architecture: props.lambdaArchitecture,
+            requirementsDir: path.join(__dirname, "../../src/shared/layers/strands-evals"),
+            artifactBucket: this.boto3Layer.artifactBucket,
         });
 
         // -----------------------------------------------------------------

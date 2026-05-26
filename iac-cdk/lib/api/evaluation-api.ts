@@ -28,6 +28,7 @@ export interface EvaluationApiProps {
     readonly api: appsync.GraphqlApi;
     readonly evaluatorsTable: dynamodb.Table;
     readonly byUserIdIndex: string;
+    readonly strandsEvalsLayer: lambda.ILayerVersion;
 }
 
 /**
@@ -154,27 +155,17 @@ export class EvaluationApi extends Construct {
 
         // Create the evaluation executor Lambda
         // Processes individual test cases from SQS queue
-        // Note: strands-agents-evals is too large for a Lambda layer, so we bundle it directly
         const evaluationExecutor = new lambda.Function(this, "EvaluationExecutor", {
             functionName: `${prefix}-evaluation-executor`,
             code: lambda.Code.fromAsset(
                 path.join(__dirname, "../../../src/api/functions/evaluation-executor"),
                 {
-                    exclude: ["**/__pycache__", "**/*.рус", "**/.pytest_cache"],
-                    bundling: {
-                        image: props.shared.pythonRuntime.bundlingImage,
-                        platform: props.shared.lambdaArchitecture.dockerPlatform,
-                        command: [
-                            "bash",
-                            "-c",
-                            "pip install strands-agents-evals -t /asset-output && cp -au . /asset-output",
-                        ],
-                    },
+                    exclude: ["**/__pycache__", "**/*.pyc", "**/.pytest_cache"],
                 },
             ),
             handler: "index.handler",
             architecture: props.shared.lambdaArchitecture,
-            layers: [props.shared.powerToolsLayer],
+            layers: [props.shared.powerToolsLayer, props.strandsEvalsLayer],
             logGroup: executorLogGroup,
             memorySize: 2048,
             environment: {

@@ -12,6 +12,7 @@ import * as appsync from "aws-cdk-lib/aws-appsync";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as lambda from "aws-cdk-lib/aws-lambda";
 import { RetentionDays } from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as sns from "aws-cdk-lib/aws-sns";
@@ -59,6 +60,9 @@ export interface ChatbotApiProps {
     readonly kbRole?: iam.IRole;
     // Skills bucket for skill CRUD and runtime loading
     readonly skillsBucket?: s3.Bucket;
+    // Evaluation layer (strands-agents-evals, built by CodeBuild)
+    readonly strandsEvalsLayerBucket: s3.IBucket;
+    readonly strandsEvalsLayerKey: string;
 }
 
 /**
@@ -146,12 +150,22 @@ export class ChatbotApi extends Construct {
         });
 
         // Evaluation API
+        const strandsEvalsLayer = new lambda.LayerVersion(this, "StrandsEvalsLayer", {
+            code: lambda.Code.fromBucket(
+                props.strandsEvalsLayerBucket,
+                props.strandsEvalsLayerKey,
+            ),
+            compatibleRuntimes: [props.shared.pythonRuntime],
+            description: "strands-agents-evals (built by CodeBuild)",
+        });
+
         const evaluationApi = new EvaluationApi(this, "EvaluationApi", {
             shared: props.shared,
             config: props.config,
             api: api,
             evaluatorsTable: chatTables.evaluatorsTable,
             byUserIdIndex: chatTables.byUserIdIndex,
+            strandsEvalsLayer,
         });
 
         const experimentOps = new ExperimentOps(this, "ExperimentOps", {
